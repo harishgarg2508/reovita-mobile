@@ -67,12 +67,6 @@ const TAB_META: Record<string, TabMeta> = {
   },
 };
 
-const TAB_INDEX_MAP: Record<string, number> = {
-  dashboard: 0,
-  records: 2,
-  settings: 3,
-};
-
 /**
  * Calculates the exact center X position for tab at logical index (0..3) within dockSurface.
  */
@@ -157,9 +151,11 @@ function AnimatedTabItem({ item }: { item: DockItem }) {
 
   if (item.plain) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={item.accessibilityLabel ?? item.label} onPress={item.onPress} style={styles.uploadItem}>
-        {item.renderIcon('#9185AA', false)}
-        <Text style={styles.uploadLabel}>{item.label}</Text>
+      // Same structure as a tab (icon box, label, underline slot), so the icon and the label sit on the same lines as the others.
+      <Pressable accessibilityRole="button" accessibilityLabel={item.accessibilityLabel ?? item.label} onPress={item.onPress} style={styles.tabBtn}>
+        <View style={styles.tabIconWrap}>{item.renderIcon('#9185AA', false)}</View>
+        <Text style={[styles.tabLabel, { color: '#9185AA' }]}>{item.label}</Text>
+        <View style={styles.indicatorSpacer} />
       </Pressable>
     );
   }
@@ -194,7 +190,7 @@ function AnimatedTabItem({ item }: { item: DockItem }) {
         ]}>
         {item.label}
       </Text>
-      <View style={styles.indicatorSpacer} />
+      <View style={[styles.indicatorSpacer, isFocused ? { backgroundColor: dark ? '#6FD08C' : '#1F6F3F' } : null]} />
     </Pressable>
   );
 }
@@ -368,13 +364,29 @@ export function AnimatedDock({
 }
 
 /**
- * The main tab bar: Home, QR, [centre upload button], Records, Profile.
+ * A flat row of equal items: the main tab bar. Every item sits on the same line at the same size, with no raised centre button.
+ */
+function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?: number }) {
+  const dockScheme = useResolvedScheme();
+  const dockDark = dockScheme === 'dark';
+  const liveInsets = useSafeAreaInsets();
+  const bottom = Math.max(bottomInset, liveInsets.bottom);
+  return (
+    <View pointerEvents="box-none" style={[styles.dockWrap, { bottom: Math.max(bottom, 12) + 4 }]}>
+      <View style={[styles.dockSurface, dockDark ? styles.dockSurfaceDark : null]}>
+        {items.map((item) => (
+          <AnimatedTabItem key={item.key} item={item} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The main tab bar: Home, QR, Upload, Records, Profile, all in one row.
  */
 export function BottomDock({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const router = useRouter();
-  // Determine active logical tab index (0: Home, 1: QR slot, 2: Records, 3: Profile)
-  const activeRouteName = state.routes[state.index]?.name ?? 'dashboard';
-  const activeLogicalIndex = TAB_INDEX_MAP[activeRouteName] ?? 0;
 
   // Find routes by name to ensure stable placement regardless of route order
   const entryFor = (name: string): DockItem | null => {
@@ -419,21 +431,22 @@ export function BottomDock({ state, emitter, navigateToTab, insets }: BottomTabB
     },
   };
 
-  return (
-    <AnimatedDock
-      left={[entryFor('dashboard'), qr].filter((i): i is DockItem => Boolean(i))}
-      right={[entryFor('records'), entryFor('settings')].filter((i): i is DockItem => Boolean(i))}
-      activeIndex={activeLogicalIndex}
-      centerLabel="Upload a report"
-      centerIcon={<Ionicons name="cloud-upload-outline" size={30} color="#FFFFFF" />}
-      // The centre button uploads a report.
-      onCenterPress={() => {
-        tapConfirm();
-        router.push('/(app)/reports/upload');
-      }}
-      bottomInset={insets.bottom}
-    />
-  );
+  // Upload a report: a plain action, drawn like the QR item so it lines up with the others.
+  const upload: DockItem = {
+    key: 'upload',
+    label: 'Upload',
+    accessibilityLabel: 'Upload a report',
+    renderIcon: () => <Ionicons name="cloud-upload-outline" size={21} color="#9185AA" />,
+    focused: false,
+    plain: true,
+    onPress: () => {
+      tapConfirm();
+      router.push('/(app)/reports/upload');
+    },
+  };
+
+  const items = [entryFor('dashboard'), qr, upload, entryFor('records'), entryFor('settings')].filter((i): i is DockItem => Boolean(i));
+  return <FlatDock items={items} bottomInset={insets.bottom} />;
 }
 
 const styles = StyleSheet.create({

@@ -72,14 +72,10 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
-  // A finished scan opens its answer, once.
-  const opened = useRef<string | null>(null);
+  // A finished scan does not pull the person to its answer. It appears under Recent scans, and the notification opens it when they choose.
   useEffect(() => {
-    if (scan.phase === 'done' && scan.scanId && opened.current !== scan.scanId) {
-      opened.current = scan.scanId;
-      router.push({ pathname: '/(app)/food-scan/[id]', params: { id: scan.scanId } } as Href);
-    }
-  }, [scan.phase, scan.scanId, router]);
+    if (scan.phase === 'done') scan.reset();
+  }, [scan.phase, scan]);
 
   const consented = food.granted && llm.granted;
   const consentLoading = food.isPending || llm.isPending;
@@ -189,11 +185,16 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
         ) : null}
 
         {consented && scan.phase === 'working' ? (
-          <View style={[styles.card, styles.center, { backgroundColor: p.card, borderColor: p.border }]}>
+          // The photo stays on screen with a large spinner over it. The rest of the screen stays usable.
+          <View style={styles.scanning} accessibilityLabel={copy.working}>
             {photo ? <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="cover" /> : null}
-            <ActivityIndicator color={p.accent} />
-            <Text style={[styles.cardText, { color: p.muted }]}>{copy.working}</Text>
+            <View style={styles.scanningOverlay}>
+              <ActivityIndicator size="large" color="#FFFFFF" />
+            </View>
           </View>
+        ) : null}
+        {consented && scan.phase === 'working' ? (
+          <Text style={[styles.cardText, styles.scanningText, { color: p.muted }]}>This may take some time. You can come back later, or we will notify you.</Text>
         ) : null}
 
         {consented && scan.phase !== 'working' ? (
@@ -282,7 +283,12 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center' },
   cardTitle: { fontSize: 15, fontWeight: '800' },
   cardText: { fontSize: 13.5, lineHeight: 19 },
+  centerText: { textAlign: 'center' },
+  fullWidth: { alignSelf: 'stretch' },
   preview: { width: '100%', height: 220, borderRadius: 14 },
+  scanning: { width: '100%', borderRadius: 14, overflow: 'hidden' },
+  scanningOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
+  scanningText: { textAlign: 'center', marginTop: 4 },
   primary: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   primaryText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
   secondary: { height: 46, borderRadius: 23, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

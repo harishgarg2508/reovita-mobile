@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useState, useRef, type ComponentRef } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@shared/ui';
@@ -65,19 +65,40 @@ export function ScanResultScreen({ id }: { id: string }) {
 }
 
 // The photo that was scanned, as a small picture next to the name in the answer. A grey box with a spinner holds its place while it loads.
+// Tapping the small picture opens the whole photo on the screen, with the full image shown as it was taken.
 function ScanPhoto({ id }: { id: string }) {
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   const photo = useFoodScanPhoto(id, true);
+  const [full, setFull] = useState(false);
   return (
-    <View style={[styles.photoBox, { backgroundColor: p.surface }]}>
-      {photo.data ? <Image source={{ uri: photo.data }} style={styles.photo} resizeMode="cover" accessibilityLabel="The photo you scanned" /> : photo.isError ? null : <ActivityIndicator color={p.accent} />}
-    </View>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Show the full photo"
+        disabled={!photo.data}
+        onPress={() => setFull(true)}
+        style={[styles.photoBox, { backgroundColor: p.surface }]}>
+        {photo.data ? <Image source={{ uri: photo.data }} style={styles.photo} resizeMode="cover" accessibilityLabel="The photo you scanned" /> : photo.isError ? null : <ActivityIndicator color={p.accent} />}
+      </Pressable>
+      <Modal visible={full && !!photo.data} transparent animationType="fade" onRequestClose={() => setFull(false)}>
+        <View style={styles.fullBackdrop}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close the photo" hitSlop={12} onPress={() => setFull(false)} style={[styles.fullClose, { top: insets.top + 8 }]}>
+            <Ionicons name="close" size={26} color="#FFFFFF" />
+          </Pressable>
+          {photo.data ? <Image source={{ uri: photo.data }} style={styles.fullImage} resizeMode="contain" accessibilityLabel="The photo you scanned, full size" /> : null}
+        </View>
+      </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   photoBox: { width: '100%', height: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
+  fullBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center' },
+  fullImage: { width: '100%', height: '100%' },
+  fullClose: { position: 'absolute', right: 16, zIndex: 2, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 8 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
