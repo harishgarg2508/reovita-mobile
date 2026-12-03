@@ -203,6 +203,11 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
         </View>
       ) : null}
 
+      {interpretation.data ? (
+        <Text style={styles.note}>
+          This explanation is written by an AI model from the values in your report. It can make mistakes or miss context. Compare it with your original report, and take your results to a qualified doctor.
+        </Text>
+      ) : null}
       {interpretation.data ? <Text style={styles.disclaimer}>{DISCLAIMER_V1}</Text> : null}
     </ScrollView>
   );

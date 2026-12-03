@@ -20,14 +20,14 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const COPY: Record<FoodScanKind, { title: string; intro: string; working: string; empty: string; cta: string }> = {
   meal: {
     title: 'Scan my meal',
-    intro: 'Take a photo of your plate. You get an estimate of the calories, protein, carbohydrate and fat, and how the meal sits in your day.',
+    intro: 'Take a photo of your plate. You get an estimate of the calories, protein, carbohydrate and fat, and how the meal sits in your day. The estimate is made by an AI model from the photo alone, so it can be wrong. Check the portion and the ingredients yourself, and use the numbers as a guide, not a measurement.',
     working: 'Looking at your meal...',
     empty: 'Your scanned meals show here.',
     cta: 'Scan this meal',
   },
   fridge: {
     title: 'Scan my fridge',
-    intro: 'Take a photo of your fridge or kitchen shelf. You get the food that was seen and a few simple meals you can make from it.',
+    intro: 'Take a photo of your fridge or kitchen shelf. You get the food that was seen and a few simple meals you can make from it. The food list is made by an AI model from the photo, so it can miss items or get them wrong. Check the fridge yourself, and check allergies before you cook.',
     working: 'Looking at your fridge...',
     empty: 'Your scanned fridges show here.',
     cta: 'Scan this photo',

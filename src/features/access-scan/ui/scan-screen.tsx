@@ -54,11 +54,13 @@ export function ScanScreen() {
   const [captured, setCaptured] = useState<string | null>(null);
   // The summary comes with the first 10 entries of each list. The next 10 are fetched from the server when the viewer asks.
   const lists = useSummaryLists(phase.kind === 'summary' ? phase.requestId : null, phase.kind === 'summary' ? phase.summary : null);
-  // Follow the URL: a change to ?qr or ?code switches the screen.
-  useEffect(() => {
+  // Follow the URL: a change to ?qr or ?code switches the screen. It is applied while rendering, not in an effect.
+  const urlKey = `${params.qr ?? ''}|${params.code ?? ''}`;
+  const [seenUrlKey, setSeenUrlKey] = useState(urlKey);
+  if (seenUrlKey !== urlKey) {
+    setSeenUrlKey(urlKey);
     setPhase(phaseFromParams(params));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.qr, params.code]);
+  }
   // Back to the two options: clears the query, so the address shows /scan again.
   const resetToChoose = () => {
     setPhase({ kind: 'choose' });
@@ -76,15 +78,18 @@ export function ScanScreen() {
     }
   }
   const [typedCode, setTypedCode] = useState('');
-  // Opening the code screen always starts empty: the previous code is cleared when ?code=true is set again.
-  useEffect(() => {
-    if (params.code === 'true') {
+  // An error for the typed code, shown under the field so the user can correct it.
+  const [codeError, setCodeError] = useState<string | null>(null);
+  // Opening the code screen always starts empty: when ?code=true is set again, the typed code and its error are cleared, while rendering.
+  const codeOpen = params.code === 'true';
+  const [wasCodeOpen, setWasCodeOpen] = useState(codeOpen);
+  if (wasCodeOpen !== codeOpen) {
+    setWasCodeOpen(codeOpen);
+    if (codeOpen) {
       setTypedCode('');
       setCodeError(null);
     }
-  }, [params.code]);
-  // An error for the typed code, shown under the field so the user can correct it.
-  const [codeError, setCodeError] = useState<string | null>(null);
+  }
   // True while the access request for a typed code is being sent, so the button shows a loader.
   const [asking, setAsking] = useState(false);
   const busy = useRef(false);
@@ -229,7 +234,7 @@ export function ScanScreen() {
           </View>
         </View>
         <Text style={styles.heroTitle}>Enter code</Text>
-        <Text style={styles.heroSub}>Type the subject's code, for example VT-1234-AB.</Text>
+        <Text style={styles.heroSub}>Type the subject&apos;s code, for example VT-1234-AB.</Text>
         <View style={styles.codeInputWrap}>
           <TextInput
             value={typedCode}
@@ -291,6 +296,20 @@ export function ScanScreen() {
         </View>
 
         <ScoreSection sum={sum} score={score} history={lists.items('score_history')} hasMore={lists.hasMore('score_history')} loading={lists.loading === 'score_history'} onMore={() => void lists.loadMore('score_history')} p={p} styles={styles} />
+
+        {/* The results of each report, just above the lab reports they summarise. */}
+        <View style={styles.boxFull}>
+          <Text style={styles.boxTitle}>Report results</Text>
+          {lists.items<AccessSummary['timeline'][number]>('timeline').map((t, i) => (
+            <View key={`${t.date}-${i}`} style={styles.timelineRow}>
+              <Text style={styles.timelineDate}>{formatShortDate(t.date)}</Text>
+              <Text style={styles.timelineText}>
+                {t.flagged > 0 ? `${t.flagged} result${t.flagged === 1 ? '' : 's'} outside range` : 'All results in range'}
+              </Text>
+            </View>
+          ))}
+          <LoadMore visible={lists.hasMore('timeline')} loading={lists.loading === 'timeline'} onPress={() => void lists.loadMore('timeline')} p={p} styles={styles} />
+        </View>
 
         <ReportAnalysisSection requestId={phase.requestId} reports={lists.items('reports')} hasMore={lists.hasMore('reports')} loading={lists.loading === 'reports'} onMore={() => void lists.loadMore('reports')} />
 
@@ -367,14 +386,13 @@ export function ScanScreen() {
             <Text style={styles.alertBody}>No medical history entries yet.</Text>
           ) : (
             lists.items<AccessSummary['medical_history'][number]>('medical_history').map((h) => (
+              // Each entry is its own card: the date, the title, then the medicines and files of that entry.
               <View key={h.id} style={styles.historyEntry}>
-                <View style={styles.timelineRow}>
-                  <Text style={styles.timelineDate}>
-                    {formatShortDate(h.occurred_on)}
-                    {h.occurred_time ? ` · ${h.occurred_time}` : ''}
-                  </Text>
-                  <Text style={styles.timelineText}>{h.title}</Text>
-                </View>
+                <Text style={styles.entryDate}>
+                  {formatShortDate(h.occurred_on)}
+                  {h.occurred_time ? ` · ${h.occurred_time}` : ''}
+                </Text>
+                <Text style={styles.historyTitle}>{h.title}</Text>
                 {(h.medicines ?? []).length > 0 ? (
                   <Text style={styles.alertBody}>
                     {(h.medicines ?? []).map((m) => (m.dose ? `${m.name} (${m.dose})` : m.name)).join(', ')}
@@ -402,15 +420,6 @@ export function ScanScreen() {
             ))
           )}
           <LoadMore visible={lists.hasMore('medical_history')} loading={lists.loading === 'medical_history'} onPress={() => void lists.loadMore('medical_history')} p={p} styles={styles} />
-          {lists.items<AccessSummary['timeline'][number]>('timeline').map((t, i) => (
-            <View key={`${t.date}-${i}`} style={styles.timelineRow}>
-              <Text style={styles.timelineDate}>{formatShortDate(t.date)}</Text>
-              <Text style={styles.timelineText}>
-                {t.flagged > 0 ? `${t.flagged} result${t.flagged === 1 ? '' : 's'} outside range` : 'All results in range'}
-              </Text>
-            </View>
-          ))}
-          <LoadMore visible={lists.hasMore('timeline')} loading={lists.loading === 'timeline'} onPress={() => void lists.loadMore('timeline')} p={p} styles={styles} />
         </View>
 
         <Pressable accessibilityRole="button" onPress={resetToChoose} style={styles.primaryBtn}>
@@ -531,7 +540,7 @@ export function ScanScreen() {
           }}
         />
       </View>
-      <Text style={styles.body}>Point the camera at the QR code on the subject's phone.</Text>
+      <Text style={styles.body}>Point the camera at the QR code on the subject&apos;s phone.</Text>
     </View>
   );
 }
@@ -781,7 +790,7 @@ function makeStyles(p: Palette) {
     alertRow: { gap: 2 },
     alertTitle: { fontSize: 13, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
     alertBody: { fontSize: 12.5, lineHeight: 18, color: p.muted },
-    historyEntry: { gap: 4 },
+    historyEntry: { gap: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface },
     summaryFile: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface },
     twoCol: { flexDirection: 'row', gap: 10 },
     box: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: p.card, borderWidth: 1, borderColor: p.border, gap: 8 },
@@ -797,6 +806,8 @@ function makeStyles(p: Palette) {
     otherText: { marginTop: 8, fontSize: 12, lineHeight: 18, color: p.text },
     timelineRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
     timelineDate: { fontSize: 12.5, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
+    entryDate: { fontSize: 12, fontFamily: 'Poppins_600SemiBold', color: p.accent, textAlign: 'left' },
+    historyTitle: { fontSize: 15, fontFamily: 'Poppins_600SemiBold', color: p.textStrong, textAlign: 'left' },
     timelineText: { fontSize: 12.5, color: p.muted, flexShrink: 1, textAlign: 'right' },
     codeErrorText: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: p.red, textAlign: 'center' },
     codeInputWrap: { position: 'relative', justifyContent: 'center' },
