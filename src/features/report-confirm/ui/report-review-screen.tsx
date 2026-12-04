@@ -1,10 +1,12 @@
-import { svgDataUri } from '@shared/lib';
+import { svgDataUri, useScrollToTopOnFocus } from '@shared/lib';
 import { USE_NATIVE_DRIVER } from '@shared/lib';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { goBackOr } from '@shared/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo, useRef, type ComponentRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   Pressable,
@@ -16,9 +18,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isReportReady, useConfirmedReport, useReportDraft, useReportInterpretation, useReportStatus } from '@entities/report';
+import {
+  interpretationErrorMessage,
+  isReportReady,
+  useConfirmedReport,
+  useReportDraft,
+  useReportInterpretation,
+  useReportState,
+  useReportStatus,
+} from '@entities/report';
+import { useRefreshNotificationsWhen } from '@entities/notification';
 import { LlmConsentSheet, useGrantLlmConsent } from '@entities/consent';
-import { isApiError } from '@shared/api';
+import { isApiError, queryKeys } from '@shared/api';
+import { ReportProcessingPanel } from '@shared/ui/processing-panel';
 import {
   BottomWaveMist,
   ReviewInfoIcon,
@@ -30,14 +42,15 @@ import { CelebrationCheck } from '@shared/ui/celebration-check';
 
 import { useConfirmReport } from '../model/use-confirm-report';
 import { ReportNotReadablePanel } from './report-not-readable-panel';
-import { ReportProcessingPanel } from './report-processing-panel';
+import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
 // Shown while OCR is still running (the server answers 409 report_processing until then).
-const loadingStyles = StyleSheet.create({
+const createLoadingStyles = (colors: FormColors) =>
+  StyleSheet.create({
   container: { gap: 16 },
-  title: { fontSize: 18, fontWeight: '800', color: '#171717' },
-  subtitle: { fontSize: 14, color: '#60646C' },
-  error: { fontSize: 14, color: '#C22F43' },
+  title: { fontSize: 18, fontFamily: 'Poppins_600SemiBold', color: colors.text },
+  subtitle: { fontSize: 14, color: colors.muted },
+  error: { fontSize: 14, color: colors.error },
 });
 
 const HERO_CHART_SVG = `<svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -81,21 +94,54 @@ function WatchInterpretation({ reportId, onDone }: { reportId: string; onDone: (
 }
 
 export function ReportReviewScreen({ reportId }: { reportId: string }) {
+  // Back at the top each time the screen is opened again.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnFocus(scrollRef);
+  const colors = useFormColors();
+  const loadingStyles = useMemo(() => createLoadingStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   // The confirm result is cached by useConfirmReport. Once it exists, observations are not requested again.
   const confirmed = useConfirmedReport(reportId);
   // Observations are requested directly (GET). Nothing streams them.
   // Live status from the event stream. Observations are requested only once the report is ready.
-  const processing = useReportStatus(reportId);
-  const draft = useReportDraft(reportId, { enabled: !confirmed.data && isReportReady(processing) });
+  // Observations are requested as soon as the screen opens. Nothing streams before that.
+  const draft = useReportDraft(reportId, { enabled: !confirmed.data });
+  // While the report is still processing, the event stream says when it is ready. Then the observations are requested once.
+  const awaitingReport = isApiError(draft.error, 'report_processing');
+  const readyStatus = useReportStatus(awaitingReport ? reportId : null);
+  useEffect(() => {
+    // A retake or a failure ends processing too: asking again shows the matching panel straight away.
+    if (readyStatus !== null && (isReportReady(readyStatus) || readyStatus === 'NEEDS_RETAKE' || readyStatus === 'FAILED')) {
+      void draft.refetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readyStatus]);
   const confirm = useConfirmReport();
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const [simulatedAnalyzing, setSimulatedAnalyzing] = useState(false);
   const [showFinalReport, setShowFinalReport] = useState(false);
   // The interpretation is requested once the server reports DONE (see WatchInterpretation).
   const interpretationQuery = useReportInterpretation(reportId, { enabled: showFinalReport });
+  useRefreshNotificationsWhen(draft.isSuccess || interpretationQuery.isSuccess);
   const interpretation = interpretationQuery.data?.output_json;
+  // After the observations load, ask whether an interpretation already exists. If it does, the button below
+  // becomes View analysis; if the request finds nothing, the Confirm button stays.
+  const storedInterpretation = useReportInterpretation(reportId, { enabled: draft.isSuccess || !!confirmed.data });
+  // The status stream says DONE once the interpretation is saved, so View appears without waiting for a reload.
+  const liveStatus = useReportStatus(reportId);
+  // The check above can have kept a "not found" while the analysis was being written. Once it is done that answer is out of date.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (liveStatus === 'DONE') void queryClient.invalidateQueries({ queryKey: queryKeys.report.interpretation(reportId) });
+  }, [liveStatus, queryClient, reportId]);
+  // Why the last analysis did not finish, shown above the results so the user knows what to do next.
+  const reportState = useReportState(reportId, liveStatus);
+  const failureNote = liveStatus === 'INTERPRETING' ? null : interpretationErrorMessage(reportState.data?.interpretation_error ?? null);
+  // INTERPRETING counts too: View opens the analysis as it is written. Opening it does not start another run.
+  const hasInterpretation = storedInterpretation.isSuccess || liveStatus === 'INTERPRETING' || liveStatus === 'DONE';
   const [interpreting, setInterpreting] = useState(false);
   const onInterpretationDone = useCallback(() => {
     setInterpreting(false);
@@ -203,6 +249,7 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
 
   function runConfirm() {
     setSimulatedAnalyzing(true);
+    setConfirmError(null);
 
     confirm.mutate(
       { reportId, observations: rows },
@@ -222,13 +269,18 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
           }
           if (isApiError(err, 'llm_consent_required')) {
             setLlmSheetOpen(true);
+            return;
           }
+          // Any other failure: show the server's message so the user knows what to fix.
+          // No answer from the server (a timeout or no connection) has no status: say so in plain words.
+          setConfirmError(isApiError(err) && err.status > 0 ? err.message : 'The server took too long to answer. Please try again.');
         },
       }
     );
   }
 
   function onConfirmValues() {
+    if (confirm.isPending) return;
     tapConfirm();
     runConfirm();
   }
@@ -255,22 +307,22 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
     Animated.spring(anim, { toValue: 1, tension: 80, friction: 5, useNativeDriver: USE_NATIVE_DRIVER }).start();
   }
 
-  // Loading: the report is still being read (409 report_processing), so show skeletons until a 200 arrives.
-  // Not ready yet: wait on the event stream. A failed or unreadable report gets the upload panel.
-  if (!confirmed.data && !isReportReady(processing)) {
-    if (processing === 'FAILED' || processing === 'NEEDS_RETAKE') {
-      return <ReportNotReadablePanel reportId={reportId} />;
-    }
-    return <ReportProcessingPanel onLater={() => goBackOr(router, '/(app)/(tabs)/dashboard')} />;
-  }
   if (isApiError(draft.error, 'report_not_readable')) {
     return <ReportNotReadablePanel reportId={reportId} />;
+  }
+
+  if (!confirmed.data && isApiError(draft.error, 'report_processing')) {
+    return <ReportProcessingPanel onLater={() => goBackOr(router, '/(app)/(tabs)/dashboard')} />;
+  }
+
+  if (!confirmed.data && !draft.data && !draft.isError) {
+    return <ReportProcessingPanel onLater={() => goBackOr(router, '/(app)/(tabs)/dashboard')} />;
   }
 
   if (!confirmed.data && !draft.data) {
     const failed = draft.isError;
     return (
-      <ScrollView
+      <ScrollView ref={scrollRef}
         contentContainerStyle={[
           loadingStyles.container,
           {
@@ -305,7 +357,8 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
   // =========================================================================
   // SCREEN 2: LLM processing
   // =========================================================================
-  if (confirm.isPending || simulatedAnalyzing || interpreting) {
+  // The Confirm button shows its own loading state until the server answers 200. This view starts only once it has.
+  if (interpreting) {
     const spinInterpolate = spinAnim.interpolate({
       inputRange: [0, 1],
       outputRange: ['0deg', '360deg'],
@@ -333,7 +386,7 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
 
           {/* Heading */}
           <Text style={styles.aiLoadingTitle}>
-            Our LLM is <Text style={styles.aiLoadingAccent}>processing</Text>
+            We are <Text style={styles.aiLoadingAccent}>processing</Text>
             {'\n'}your results...
           </Text>
           <Text style={styles.aiLoadingSubtitle}>This may take a moment.</Text>
@@ -348,6 +401,14 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
               />
             </Animated.View>
           </View>
+
+          {/* Leave the screen: the result arrives later as a notification. */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace('/(app)/(tabs)/dashboard')}
+            style={[styles.confirmBtn, { alignSelf: 'stretch', marginTop: 24 }]}>
+            <Text style={styles.confirmBtnText}>Come back later</Text>
+          </Pressable>
         </View>
 
         {/* Signature Ethereal Wavy Purple Mist Backdrop */}
@@ -382,6 +443,12 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
 
         <Text style={styles.readyTitle}>Your Report is Ready!</Text>
         <Text style={styles.readySubtitle}>{"Here's what your results mean."}</Text>
+
+        {failureNote ? (
+          <View style={styles.failureNote} accessibilityRole="alert">
+            <Text style={styles.failureNoteText}>{failureNote}</Text>
+          </View>
+        ) : null}
 
         {/* "All Normal" Soft Lime Pill */}
         <View style={styles.allNormalPill}>
@@ -538,14 +605,14 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
                         flex: 1,
                         minWidth: 0,
                         fontSize: 15,
-                        fontWeight: '600',
-                        color: '#171717',
+                        fontFamily: 'Poppins_600SemiBold',
+                        color: colors.text,
                         paddingHorizontal: 10,
                         paddingVertical: 7,
                         borderWidth: 1.5,
-                        borderColor: '#1F6F3F',
+                        borderColor: colors.accent,
                         borderRadius: 10,
-                        backgroundColor: '#F8F5FF',
+                        backgroundColor: colors.surfaceAlt,
                       }}
                     />
                     <Text style={styles.biomarkerValue}>{obs.unit}</Text>
@@ -562,7 +629,7 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
       </View>
 
       {/* Dual Action Buttons: [ Edit ] and [ Confirm ] */}
-      {status === 'DONE' ? (
+      {hasInterpretation ? (
         <View style={styles.dualActionRow}>
           <Pressable
             accessibilityRole="button"
@@ -590,12 +657,15 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
             onPressIn={() => onPressIn(btnScale2)}
             onPressOut={() => onPressOut(btnScale2)}
             onPress={onConfirmValues}
-            style={styles.confirmBtn}>
-            <Text style={styles.confirmBtnText}>Confirm</Text>
+            disabled={confirm.isPending}
+            accessibilityState={{ busy: confirm.isPending, disabled: confirm.isPending }}
+            style={[styles.confirmBtn, confirm.isPending && { opacity: 0.85 }]}>
+            {confirm.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmBtnText}>Confirm</Text>}
           </Pressable>
         </Animated.View>
       </View>
       )}
+      {confirmError ? <Text style={[styles.confirmError, { color: colors.error }]}>{confirmError}</Text> : null}
       <LlmConsentSheet
         visible={llmSheetOpen}
         pending={grantLlm.isPending}
@@ -606,7 +676,10 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: FormColors) =>
+  StyleSheet.create({
+  failureNote: { marginTop: 12, marginHorizontal: 20, padding: 14, borderRadius: 16, backgroundColor: colors.warnBg, borderWidth: 1, borderColor: colors.warnBorder },
+  failureNoteText: { fontSize: 13.5, lineHeight: 19, color: colors.warnText },
   aiLoadingHalo: {
     width: 160,
     height: 160,
@@ -618,18 +691,18 @@ const styles = StyleSheet.create({
     height: 160,
   },
   aiLoadingAccent: {
-    color: '#1F6F3F',
+    color: colors.accent,
     fontFamily: 'Poppins_700Bold',
   },
   container: {
     paddingHorizontal: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg,
     flexGrow: 1,
     justifyContent: 'space-between',
   },
   screenCenter: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 28,
@@ -651,18 +724,18 @@ const styles = StyleSheet.create({
   },
   backArrow: {
     fontSize: 22,
-    color: '#171717',
-    fontWeight: '700',
+    color: colors.text,
+    fontFamily: 'Poppins_600SemiBold',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
   infoCallout: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3EEFD',
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -678,18 +751,18 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
     marginBottom: 2,
   },
   infoSubtitle: {
     fontSize: 13,
-    color: '#60646C',
+    color: colors.muted,
   },
   tableCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderWidth: 1.5,
-    borderColor: '#E8E3FA',
+    borderColor: colors.border,
     borderRadius: 18,
     overflow: 'hidden',
   },
@@ -700,7 +773,7 @@ const styles = StyleSheet.create({
   },
   tableRowBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: '#F0ECFA',
+    borderBottomColor: colors.border,
   },
   nameColumn: {
     flex: 1,
@@ -710,7 +783,7 @@ const styles = StyleSheet.create({
   columnDivider: {
     width: 1,
     height: '100%',
-    backgroundColor: '#F0ECFA',
+    backgroundColor: colors.surfaceAlt,
   },
   valueColumn: {
     flex: 1,
@@ -719,13 +792,13 @@ const styles = StyleSheet.create({
   },
   biomarkerName: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
   biomarkerValue: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
   dualActionRow: {
     flexDirection: 'row',
@@ -737,20 +810,20 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     borderWidth: 1.8,
-    borderColor: '#1F6F3F',
+    borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
   },
   editBtnText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#1F6F3F',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.accent,
   },
   confirmBtn: {
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#1F6F3F',
+    backgroundColor: colors.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#1F6F3F',
@@ -759,10 +832,11 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
+  confirmError: { fontFamily: 'Poppins_500Medium', fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 10 },
   confirmBtnText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.onAccent,
   },
   centerHeroSection: {
     alignItems: 'center',
@@ -779,7 +853,7 @@ const styles = StyleSheet.create({
   aiLoadingTitle: {
     fontFamily: 'Poppins_700Bold',
     fontSize: 26,
-    color: '#171717',
+    color: colors.text,
     textAlign: 'center',
     lineHeight: 35,
     letterSpacing: -0.3,
@@ -788,7 +862,7 @@ const styles = StyleSheet.create({
   aiLoadingSubtitle: {
     fontFamily: 'Poppins_400Regular',
     fontSize: 15,
-    color: '#6B7280',
+    color: colors.muted,
     textAlign: 'center',
     marginTop: 8,
     letterSpacing: 0.1,
@@ -821,14 +895,14 @@ const styles = StyleSheet.create({
   },
   readyTitle: {
     fontSize: 25,
-    fontWeight: '800',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
     textAlign: 'center',
     marginBottom: 6,
   },
   readySubtitle: {
     fontSize: 14,
-    color: '#60646C',
+    color: colors.muted,
     textAlign: 'center',
     marginBottom: 18,
   },
@@ -836,7 +910,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
-    backgroundColor: '#EBF9D5',
+    backgroundColor: colors.accentSoft,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -855,20 +929,20 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
   },
   allNormalText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'Poppins_600SemiBold',
     color: '#365314',
   },
   scoreCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F9FCF2',
+    backgroundColor: colors.accentSoft,
     borderWidth: 1.5,
-    borderColor: '#E4F1D2',
+    borderColor: colors.border,
     borderRadius: 20,
     paddingHorizontal: 20,
     paddingVertical: 18,
@@ -879,8 +953,8 @@ const styles = StyleSheet.create({
   },
   scoreCardLabel: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
     marginBottom: 4,
   },
   scoreNumRow: {
@@ -890,19 +964,19 @@ const styles = StyleSheet.create({
   },
   scoreBig: {
     fontSize: 38,
-    fontWeight: '800',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
     letterSpacing: -1,
   },
   scoreUpArrow: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: 'Poppins_600SemiBold',
     color: '#84CC16',
   },
   scoreDenominator: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#8E929A',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.muted,
   },
   sparklineCol: {
     justifyContent: 'center',
@@ -914,8 +988,8 @@ const styles = StyleSheet.create({
   },
   insightsTitle: {
     fontSize: 16,
-    fontWeight: '800',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
   insightItem: {
     flexDirection: 'row',
@@ -933,16 +1007,16 @@ const styles = StyleSheet.create({
   greenCheckText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: colors.onAccent,
   },
   insightText: {
     fontSize: 14,
-    color: '#171717',
-    fontWeight: '500',
+    color: colors.text,
+    fontFamily: 'Poppins_500Medium',
     flex: 1,
   },
   detailedSection: {
-    backgroundColor: '#F9F8FD',
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 16,
     padding: 16,
     gap: 8,
@@ -954,12 +1028,12 @@ const styles = StyleSheet.create({
   },
   detailedName: {
     fontSize: 13,
-    color: '#60646C',
+    color: colors.muted,
   },
   detailedVal: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
   actionColumn: {
     gap: 12,
@@ -970,7 +1044,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#1F6F3F',
+    backgroundColor: colors.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#1F6F3F',
@@ -981,22 +1055,22 @@ const styles = StyleSheet.create({
   },
   primaryReportBtnText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.onAccent,
   },
   secondaryDashboardBtn: {
     width: '100%',
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderWidth: 1.5,
-    borderColor: '#E2E0EC',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryDashboardBtnText: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#171717',
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.text,
   },
 });

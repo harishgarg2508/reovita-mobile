@@ -8,6 +8,8 @@ export interface NotificationItem {
   title: string;
   body: string | null;
   report_id: string | null;
+  // The food scan this is about (FOOD_SCAN_READY), if any.
+  food_scan_id: string | null;
   read_at: string | null;
   created_at: string;
 }

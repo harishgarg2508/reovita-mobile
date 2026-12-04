@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -9,15 +9,19 @@ import {
 } from 'react-native';
 
 import { tapSelection } from '@shared/lib';
+import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
+import { FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
+import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
+import { MedicationsSection } from './medications-section';
 
-const INITIAL_CONDITIONS = ['Asthma', 'Diabetes', 'Hypertension', 'Thyroid', 'None'];
-const EXTRA_CONDITIONS = ['PCOS', 'Allergies', 'Migraine', 'Arthritis', 'Cholesterol', 'Anxiety', 'GERD'];
+// The chips match the server's condition tags one to one. 'Other' opens a field for conditions typed by the user.
+const CONDITION_CHIPS = ['Diabetes', 'Hypertension', 'Thyroid', 'Heart Disease', 'Kidney Disease', OTHER_LABEL, 'None'];
 
-// Server tags for the conditions that have one. Other labels are sent as 'other' with the label as free text.
+// Server tags for the chips. Typed conditions are sent together as one 'other' item with the names as free text.
 const CONDITION_TAG: Record<string, 'diabetes' | 'hypertension' | 'thyroid' | 'cvd' | 'ckd'> = {
   Diabetes: 'diabetes',
   Hypertension: 'hypertension',
@@ -26,32 +30,7 @@ const CONDITION_TAG: Record<string, 'diabetes' | 'hypertension' | 'thyroid' | 'c
   'Kidney Disease': 'ckd',
 };
 
-const MEDICATION_SUGGESTIONS = [
-  'Salbutamol',
-  'Cetirizine',
-  'Paracetamol',
-  'Metformin',
-  'Amlodipine',
-  'Atorvastatin',
-  'Omeprazole',
-  'Levothyroxine',
-  'Ibuprofen',
-  'Amoxicillin',
-  'Lisinopril',
-  'Montelukast',
-];
 
-const FAMILY_CONDITION_OPTIONS = [
-  'Hypertension',
-  'Diabetes',
-  'Heart Disease',
-  'Asthma',
-  'Thyroid',
-  'Cancer',
-  'Stroke',
-  'High Cholesterol',
-  'None',
-];
 
 /**
  * Reovita Step 2 Form: "Medical History"
@@ -63,9 +42,15 @@ const FAMILY_CONDITION_OPTIONS = [
  */
 export function StepConditionsForm({
   onChange,
+  missing = [],
+  onFieldLayout,
 }: {
   onChange: (value: HistoryInput | null) => void;
+  missing?: string[];
+  onFieldLayout?: (name: string, y: number) => void;
 }) {
+  const colors = useFormColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   // Saved selections live in Redux; only the UI-only state stays local.
   const [draft, patchDraft] = useHistoryDraft();
   const selectedConditions = draft.conditions;
@@ -76,31 +61,46 @@ export function StepConditionsForm({
   const siblingConditions = draft.sibling;
   const wifeConditions = draft.wife;
 
-  const [showMoreConditions, setShowMoreConditions] = useState(false);
-  const [medQuery, setMedQuery] = useState('');
-  const [medsDropdownOpen, setMedsDropdownOpen] = useState(false);
+  // The Other field and its chips are shown only while the Other chip is selected.
+  const otherSelected = selectedConditions.includes(OTHER_LABEL);
   const [activeFamilyRelation, setActiveFamilyRelation] = useState<'father' | 'mother' | 'sibling' | 'wife' | null>(null);
 
   // Emit the payload whenever the saved draft changes (also on mount, to restore the step).
   useEffect(() => {
+    // Only the server's family conditions are sent; 'None' and anything untracked are dropped.
+    const familyFor = (relation: string, labels: string[]) =>
+      labels.map((label) => FAMILY_TAG_BY_LABEL[label]).filter((tag): tag is string => Boolean(tag)).map((condition) => ({ relation, condition }));
     const familyItems = [
-      ...fatherConditions.map((condition) => ({ relation: 'father', condition })),
-      ...motherConditions.map((condition) => ({ relation: 'mother', condition })),
-      ...siblingConditions.map((condition) => ({ relation: 'sibling', condition })),
-      ...wifeConditions.map((condition) => ({ relation: 'wife', condition })),
+      ...familyFor('father', fatherConditions),
+      ...familyFor('mother', motherConditions),
+      ...familyFor('sibling', siblingConditions),
+      ...familyFor('wife', wifeConditions),
     ];
-    const conditionItems = selectedConditions
-      .filter((c) => c !== 'None')
-      .map((label) => {
-        const tag = CONDITION_TAG[label];
-        if (tag) return { tag, free_text: otherText ? otherText : undefined };
-        return { tag: 'other' as const, free_text: [label, otherText].filter(Boolean).join(': ') };
-      });
+    // Chips with a server tag are sent as that tag. The typed names go together in one 'other' item,
+    // and only while the Other chip is selected.
+    const conditionItems: { tag: string; free_text?: string }[] = selectedConditions
+      .map((label) => CONDITION_TAG[label])
+      .filter((tag): tag is (typeof CONDITION_TAG)[string] => Boolean(tag))
+      .map((tag) => ({ tag }));
+    if (otherSelected && otherText.trim().length > 0) {
+      conditionItems.push({ tag: 'other', free_text: otherText.trim() });
+    }
 
     onChange({
-      conditions: conditionItems.length > 0 ? { items: conditionItems } : undefined,
-      medications: selectedMeds.length > 0 ? selectedMeds.map((name) => ({ name })) : undefined,
-      family_history: familyItems.length > 0 ? { items: familyItems } : undefined,
+      // Sent whenever a chip is selected. "None" sends an empty list, which removes the conditions saved before.
+      conditions: selectedConditions.length > 0 ? { items: conditionItems } : undefined,
+      // Always sent once the step has loaded, so a medicine the user removed is deleted on the server.
+      // The id makes the server update this row instead of adding another. An empty ingredient list is sent as it is:
+      // it means "not matched", and the server never guesses ingredients from the name.
+      medications: selectedMeds.map((m) => ({
+        id: m.id,
+        name: m.name,
+        dose: m.dose.trim(),
+        schedule_times: m.schedule_times,
+        ingredient_ids: m.ingredient_ids,
+      })),
+      // Always sent once the step has loaded, so an empty list clears entries the user removed (for example "None").
+      family_history: { items: familyItems },
     });
   }, [draft, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -113,25 +113,12 @@ export function StepConditionsForm({
       const withoutNone = selectedConditions.filter((c) => c !== 'None');
       next = withoutNone.includes(item) ? withoutNone.filter((c) => c !== item) : [...withoutNone, item];
     }
-    patchDraft({ conditions: next });
-  };
-
-  const handleOtherTextChange = (text: string) => patchDraft({ otherText: text });
-
-  const addMedication = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (!selectedMeds.includes(trimmed)) {
-      tapSelection();
-      patchDraft({ medications: [...selectedMeds, trimmed] });
+    // Turning Other off (or choosing None) also removes the typed conditions.
+    if (next.includes(OTHER_LABEL)) {
+      patchDraft({ conditions: next });
+    } else {
+      patchDraft({ conditions: next, otherText: '' });
     }
-    setMedQuery('');
-    setMedsDropdownOpen(false);
-  };
-
-  const removeMedication = (name: string) => {
-    tapSelection();
-    patchDraft({ medications: selectedMeds.filter((m) => m !== name) });
   };
 
   const toggleFamilyCondition = (cond: string) => {
@@ -154,23 +141,13 @@ export function StepConditionsForm({
     patchDraft(patch);
   };
 
-  const visibleConditionsList = showMoreConditions
-    ? [...INITIAL_CONDITIONS.filter((c) => c !== 'None'), ...EXTRA_CONDITIONS, 'None']
-    : INITIAL_CONDITIONS;
-
-  const filteredMeds = MEDICATION_SUGGESTIONS.filter(
-    (m) =>
-      m.toLowerCase().includes(medQuery.toLowerCase()) &&
-      !selectedMeds.includes(m)
-  );
-
   return (
     <View style={styles.container}>
       {/* 1. Conditions Section */}
-      <View style={styles.section}>
+      <View style={[styles.section, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Conditions</Text>
         <View style={styles.chipsWrap}>
-          {visibleConditionsList.map((item) => {
+          {CONDITION_CHIPS.map((item) => {
             const isSelected = selectedConditions.includes(item);
             return (
               <Pressable
@@ -180,7 +157,7 @@ export function StepConditionsForm({
                 onPress={() => toggleCondition(item)}
                 style={[styles.chip, isSelected && styles.chipSelected]}>
                 {isSelected && (
-                  <Ionicons name="checkmark" size={13} color="#2E4D00" style={styles.chipCheck} />
+                  <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
                 )}
                 <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
                   {item}
@@ -188,116 +165,51 @@ export function StepConditionsForm({
               </Pressable>
             );
           })}
-          {!showMoreConditions && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show more conditions"
-              onPress={() => {
-                tapSelection();
-                setShowMoreConditions(true);
-              }}
-              style={styles.moreChip}>
-              <Text style={styles.moreChipText}>+ More</Text>
-            </Pressable>
-          )}
         </View>
       </View>
 
-      {/* 2. Other Notes Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Other</Text>
-        <View style={styles.otherCard}>
-          <TextInput
-            multiline
-            maxLength={500}
-            value={otherText}
-            onChangeText={handleOtherTextChange}
-            placeholder="Anything else to add?"
-            placeholderTextColor="#9185AA"
-            style={styles.otherInput}
-          />
-          <Text style={styles.charCount}>{otherText.length} / 500</Text>
+      {/* 2. Other conditions: shown only while the Other chip is selected. Free text, written as the user likes. */}
+      {otherSelected ? (
+        <View style={styles.section} onLayout={(e) => onFieldLayout?.('other', e.nativeEvent.layout.y)}>
+          <Text style={styles.sectionLabel}>Other</Text>
+          <View style={styles.otherBox}>
+            <TextInput
+              autoFocus={otherText.length === 0}
+              value={otherText}
+              onChangeText={(text) => patchDraft({ otherText: text.slice(0, OTHER_TEXT_MAX) })}
+              maxLength={OTHER_TEXT_MAX}
+              multiline
+              textAlignVertical="top"
+              placeholder="Describe any other condition, in your own words"
+              placeholderTextColor={colors.placeholder}
+              accessibilityLabel="Other conditions"
+              style={styles.otherInput}
+            />
+            <Text style={styles.otherCounter}>
+              {otherText.length} / {OTHER_TEXT_MAX}
+            </Text>
+          </View>
         </View>
-      </View>
+      ) : null}
 
       {/* 3. Meds Section */}
-      <View style={styles.section}>
+      <View style={styles.section} onLayout={(e) => onFieldLayout?.('meds', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Meds</Text>
-        <View style={styles.medsBox}>
-          {/* Search bar */}
-          <View style={styles.medSearchBar}>
-            <Ionicons name="search-outline" size={18} color="#9185AA" style={styles.searchIcon} />
-            <TextInput
-              value={medQuery}
-              onChangeText={(text) => {
-                setMedQuery(text);
-                setMedsDropdownOpen(true);
-              }}
-              onFocus={() => setMedsDropdownOpen(true)}
-              placeholder="Search medications"
-              placeholderTextColor="#9185AA"
-              returnKeyType="done"
-              onSubmitEditing={() => addMedication(medQuery)}
-              style={styles.medSearchInput}
-            />
-            <Pressable
-              onPress={() => setMedsDropdownOpen((prev) => !prev)}
-              hitSlop={8}
-              style={styles.dropdownChevron}>
-              <Ionicons
-                name={medsDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color="#1F6F3F"
-              />
-            </Pressable>
-          </View>
-
-          {/* Suggestions Dropdown */}
-          {medsDropdownOpen && (
-            <View style={styles.suggestionsDropdown}>
-              {medQuery.trim().length > 0 && !selectedMeds.includes(medQuery.trim()) && (
-                <Pressable
-                  onPress={() => addMedication(medQuery)}
-                  style={styles.suggestionItem}>
-                  <Text style={styles.addCustomMedText}>
-                    Add &quot;{medQuery.trim()}&quot;
-                  </Text>
-                </Pressable>
-              )}
-              {filteredMeds.slice(0, 5).map((med) => (
-                <Pressable
-                  key={med}
-                  onPress={() => addMedication(med)}
-                  style={styles.suggestionItem}>
-                  <Text style={styles.suggestionText}>{med}</Text>
-                  <Ionicons name="add" size={16} color="#1F6F3F" />
-                </Pressable>
-              ))}
-            </View>
-          )}
-
-          {/* Selected Medication Tags */}
-          {selectedMeds.length > 0 && (
-            <View style={styles.selectedMedsWrap}>
-              {selectedMeds.map((med) => (
-                <Pressable
-                  key={med}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${med}`}
-                  onPress={() => removeMedication(med)}
-                  style={styles.medTag}>
-                  <Text style={styles.medTagText}>{med}</Text>
-                  <Ionicons name="close" size={14} color="#1F6F3F" style={styles.medTagClose} />
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
+        <MedicationsSection
+          medications={selectedMeds}
+          none={draft.noMedications === true}
+          // Adding a medicine takes the "none" answer back; saying "none" is only possible with an empty list.
+          onChange={(medications) => patchDraft({ medications, ...(medications.length > 0 ? { noMedications: false } : {}) })}
+          onNoneChange={(noMedications) => patchDraft({ noMedications })}
+        />
       </View>
 
       {/* 4. Family Section */}
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Family</Text>
+      <View style={styles.section} onLayout={(e) => onFieldLayout?.('family', e.nativeEvent.layout.y)}>
+        <Text style={styles.sectionLabel}>Family medical history</Text>
+        <Text style={styles.sectionHelp}>
+          Health conditions that run in your close family, such as diabetes, heart disease or high blood pressure. Tap a row and choose what they had, if anything.
+        </Text>
         <View style={styles.familyCard}>
           {/* Father Row */}
           <Pressable
@@ -315,7 +227,7 @@ export function StepConditionsForm({
                 {fatherConditions.length > 0 ? fatherConditions.join(', ') : 'Add tags'}
               </Text>
             </View>
-            <Ionicons name="add" size={18} color="#1F6F3F" style={styles.familyAddIcon} />
+            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
           </Pressable>
 
           <View style={styles.familyDivider} />
@@ -336,7 +248,7 @@ export function StepConditionsForm({
                 {motherConditions.length > 0 ? motherConditions.join(', ') : 'Add tags'}
               </Text>
             </View>
-            <Ionicons name="add" size={18} color="#1F6F3F" style={styles.familyAddIcon} />
+            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
           </Pressable>
 
           <View style={styles.familyDivider} />
@@ -357,7 +269,7 @@ export function StepConditionsForm({
                 {siblingConditions.length > 0 ? siblingConditions.join(', ') : 'Add tags'}
               </Text>
             </View>
-            <Ionicons name="add" size={18} color="#1F6F3F" style={styles.familyAddIcon} />
+            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
           </Pressable>
 
           <View style={styles.familyDivider} />
@@ -378,7 +290,7 @@ export function StepConditionsForm({
                 {wifeConditions.length > 0 ? wifeConditions.join(', ') : 'Add tags'}
               </Text>
             </View>
-            <Ionicons name="add" size={18} color="#1F6F3F" style={styles.familyAddIcon} />
+            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
           </Pressable>
         </View>
       </View>
@@ -400,7 +312,7 @@ export function StepConditionsForm({
                 onPress={() => setActiveFamilyRelation(null)}
                 hitSlop={8}
                 style={styles.modalCloseBtn}>
-                <Ionicons name="close" size={20} color="#242032" />
+                <Ionicons name="close" size={20} color={colors.text} />
               </Pressable>
             </View>
 
@@ -421,7 +333,7 @@ export function StepConditionsForm({
                     onPress={() => toggleFamilyCondition(cond)}
                     style={[styles.modalChip, isSelected && styles.modalChipSelected]}>
                     {isSelected && (
-                      <Ionicons name="checkmark" size={13} color="#2E4D00" style={styles.chipCheck} />
+                      <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
                     )}
                     <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
                       {cond}
@@ -442,17 +354,21 @@ export function StepConditionsForm({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: FormColors) =>
+  StyleSheet.create({
   container: {
-    gap: 20,
+    gap: 28,
+    position: 'relative',
   },
   section: {
-    gap: 8,
+    gap: 12,
   },
+  blockError: { borderWidth: 1.5, borderColor: colors.error, borderRadius: 14, padding: 10 },
+  sectionHelp: { fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: -4, marginBottom: 8 },
   sectionLabel: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 14,
-    color: '#242032',
+    color: colors.text,
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -463,15 +379,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    height: 40,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#E5E0EC',
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   chipSelected: {
-    backgroundColor: '#E8F8CE',
-    borderColor: '#1F6F3F',
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
     borderWidth: 1.5,
   },
   chipCheck: {
@@ -479,54 +395,12 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontFamily: 'Poppins_400Regular',
-    fontSize: 13,
-    color: '#655F74',
+    fontSize: 14,
+    color: colors.muted,
   },
   chipTextSelected: {
     fontFamily: 'Poppins_500Medium',
-    color: '#2E4D00',
-  },
-  moreChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#E5E0EC',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moreChipText: {
-    fontFamily: 'Poppins_500Medium',
-    fontSize: 13,
-    color: '#655F74',
-  },
-
-  /* Other Card */
-  otherCard: {
-    borderWidth: 1,
-    borderColor: '#E5E0EC',
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    minHeight: 100,
-    justifyContent: 'space-between',
-  },
-  otherInput: {
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 13,
-    color: '#242032',
-    lineHeight: 18,
-    minHeight: 52,
-    textAlignVertical: 'top',
-    padding: 0,
-  },
-  charCount: {
-    alignSelf: 'flex-end',
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 11,
-    color: '#9185AA',
-    marginTop: 4,
+    color: colors.onSoft,
   },
 
   /* Meds Box */
@@ -537,14 +411,17 @@ const styles = StyleSheet.create({
     elevation: 60,
     overflow: 'visible',
   },
+  otherBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.card, padding: 12, gap: 6 },
+  otherInput: { minHeight: 96, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text, padding: 0 },
+  otherCounter: { alignSelf: 'flex-end', fontFamily: 'Poppins_400Regular', fontSize: 11, color: colors.placeholder },
   medSearchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 48,
+    height: 52,
     borderWidth: 1,
-    borderColor: '#E5E0EC',
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: colors.card,
     paddingHorizontal: 14,
   },
   searchIcon: {
@@ -554,24 +431,29 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: 'Poppins_400Regular',
     fontSize: 13,
-    color: '#242032',
+    color: colors.text,
     padding: 0,
   },
   dropdownChevron: {
     padding: 4,
   },
   // Overlay under the search bar: it floats over the content below and does not push it down.
-  suggestionsDropdown: {
+  dropdownBackdrop: {
     position: 'absolute',
-    top: 52,
+    top: 0,
     left: 0,
     right: 0,
-    zIndex: 70,
-    elevation: 70,
+    bottom: 0,
+    zIndex: 50,
+    elevation: 50,
+  },
+  // In the page flow under the search box (not floating), so it never covers the sections below.
+  suggestionsDropdown: {
+    maxHeight: 220,
     borderWidth: 1,
-    borderColor: '#E5E0EC',
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     paddingVertical: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
@@ -585,17 +467,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1EDF7',
+    borderBottomColor: colors.surfaceAlt,
   },
   suggestionText: {
     fontFamily: 'Poppins_400Regular',
     fontSize: 13,
-    color: '#242032',
+    color: colors.text,
   },
   addCustomMedText: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 13,
-    color: '#1F6F3F',
+    color: colors.accent,
   },
   selectedMedsWrap: {
     flexDirection: 'row',
@@ -610,15 +492,55 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#E8F8CE',
+    backgroundColor: colors.accentSoft,
     borderWidth: 1.5,
-    borderColor: '#1F6F3F',
+    borderColor: colors.accent,
   },
   medTagText: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 13,
-    color: '#2E4D00',
+    color: colors.onSoft,
   },
+  medCard: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.card, padding: 12, gap: 8 },
+  medCardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  medDoseInput: {
+    height: 40,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontFamily: 'Poppins_400Regular',
+    fontSize: 13,
+    color: colors.text,
+  },
+  medTimesLabel: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.placeholder },
+  timeTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  timeTagText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.onSoft },
+  timeAdder: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  timeInput: {
+    width: 76,
+    height: 30,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    fontFamily: 'Poppins_400Regular',
+    fontSize: 12,
+    color: colors.text,
+  },
+  timeAddBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  suggestionForm: { fontFamily: 'Poppins_400Regular', fontSize: 11, color: colors.placeholder },
+  searchingText: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.placeholder, paddingHorizontal: 14, paddingVertical: 8 },
   medTagClose: {
     marginLeft: 2,
   },
@@ -626,9 +548,9 @@ const styles = StyleSheet.create({
   /* Family Card */
   familyCard: {
     borderWidth: 1,
-    borderColor: '#E5E0EC',
+    borderColor: colors.border,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     overflow: 'hidden',
   },
   familyRow: {
@@ -641,7 +563,7 @@ const styles = StyleSheet.create({
     width: 104,
     fontFamily: 'Poppins_500Medium',
     fontSize: 13,
-    color: '#242032',
+    color: colors.text,
   },
   familyValueCol: {
     flex: 1,
@@ -650,28 +572,28 @@ const styles = StyleSheet.create({
   familyTagsText: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 12,
-    color: '#1F6F3F',
+    color: colors.accent,
   },
   familyPlaceholderText: {
     fontFamily: 'Poppins_400Regular',
-    color: '#9185AA',
+    color: colors.placeholder,
   },
   familyAddIcon: {
     marginLeft: 'auto',
   },
   familyDivider: {
     height: 1,
-    backgroundColor: '#F1EDF7',
+    backgroundColor: colors.surfaceAlt,
   },
 
   /* Modal */
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.card,
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -686,7 +608,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 16,
-    color: '#242032',
+    color: colors.text,
   },
   modalCloseBtn: {
     padding: 4,
@@ -707,18 +629,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#E5E0EC',
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   modalChipSelected: {
-    backgroundColor: '#E8F8CE',
-    borderColor: '#1F6F3F',
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
     borderWidth: 1.5,
   },
   modalDoneBtn: {
     height: 48,
     borderRadius: 999,
-    backgroundColor: '#1F6F3F',
+    backgroundColor: colors.accentFill,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 8,
@@ -726,6 +648,6 @@ const styles = StyleSheet.create({
   modalDoneBtnText: {
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 15,
-    color: '#FFFFFF',
+    color: colors.onAccent,
   },
 });

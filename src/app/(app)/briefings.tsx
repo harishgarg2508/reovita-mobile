@@ -1,6 +1,10 @@
-// Route placeholder. Replace with the screen.
-import { View } from 'react-native';
+import { PremiumGate } from '@features/subscription';
+import { BriefingPage } from '@features/briefing-view';
 
-export default function Screen() {
-  return <View />;
+export default function BriefingsRoute() {
+  return (
+    <PremiumGate feature="The daily briefing">
+      <BriefingPage />
+    </PremiumGate>
+  );
 }

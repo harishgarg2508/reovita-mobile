@@ -4,16 +4,30 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 export type OnboardingSex = 'female' | 'male' | 'other' | 'prefer_not_to_say';
 
 export interface BasicsDraft {
-  year: number;
+  year: number | null;
   sex: OnboardingSex | null;
   height: string;
   weight: string;
 }
 
+// One medicine on the list. dose and schedule_times are optional; ingredient_ids come from the knowledge base when a name is matched.
+// An empty ingredient_ids means "not matched": the medicine is kept, but it is not checked for interactions.
+// The id is made on the device and is what the server updates by, so a rename does not create a second row.
+// The medicine list is never written to device storage (see the transform in app-root/store).
+export interface MedicationDraft {
+  id: string;
+  name: string;
+  dose: string;
+  schedule_times: string[];
+  ingredient_ids: string[];
+}
+
 export interface HistoryDraft {
   conditions: string[];
   otherText: string;
-  medications: string[];
+  medications: MedicationDraft[];
+  // "I don't take any medicines": the person said the list is empty on purpose. Kept in memory with the list, never written to the device.
+  noMedications: boolean;
   father: string[];
   mother: string[];
   sibling: string[];
@@ -40,12 +54,13 @@ export interface OnboardingState {
 export const DEFAULT_BIRTH_YEAR = 1995;
 
 const initialState: OnboardingState = {
-  basics: { year: DEFAULT_BIRTH_YEAR, sex: null, height: '', weight: '' },
+  basics: { year: null, sex: null, height: '', weight: '' },
   // Step 2 starts empty. The user picks each item.
   history: {
     conditions: [],
     otherText: '',
     medications: [],
+    noMedications: false,
     father: [],
     mother: [],
     sibling: [],

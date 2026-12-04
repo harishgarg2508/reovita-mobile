@@ -1,0 +1,108 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
+import { useState, useRef, type ComponentRef } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ConfirmDialog } from '@shared/ui';
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { usePalette } from '@shared/ui/theme';
+import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
+import { useScrollToTopOnFocus } from '@shared/lib';
+
+// One scan: the answer of Scan My Meal or Scan My Fridge, with the disclaimer. It can be deleted from here.
+export function ScanResultScreen({ id }: { id: string }) {
+  // Back at the top each time the screen is opened again.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnFocus(scrollRef);
+  const p = usePalette();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const scan = useFoodScan(id);
+  const remove = useDeleteFoodScan();
+  const [confirming, setConfirming] = useState(false);
+  const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
+
+  return (
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
+      <View style={styles.bar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
+          <Ionicons name="chevron-back" size={20} color={p.text} />
+        </Pressable>
+        <Text style={[styles.title, { color: p.text }]}>{scan.data?.kind === 'fridge' ? 'Your fridge' : 'Your meal'}</Text>
+        {scan.data ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Ionicons name="trash-outline" size={18} color={p.text} />
+          </Pressable>
+        ) : (
+          <View style={styles.round} />
+        )}
+      </View>
+
+      {scan.isPending ? <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} /> : null}
+      {scan.isError ? <Text style={[styles.note, { color: p.muted }]}>This scan is not available. It may have been deleted.</Text> : null}
+      {scan.data ? (
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
+          {scan.data.kind === 'fridge' ? (
+            <FridgeResultView result={scan.data.result as FridgeScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
+          ) : (
+            <MealResultView result={scan.data.result as MealScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
+          )}
+        </ScrollView>
+      ) : null}
+
+      <ConfirmDialog
+        visible={confirming}
+        title="Delete this scan?"
+        message="It is removed from your history. This cannot be undone."
+        confirmLabel="Delete"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate(id, { onSuccess: () => { setConfirming(false); back(); }, onSettled: () => setConfirming(false) })}
+        onCancel={() => setConfirming(false)}
+      />
+    </View>
+  );
+}
+
+// The photo that was scanned, as a small picture next to the name in the answer. A grey box with a spinner holds its place while it loads.
+// Tapping the small picture opens the whole photo on the screen, with the full image shown as it was taken.
+function ScanPhoto({ id }: { id: string }) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  const photo = useFoodScanPhoto(id, true);
+  const [full, setFull] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Show the full photo"
+        disabled={!photo.data}
+        onPress={() => setFull(true)}
+        style={[styles.photoBox, { backgroundColor: p.surface }]}>
+        {photo.data ? <Image source={{ uri: photo.data }} style={styles.photo} resizeMode="cover" accessibilityLabel="The photo you scanned" /> : photo.isError ? null : <ActivityIndicator color={p.accent} />}
+      </Pressable>
+      <Modal visible={full && !!photo.data} transparent animationType="fade" onRequestClose={() => setFull(false)}>
+        <View style={styles.fullBackdrop}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close the photo" hitSlop={12} onPress={() => setFull(false)} style={[styles.fullClose, { top: insets.top + 8 }]}>
+            <Ionicons name="close" size={26} color="#FFFFFF" />
+          </Pressable>
+          {photo.data ? <Image source={{ uri: photo.data }} style={styles.fullImage} resizeMode="contain" accessibilityLabel="The photo you scanned, full size" /> : null}
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  photoBox: { width: '100%', height: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  photo: { width: '100%', height: '100%' },
+  fullBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center' },
+  fullImage: { width: '100%', height: '100%' },
+  fullClose: { position: 'absolute', right: 16, zIndex: 2, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 8 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, letterSpacing: -0.2 },
+  body: { paddingHorizontal: 16, paddingTop: 4 },
+  note: { fontSize: 14, textAlign: 'center', marginTop: 40, paddingHorizontal: 24 },
+});
