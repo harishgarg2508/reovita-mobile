@@ -1,10 +1,9 @@
 import './fit-me.css';
 
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
+
 import { useRouter, type Href } from 'expo-router';
-import * as Speech from 'expo-speech';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -16,8 +15,11 @@ import { Font } from '@shared/ui/theme';
 import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
 
-import { exerciseImage, useExerciseDetail, useExerciseSuggestions, exerciseThumbnail, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
+import { checkVoiceInstalled, getVoiceState, readAloud, subscribeVoice } from '../model/read-aloud';
+import { useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
+import { ExercisePicture } from './exercise-picture';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
+import { VoiceModelSheet } from './voice-model-sheet';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = [
@@ -145,8 +147,16 @@ export function FitMeScreen() {
   // All pictures and steps of the opened exercise, fetched on open.
   const detail = useExerciseDetail(open?.exercise.exercise_id ?? null);
   // The pictures come from the detail when it has loaded, and from the day list before that, so the sheet opens at once.
-  const pictureSlots = detail.data?.images?.map((image) => image.slot) ?? open?.exercise.image_slots ?? [];
-  const openPictures = pictureSlots.map((slot) => exerciseImage(open!.exercise, slot)).filter((image): image is NonNullable<typeof image> => image !== null);
+  // Built once per exercise (not on every render), so each picture is requested once and then served from the image cache while the loop plays.
+  const openedExercise = open?.exercise ?? null;
+  const pictureSlots = useMemo(
+    () => detail.data?.images?.map((image) => image.slot) ?? openedExercise?.image_slots ?? [],
+    [detail.data, openedExercise],
+  );
+  const openPictures = useMemo(() => {
+    const id = openedExercise?.exercise_id;
+    return id ? pictureSlots.map((slot) => ({ exerciseId: id, slot })) : [];
+  }, [pictureSlots, openedExercise]);
   // The pictures play in a loop, one after another, with a fade between them.
   const [picIndex, setPicIndex] = useState(0);
   useEffect(() => {
@@ -162,42 +172,46 @@ export function FitMeScreen() {
   const openKey = open ? `${open.day.day}-${open.exercise.name}` : null;
   const [speaking, setSpeaking] = useState<{ key: string; index: number } | null>(null);
   const speakingStep = speaking !== null && speaking.key === openKey ? speaking.index : null;
-  const speechRun = useRef(0);
+  // True from the mic tap until the first step is playing.
+  const [loadingVoice, setLoadingVoice] = useState(false);
+  // The voice download state (shared, so it keeps going while the drawer is closed) and the drawer for it.
+  const voice = useSyncExternalStore(subscribeVoice, getVoiceState, getVoiceState);
+  // A voice downloaded in an earlier visit shows as ready from the start.
+  useEffect(() => {
+    void checkVoiceInstalled();
+  }, []);
+  const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
 
   const stopReading = () => {
-    speechRun.current += 1;
-    void Speech.stop();
-    setSpeaking(null);
+    stopRef.current?.();
+    stopRef.current = null;
   };
 
-  const readSteps = (key: string, steps: string[]) => {
-    const run = ++speechRun.current;
-    void Speech.stop();
-    const speakAt = (i: number) => {
-      if (run !== speechRun.current) return;
-      if (i >= steps.length) {
+  const startReading = (key: string, steps: string[]) => {
+    stopReading();
+    setVoiceNote(null);
+    // The mic shows a loading state from the tap until the first step starts playing.
+    setLoadingVoice(true);
+    stopRef.current = readAloud(steps, {
+      onStep: (index) => {
+        setLoadingVoice(false);
+        setSpeaking({ key, index });
+      },
+      onDone: () => {
+        setLoadingVoice(false);
         setSpeaking(null);
-        return;
-      }
-      setSpeaking({ key, index: i });
-      Speech.speak(steps[i], {
-        language: 'en-US',
-        onDone: () => speakAt(i + 1),
-        onStopped: () => {
-          if (run === speechRun.current) setSpeaking(null);
-        },
-        onError: () => setSpeaking(null),
-      });
-    };
-    speakAt(0);
+      },
+      onError: (message) => {
+        setLoadingVoice(false);
+        setVoiceNote(message);
+      },
+    });
   };
 
-  // Reading stops when the sheet closes or another exercise opens. The highlight follows the key, so nothing needs resetting.
-  useEffect(() => {
-    speechRun.current += 1;
-    void Speech.stop();
-  }, [open]);
-  useEffect(() => () => void Speech.stop(), []);
+  // Reading stops when the sheet closes, another exercise opens, or the screen leaves. The highlight follows the key.
+  useEffect(() => () => stopReading(), [open]);
 
   return (
     <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
@@ -217,6 +231,17 @@ export function FitMeScreen() {
         </View>
 
         <View style={styles.barActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voice model settings"
+            hitSlop={8}
+            onPress={() => {
+              tapSelection();
+              router.push('/(app)/fit-me/voice-settings' as Href);
+            }}
+            style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
+            <Ionicons name="settings-outline" size={19} color={t.ink} />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Jump to today"
@@ -386,14 +411,29 @@ export function FitMeScreen() {
               </>
             ) : (
               shown.map((exercise) => {
-                const image = exerciseImage(exercise);
                 const isAdded = added.includes(exercise.name);
                 const isStretch = exercise.source === 'repdb';
                 const secondaryTag = exercise.primary_muscles[0] ? formatMuscle(exercise.primary_muscles[0]) : null;
                 return (
                   <View key={`${day?.day}-${exercise.name}`} style={styles.photoCard}>
-                    {image ? <Image source={image.source} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={exercise.name} /> : null}
+                    {exercise.exercise_id && exercise.image_slot ? (
+                      <ExercisePicture
+                        exerciseId={exercise.exercise_id}
+                        slot={exercise.image_slot}
+                        style={StyleSheet.absoluteFill}
+                        contentFit="cover"
+                        accessibilityLabel={exercise.name}
+                      />
+                    ) : null}
                     <CardScrim tokens={t} />
+
+                    {/* The whole card opens the exercise. It sits under the text and the add button, which stay tappable on their own. */}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${exercise.name}`}
+                      onPress={() => day && openExercise(exercise, day)}
+                      style={StyleSheet.absoluteFill}
+                    />
 
                     <View style={styles.photoCardTop}>
                       <View style={[styles.categoryPill, isAdded && styles.categoryPillAdded]}>
@@ -409,11 +449,7 @@ export function FitMeScreen() {
                     </View>
 
                     <View style={styles.photoCardBottom}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Open ${exercise.name}`}
-                        onPress={() => day && openExercise(exercise, day)}
-                        style={styles.photoCardText}>
+                      <View style={styles.photoCardText} pointerEvents="none">
                         <Text style={styles.photoCardTitle} numberOfLines={2}>
                           {exercise.name}
                         </Text>
@@ -423,7 +459,7 @@ export function FitMeScreen() {
                             <Text style={styles.glassTagText}>{secondaryTag}</Text>
                           </View>
                         </View>
-                      </Pressable>
+                      </View>
 
                       <Pressable
                         accessibilityRole="button"
@@ -491,19 +527,23 @@ export function FitMeScreen() {
 
             {openPictures.length > 0 ? (
               <View style={[styles.sheetHeroWrap, { aspectRatio: 1, overflow: 'hidden' }]}>
-                <Image
-                  source={openPictures[picIndex % openPictures.length].source}
+                <ExercisePicture
+                  exerciseId={openPictures[picIndex % openPictures.length].exerciseId}
+                  slot={openPictures[picIndex % openPictures.length].slot}
                   transition={450}
                   style={StyleSheet.absoluteFill}
                   contentFit="cover"
                   blurRadius={30}
+                  cachePolicy="memory-disk"
                   accessibilityLabel={open?.exercise.name}
                 />
-                <Image
-                  source={openPictures[picIndex % openPictures.length].source}
+                <ExercisePicture
+                  exerciseId={openPictures[picIndex % openPictures.length].exerciseId}
+                  slot={openPictures[picIndex % openPictures.length].slot}
                   transition={450}
                   style={StyleSheet.absoluteFill}
                   contentFit="contain"
+                  cachePolicy="memory-disk"
                   accessibilityLabel={open?.exercise.name}
                 />
                 {openPictures.length > 1 ? (
@@ -555,13 +595,27 @@ export function FitMeScreen() {
                 hitSlop={8}
                 onPress={() => {
                   tapSelection();
-                  if (speakingStep !== null) stopReading();
-                  else readSteps(openKey ?? '', sheetSteps);
+                  if (speakingStep !== null || loadingVoice) {
+                    stopReading();
+                    setLoadingVoice(false);
+                    return;
+                  }
+                  // A voice downloaded in an earlier visit is found in storage first; only a missing voice opens the drawer.
+                  void (async () => {
+                    if (getVoiceState().status !== 'ready') await checkVoiceInstalled();
+                    if (getVoiceState().status === 'ready') startReading(openKey ?? '', sheetSteps);
+                    else setVoiceSheetOpen(true);
+                  })();
                 }}
                 style={({ pressed }) => [styles.sheetIconBtn, speakingStep !== null && styles.micOn, pressed && styles.pressed]}>
-                <Ionicons name={speakingStep !== null ? 'stop' : 'mic-outline'} size={18} color={speakingStep !== null ? t.onAccent : t.ink} />
+                {voice.status === 'downloading' || loadingVoice ? (
+                  <ActivityIndicator size="small" color={t.ink} />
+                ) : (
+                  <Ionicons name={speakingStep !== null ? 'stop' : 'mic-outline'} size={18} color={speakingStep !== null ? t.onAccent : t.ink} />
+                )}
               </Pressable>
             </View>
+            {voiceNote ? <Text style={styles.cardBody}>{voiceNote}</Text> : null}
 
             {sheetSteps.map((step, i) => (
               <View key={`step-${i}`} style={[styles.stepBlock, speakingStep === i && styles.stepBlockOn]}>
@@ -617,6 +671,12 @@ export function FitMeScreen() {
           </ScrollView>
         ) : null}
       </BottomSheet>
+
+      <VoiceModelSheet
+        visible={voiceSheetOpen}
+        onClose={() => setVoiceSheetOpen(false)}
+        onRead={() => startReading(openKey ?? '', sheetSteps)}
+      />
     </View>
   );
 }
@@ -1109,6 +1169,10 @@ function makeStyles(t: FitMeTokens) {
       lineHeight: 19,
       color: t.inkMuted,
     },
+    // The Steps label and its steps sit close together, as one group.
+    stepsGroup: {
+      gap: 2,
+    },
     stepsHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1172,9 +1236,14 @@ function DaySuggestions({ category, onPick, t }: { category: string; onPick: (su
             opacity: pressed ? 0.85 : 1,
           })}>
           {(() => {
-            const thumb = exerciseThumbnail(item.id, item.image_slot);
-            return thumb ? (
-              <Image source={thumb.source} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: '#FFFFFF' }} contentFit="cover" accessibilityLabel={item.name} />
+            return item.image_slot ? (
+              <ExercisePicture
+                exerciseId={item.id}
+                slot={item.image_slot}
+                style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: '#FFFFFF' }}
+                contentFit="cover"
+                accessibilityLabel={item.name}
+              />
             ) : (
               <View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDE7EE' }}>
                 <Text style={{ color: '#F54B64', fontSize: 16, fontWeight: '800' }}>{item.name.slice(0, 1).toUpperCase()}</Text>

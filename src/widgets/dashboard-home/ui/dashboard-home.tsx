@@ -295,6 +295,8 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
   const scheme = useResolvedScheme();
   const p = scheme === 'dark' ? DARK : LIGHT;
   const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
+  // Metrics & Tools shows Vitals, Social and Fit me; the other tools appear when Show all is pressed.
+  const [showAllTools, setShowAllTools] = useState(false);
   // Coming back to Home always starts at the top.
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   // Each time Home comes into view, the dials sweep in again from empty.
@@ -500,7 +502,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/measurements')}
           />
 
-          {/* Medication check */}
+          {showAllTools ? (
           <ToolCard
             p={p}
             icon="medical-outline"
@@ -511,6 +513,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             subtitle="Medicine interactions"
             onPress={() => router.push('/(app)/medication-interactions')}
           />
+          ) : null}
 
           {/* Social: not shown in a family view, which has the health details only. */}
           {familyView ? null : (
@@ -533,6 +536,31 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             />
           )}
 
+          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. Shown under Social. */}
+          <ToolCard
+            p={p}
+            icon="fitness-outline"
+            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
+            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+            title="Fit me"
+            subtitle="A weekly timetable and daily exercise plans"
+            onPress={() => router.push('/(app)/fit-me')}
+          />
+
+          {/* Show all: the other tools are listed when this is pressed. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={showAllTools ? 'Show less' : 'Show all'}
+            onPress={() => setShowAllTools((open) => !open)}
+            style={({ pressed }) => [
+              { borderRadius: 18, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
+              pressed && { opacity: 0.85 },
+            ]}>
+            <Text style={{ color: p.text, fontSize: 15, fontWeight: '700' }}>{showAllTools ? 'Show less' : 'Show all'}</Text>
+          </Pressable>
+
+          {showAllTools ? (
+          <>
           {/* Recent reports */}
           <ToolCard
             p={p}
@@ -610,17 +638,8 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             right={plan.locked ? <PremiumBadge /> : null}
             onPress={() => openPremium('/(app)/briefings')}
           />
-
-          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. */}
-          <ToolCard
-            p={p}
-            icon="fitness-outline"
-            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
-            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
-            title="Fit me"
-            subtitle="A weekly timetable and daily exercise plans"
-            onPress={() => router.push('/(app)/fit-me')}
-          />
+          </>
+          ) : null}
         </View>
         </>
       )}
