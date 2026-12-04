@@ -17,6 +17,8 @@ export function BottomSheet({
   children,
   dragHandleOnly = false,
   flush = false,
+  backgroundSlot,
+  handleColor,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -25,6 +27,10 @@ export function BottomSheet({
   dragHandleOnly?: boolean;
   // true: no side or bottom padding and no gap, for content that draws its own edges (a post shown whole).
   flush?: boolean;
+  // Optional background node rendered edge-to-edge behind the sheet (e.g. a soft gradient wash).
+  backgroundSlot?: ReactNode;
+  // Optional drag-handle tint for custom sheet surfaces.
+  handleColor?: string;
 }) {
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -63,9 +69,18 @@ export function BottomSheet({
       }}>
       <KeyboardAvoid always style={styles.root}>
         <Pressable style={[StyleSheet.absoluteFill, styles.scrim]} onPress={onClose} accessibilityLabel="Close" />
-        <Animated.View style={[styles.sheet, flush && styles.sheetFlush, { paddingBottom: bottom, maxHeight: SCREEN_HEIGHT * 0.92 }, { transform: [{ translateY }] }]} {...(dragHandleOnly ? {} : panResponder.panHandlers)}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            flush && styles.sheetFlush,
+            backgroundSlot ? styles.sheetClipped : null,
+            { paddingBottom: bottom, maxHeight: SCREEN_HEIGHT * 0.92 },
+            { transform: [{ translateY }] },
+          ]}
+          {...(dragHandleOnly ? {} : panResponder.panHandlers)}>
+          {backgroundSlot}
           <View style={styles.handleArea} {...(dragHandleOnly ? panResponder.panHandlers : {})}>
-            <View style={styles.handle} />
+            <View style={[styles.handle, handleColor ? { backgroundColor: handleColor } : null]} />
           </View>
           {children}
         </Animated.View>
@@ -96,6 +111,7 @@ const createStyles = (colors: FormColors) =>
     gap: 16,
   },
   sheetFlush: { paddingHorizontal: 0, gap: 0 },
+  sheetClipped: { overflow: 'hidden' },
   handleArea: {
     alignSelf: 'stretch',
     paddingVertical: 6,

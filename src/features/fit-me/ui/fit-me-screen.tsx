@@ -1,0 +1,1193 @@
+import './fit-me.css';
+
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { useRouter, type Href } from 'expo-router';
+import * as Speech from 'expo-speech';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+import { tapConfirm, tapSelection } from '@shared/lib';
+import { BottomSheet } from '@shared/ui/bottom-sheet';
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { Font } from '@shared/ui/theme';
+import { useResolvedScheme } from '@shared/ui/theme/theme-context';
+
+
+import { exerciseImage, useExerciseDetail, useExerciseSuggestions, exerciseThumbnail, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
+import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+// The filter chips. Each one narrows the exercises of the day chosen in the strip.
+type Filter = 'all' | 'strength' | 'stretch';
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'strength', label: 'Strength' },
+  { key: 'stretch', label: 'Stretch' },
+];
+
+// Computes the Monday–Sunday calendar dates for the current week so the day strip shows real dates.
+function getCurrentWeekDates(): Date[] {
+  const now = new Date();
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
+  return Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
+}
+
+function formatMuscle(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Beginner';
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function BlushCanvas({ tokens }: { tokens: FitMeTokens }) {
+  return (
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+      <Defs>
+        <LinearGradient id="fitme-blush" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={tokens.canvasTop} />
+          <Stop offset="0.52" stopColor={tokens.canvasMid} />
+          <Stop offset="1" stopColor={tokens.canvasBottom} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill="url(#fitme-blush)" />
+    </Svg>
+  );
+}
+
+function CardScrim({ tokens }: { tokens: FitMeTokens }) {
+  return (
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+      <Defs>
+        <LinearGradient id="fitme-scrim" x1="0.7" y1="0" x2="0.15" y2="1">
+          <Stop offset="0" stopColor={tokens.scrimTop} />
+          <Stop offset="0.48" stopColor={tokens.scrimMid} />
+          <Stop offset="1" stopColor={tokens.scrimBottom} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill="url(#fitme-scrim)" />
+    </Svg>
+  );
+}
+
+// Fit me: a weekly timetable chosen from the BMI band in the saved profile, with exercise photo cards and safety notes.
+// Nothing is saved here. The BMI comes from the profile the person already has, and the plan is general information.
+export function FitMeScreen() {
+  const scheme = useResolvedScheme();
+  const t = FIT_ME_TOKENS[scheme];
+  const styles = useMemo(() => makeStyles(t), [t]);
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  const timetable = useTimetableWeek();
+  const weekDates = useMemo(() => getCurrentWeekDates(), []);
+
+  // Today's day is selected to start with (Monday is the first day of the week).
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  const [dayIndex, setDayIndex] = useState(todayIndex);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [open, setOpen] = useState<{ exercise: TimetableExercise; day: TimetableDay } | null>(null);
+  const [showSheetSafety, setShowSheetSafety] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
+  const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
+
+  const data = timetable.data;
+  const bmi = data?.bmi ?? null;
+  const band = data?.band ?? null;
+  const bandLabel = data?.band_label ?? null;
+  const week = data?.days ?? null;
+  const disclaimer = data?.disclaimer ?? 'This is general information, not a personal plan or medical advice.';
+
+  const day = week?.[dayIndex] ?? null;
+  const dayDetail = useTimetableDay(day?.day ?? null);
+  const dayExercises = dayDetail.data?.exercises ?? [];
+  const filterCounts: Record<Filter, number> = {
+    all: dayExercises.length,
+    strength: dayExercises.filter((e) => e.source === 'free-exercise-db').length,
+    stretch: dayExercises.filter((e) => e.source === 'repdb').length,
+  };
+  const shown = dayExercises.filter(
+    (e) => filter === 'all' || (filter === 'strength' ? e.source === 'free-exercise-db' : e.source === 'repdb'),
+  );
+
+  const activeDate = weekDates[dayIndex] ?? new Date();
+  const monthLabel = `${MONTHS[activeDate.getMonth()]}, ${activeDate.getFullYear()}`;
+
+  const toggleAdded = (name: string) => {
+    tapConfirm();
+    setAdded((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
+  };
+
+  const openExercise = (exercise: TimetableExercise, targetDay: TimetableDay) => {
+    tapSelection();
+    setShowSheetSafety(false);
+    setOpen({ exercise, day: targetDay });
+  };
+
+  // All pictures and steps of the opened exercise, fetched on open.
+  const detail = useExerciseDetail(open?.exercise.exercise_id ?? null);
+  // The pictures come from the detail when it has loaded, and from the day list before that, so the sheet opens at once.
+  const pictureSlots = detail.data?.images?.map((image) => image.slot) ?? open?.exercise.image_slots ?? [];
+  const openPictures = pictureSlots.map((slot) => exerciseImage(open!.exercise, slot)).filter((image): image is NonNullable<typeof image> => image !== null);
+  // The pictures play in a loop, one after another, with a fade between them.
+  const [picIndex, setPicIndex] = useState(0);
+  useEffect(() => {
+    if (openPictures.length < 2) return;
+    const timer = setInterval(() => setPicIndex((i) => (i + 1) % openPictures.length), 1500);
+    return () => clearInterval(timer);
+  }, [openPictures.length]);
+  const isOpenAdded = open ? added.includes(open.exercise.name) : false;
+
+  // The steps of the opened exercise, read aloud one after another by the single mic. The step being read is highlighted.
+  const sheetSteps = open ? ((open.exercise.instructions ?? []).length > 0 ? open.exercise.instructions : [open.day.note]) : [];
+  // Which step is being read, and for which exercise, so a step never stays highlighted in another exercise.
+  const openKey = open ? `${open.day.day}-${open.exercise.name}` : null;
+  const [speaking, setSpeaking] = useState<{ key: string; index: number } | null>(null);
+  const speakingStep = speaking !== null && speaking.key === openKey ? speaking.index : null;
+  const speechRun = useRef(0);
+
+  const stopReading = () => {
+    speechRun.current += 1;
+    void Speech.stop();
+    setSpeaking(null);
+  };
+
+  const readSteps = (key: string, steps: string[]) => {
+    const run = ++speechRun.current;
+    void Speech.stop();
+    const speakAt = (i: number) => {
+      if (run !== speechRun.current) return;
+      if (i >= steps.length) {
+        setSpeaking(null);
+        return;
+      }
+      setSpeaking({ key, index: i });
+      Speech.speak(steps[i], {
+        language: 'en-US',
+        onDone: () => speakAt(i + 1),
+        onStopped: () => {
+          if (run === speechRun.current) setSpeaking(null);
+        },
+        onError: () => setSpeaking(null),
+      });
+    };
+    speakAt(0);
+  };
+
+  // Reading stops when the sheet closes or another exercise opens. The highlight follows the key, so nothing needs resetting.
+  useEffect(() => {
+    speechRun.current += 1;
+    void Speech.stop();
+  }, [open]);
+  useEffect(() => () => void Speech.stop(), []);
+
+  return (
+    <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
+      <BlushCanvas tokens={t} />
+
+      <View style={styles.bar}>
+        <View style={styles.barLeft}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={back}
+            style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
+            <Ionicons name="chevron-back" size={20} color={t.ink} />
+          </Pressable>
+          <Text style={styles.screenTitle}>Timetable</Text>
+        </View>
+
+        <View style={styles.barActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Jump to today"
+            hitSlop={8}
+            onPress={() => {
+              tapSelection();
+              setDayIndex(todayIndex);
+            }}
+            style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
+            <Ionicons name="today-outline" size={19} color={t.ink} />
+            {added.length > 0 ? <View style={styles.badgeDot} /> : null}
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 36 }]}
+        showsVerticalScrollIndicator={false}>
+        {timetable.isPending ? (
+          <View style={styles.stateCard}>
+            <ActivityIndicator size="small" color={t.accent} />
+            <Text style={styles.cardHeading}>Loading your weekly plan</Text>
+            <Text style={styles.cardBody}>Fetching exercises matched to your saved profile.</Text>
+          </View>
+        ) : timetable.isError ? (
+          <View style={styles.surfaceCard}>
+            <Text style={styles.cardHeading}>Could not load your weekly plan</Text>
+            <Text style={styles.cardBody}>
+              Check your connection and try again to view this week&apos;s exercises.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void timetable.refetch()}
+              style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}>
+              <Text style={styles.primaryBtnText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : data?.goal === null && bmi !== null ? (
+          <View style={styles.stateCard}>
+            <Text style={styles.cardHeading}>No timetable yet</Text>
+            <Text style={styles.cardBody}>Choose a goal, and a timetable will be built for it.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/(app)/fit-me" as Href)} style={styles.changePlan}>
+              <Text style={{ color: t.accent, fontWeight: "700" }}>Choose a goal</Text>
+            </Pressable>
+          </View>
+        ) : bmi === null || !week || !band || week.length === 0 ? (
+          <View style={styles.surfaceCard}>
+            <Text style={styles.cardHeading}>Add your height and weight</Text>
+            <Text style={styles.cardBody}>
+              Your week is built from your BMI, which needs the height and weight saved in your profile.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/onboarding/step-1')}
+              style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}>
+              <Text style={styles.primaryBtnText}>Add height and weight</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {/* Month and BMI header row, mirroring the calendar header in the schedule layout. */}
+            <View style={styles.monthRow}>
+              <Text style={styles.monthText}>{monthLabel}</Text>
+              <View style={styles.bmiMetaRow}>
+                <View style={styles.bmiPill}>
+                  <Text style={styles.bmiPillNumber}>BMI {bmi.toFixed(1)}</Text>
+                  {bandLabel ? <Text style={styles.bmiPillBand}>{bandLabel}</Text> : null}
+                </View>
+              </View>
+            </View>
+
+            {/* 7-day strip: pick a day of the week. */}
+            <View style={styles.strip}>
+              {DAYS.map((label, index) => {
+                const selected = index === dayIndex;
+                const dateNum = weekDates[index]?.getDate() ?? index + 1;
+                return (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label} ${dateNum}`}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      tapSelection();
+                      setDayIndex(index);
+                    }}
+                    style={({ pressed }) => [styles.dayPill, selected && styles.dayPillOn, pressed && styles.pressed]}>
+                    <Text style={[styles.dayLabel, selected && styles.dayLabelOn]}>{label}</Text>
+                    <Text style={[styles.dayNumber, selected && styles.dayNumberOn]}>{dateNum}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Filter chips with real exercise counts for the chosen day. */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {FILTERS.map((f) => {
+                const selected = f.key === filter;
+                return (
+                  <Pressable
+                    key={f.key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      tapSelection();
+                      setFilter(f.key);
+                    }}
+                    style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}>
+                    <Text style={[styles.chipLabel, selected && styles.chipLabelOn]}>{f.label}</Text>
+                    <View style={[styles.countBadge, selected && styles.countBadgeOn]}>
+                      <Text style={[styles.countText, selected && styles.countTextOn]}>{filterCounts[f.key]}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Compact day focus line directly on the canvas (no nested card). */}
+            <View style={styles.dayFocusBlock}>
+              <Text style={styles.dayFocusTitle}>
+                {day?.day}, {day?.title}
+              </Text>
+              <Text style={styles.dayFocusNote}>{day?.note}</Text>
+            </View>
+
+            {/* Exercise cards for the chosen day, with the library picture when one exists. */}
+            {dayDetail.isPending ? (
+              <ActivityIndicator color={t.ink} style={{ marginVertical: 16 }} />
+            ) : shown.length === 0 ? (
+              <>
+                {day?.kind === 'rest' ? (
+                  <View style={styles.restCard}>
+                    <View style={styles.restIcon}>
+                      <Ionicons name="moon-outline" size={22} color={t.accent} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardHeading}>{day.title}</Text>
+                      <Text style={styles.cardBody}>{day.note}</Text>
+                    </View>
+                  </View>
+                ) : null}
+                {day ? (
+                  <DaySuggestions
+                    category={day.kind === 'walk' ? 'cardio' : day.kind === 'rest' ? 'stretching' : 'strength'}
+                    t={t}
+                    onPick={(suggestion) =>
+                      setOpen({
+                        exercise: {
+                          exercise_id: suggestion.id,
+                          name: suggestion.name,
+                          source: suggestion.source,
+                          primary_muscles: suggestion.primary_muscles,
+                          first_step: null,
+                          image_slot: null,
+                          image_slots: [],
+                          instructions: [],
+                          sets: null,
+                          reps: null,
+                          rest_seconds: null,
+                        },
+                        day,
+                      })
+                    }
+                  />
+                ) : null}
+              </>
+            ) : (
+              shown.map((exercise) => {
+                const image = exerciseImage(exercise);
+                const isAdded = added.includes(exercise.name);
+                const isStretch = exercise.source === 'repdb';
+                const secondaryTag = exercise.primary_muscles[0] ? formatMuscle(exercise.primary_muscles[0]) : null;
+                return (
+                  <View key={`${day?.day}-${exercise.name}`} style={styles.photoCard}>
+                    {image ? <Image source={image.source} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={exercise.name} /> : null}
+                    <CardScrim tokens={t} />
+
+                    <View style={styles.photoCardTop}>
+                      <View style={[styles.categoryPill, isAdded && styles.categoryPillAdded]}>
+                        <Ionicons
+                          name={isAdded ? 'checkmark-circle' : isStretch ? 'body' : 'barbell'}
+                          size={12}
+                          color={t.onAccent}
+                        />
+                        <Text style={styles.categoryPillText}>
+                          {isAdded ? 'Added' : isStretch ? 'Stretch' : 'Strength'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.photoCardBottom}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${exercise.name}`}
+                        onPress={() => day && openExercise(exercise, day)}
+                        style={styles.photoCardText}>
+                        <Text style={styles.photoCardTitle} numberOfLines={2}>
+                          {exercise.name}
+                        </Text>
+                        <Text style={styles.photoCardSubtitle}>{day?.title}</Text>
+                        <View style={styles.tagRow}>
+                          <View style={styles.glassTag}>
+                            <Text style={styles.glassTagText}>{secondaryTag}</Text>
+                          </View>
+                        </View>
+                      </Pressable>
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={isAdded ? `Remove ${exercise.name} from schedule` : `Add ${exercise.name} to schedule`}
+                        hitSlop={8}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          toggleAdded(exercise.name);
+                        }}
+                        style={({ pressed }) => [
+                          styles.fabAdd,
+                          isAdded && styles.fabAdded,
+                          pressed && styles.pressed,
+                        ]}>
+                        <Ionicons name={isAdded ? 'checkmark' : 'add'} size={22} color={t.onAccent} />
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+
+          </>
+        )}
+
+        <View style={styles.footerBlock}>
+          <Text style={styles.footerText}>{disclaimer}</Text>
+        </View>
+      </ScrollView>
+
+      <BottomSheet
+        visible={open !== null}
+        onClose={() => setOpen(null)}
+        backgroundSlot={<BlushCanvas tokens={t} />}
+        handleColor={t.handle}
+        >
+        {open ? (
+          <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.78 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderText}>
+                <Text style={styles.sheetTitle}>{open.exercise.name}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  {[detail.data?.body_part ? formatMuscle(detail.data.body_part) : null, detail.data?.equipment ? formatMuscle(detail.data.equipment) : null, detail.data?.is_bodyweight ? 'Bodyweight' : null]
+                    .filter((label): label is string => Boolean(label))
+                    .map((label) => (
+                      <View key={label} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#F3F4F6' }}>
+                        <Text style={{ color: '#374151', fontSize: 12, fontWeight: '600' }}>{label}</Text>
+                      </View>
+                    ))}
+                </View>
+                <Text style={styles.sheetSubtitle}>
+                  {open.day.day}, {open.day.title}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close exercise details"
+                hitSlop={8}
+                onPress={() => setOpen(null)}
+                style={({ pressed }) => [styles.sheetCloseBtn, pressed && styles.pressed]}>
+                <Ionicons name="close" size={20} color={t.ink} />
+              </Pressable>
+            </View>
+
+            {openPictures.length > 0 ? (
+              <View style={[styles.sheetHeroWrap, { aspectRatio: 1, overflow: 'hidden' }]}>
+                <Image
+                  source={openPictures[picIndex % openPictures.length].source}
+                  transition={450}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  blurRadius={30}
+                  accessibilityLabel={open?.exercise.name}
+                />
+                <Image
+                  source={openPictures[picIndex % openPictures.length].source}
+                  transition={450}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="contain"
+                  accessibilityLabel={open?.exercise.name}
+                />
+                {openPictures.length > 1 ? (
+                  <View style={styles.dots}>
+                    {openPictures.map((_, i) => (
+                      <View key={`dot-${i}`} style={[styles.dot, i === picIndex % openPictures.length ? styles.dotOn : null]} />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={styles.sourceRow}>
+              <View style={styles.sourceBadge}>
+                <Ionicons
+                  name={open.exercise.source === 'repdb' ? 'body-outline' : 'barbell-outline'}
+                  size={22}
+                  color={t.accent}
+                />
+              </View>
+              <View style={styles.sourceInfo}>
+                <Text style={styles.sourceCategory}>
+                  {open.exercise.source === 'repdb' ? 'Stretch exercise' : 'Strength exercise'}
+                </Text>
+                {bandLabel ? <Text style={styles.sourceBand}>{bandLabel}</Text> : null}
+              </View>
+            </View>
+
+            <View style={styles.metaList}>
+              <View style={styles.metaRow}>
+                <Ionicons name="time-outline" size={18} color={t.ink} />
+                <Text style={styles.metaText}>{open.day.title}</Text>
+              </View>
+              <View style={styles.metaRow}>
+                <Ionicons name="location-outline" size={18} color={t.ink} />
+                <Text style={styles.metaText}>
+                  {(open.exercise.primary_muscles ?? []).length > 0
+                    ? (open.exercise.primary_muscles ?? []).map(formatMuscle).join(', ')
+                    : ''}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.stepsHeader}>
+              <Text style={styles.stepsLabel}>Steps</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={speakingStep !== null ? 'Stop reading steps' : 'Read steps aloud'}
+                hitSlop={8}
+                onPress={() => {
+                  tapSelection();
+                  if (speakingStep !== null) stopReading();
+                  else readSteps(openKey ?? '', sheetSteps);
+                }}
+                style={({ pressed }) => [styles.sheetIconBtn, speakingStep !== null && styles.micOn, pressed && styles.pressed]}>
+                <Ionicons name={speakingStep !== null ? 'stop' : 'mic-outline'} size={18} color={speakingStep !== null ? t.onAccent : t.ink} />
+              </Pressable>
+            </View>
+
+            {sheetSteps.map((step, i) => (
+              <View key={`step-${i}`} style={[styles.stepBlock, speakingStep === i && styles.stepBlockOn]}>
+                <Text style={[styles.sheetBody, speakingStep === i && styles.stepTextOn]}>{`${i + 1}. ${step}`}</Text>
+              </View>
+            ))}
+                {(detail.data?.primary_muscles ?? []).length > 0 ? (
+                  <View style={{ gap: 6, marginTop: 10 }}>
+                    <Text style={{ color: '#1B1A1F', fontSize: 13, fontWeight: '700' }}>Primary muscle target</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {(detail.data?.primary_muscles ?? []).map((muscle) => (
+                        <View key={`p-${muscle}`} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#DCFCE7' }}>
+                          <Text style={{ color: '#166534', fontSize: 12, fontWeight: '600' }}>{formatMuscle(muscle)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+                {(detail.data?.secondary_muscles ?? []).length > 0 ? (
+                  <View style={{ gap: 6, marginTop: 10 }}>
+                    <Text style={{ color: '#1B1A1F', fontSize: 13, fontWeight: '700' }}>Secondary muscle target</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {(detail.data?.secondary_muscles ?? []).map((muscle) => (
+                        <View key={`s-${muscle}`} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#FEF3C7' }}>
+                          <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '600' }}>{formatMuscle(muscle)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+            <Text style={styles.sheetBodyMuted}>
+              {showSheetSafety
+                ? 'Stop and rest if you feel chest pain, dizziness, or breathlessness that does not settle.'
+                : open.exercise.first_step
+                  ? open.day.note
+                  : null}
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => toggleAdded(open.exercise.name)}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                isOpenAdded && styles.primaryBtnAdded,
+                pressed && styles.primaryBtnPressed,
+              ]}>
+              <Ionicons name={isOpenAdded ? 'checkmark' : 'add'} size={18} color={t.onAccent} />
+              <Text style={styles.primaryBtnText}>
+                {isOpenAdded ? 'Added for this session' : 'Add to my schedule'}
+              </Text>
+            </Pressable>
+          </View>
+          </ScrollView>
+        ) : null}
+      </BottomSheet>
+    </View>
+  );
+}
+
+function makeStyles(t: FitMeTokens) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: t.canvasMid,
+    },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: FIT_ME_SPACE.lg,
+      paddingBottom: FIT_ME_SPACE.sm,
+    },
+    barLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.sm,
+    },
+    barActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.xs,
+    },
+    roundBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: FIT_ME_RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceButton,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    badgeDot: {
+      position: 'absolute',
+      top: 9,
+      right: 9,
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: t.accent,
+    },
+    screenTitle: {
+      fontFamily: Font.bold,
+      fontSize: 27,
+      lineHeight: 33,
+      letterSpacing: -0.6,
+      color: t.ink,
+    },
+    body: {
+      paddingHorizontal: FIT_ME_SPACE.lg,
+      paddingTop: FIT_ME_SPACE.xxs,
+      gap: FIT_ME_SPACE.md,
+    },
+    changePlan: { alignSelf: 'center', paddingVertical: 8 },
+    stateCard: {
+      padding: FIT_ME_SPACE.xl,
+      borderRadius: FIT_ME_RADIUS.card,
+      backgroundColor: t.surfaceCard,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.xs,
+    },
+    monthRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: FIT_ME_SPACE.xs,
+    },
+    monthText: {
+      fontFamily: Font.medium,
+      fontSize: 16,
+      lineHeight: 22,
+      color: t.ink,
+    },
+    bmiMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.xs,
+    },
+    bmiPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: t.surfacePill,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    bmiPillNumber: {
+      fontFamily: Font.semibold,
+      fontSize: 12,
+      lineHeight: 16,
+      color: t.ink,
+    },
+    bmiPillBand: {
+      fontFamily: Font.medium,
+      fontSize: 12,
+      lineHeight: 16,
+      color: t.accent,
+    },
+    strip: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    dayPill: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: FIT_ME_RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfacePill,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+      gap: 2,
+    },
+    dayPillOn: {
+      backgroundColor: t.inkSelectedBg,
+      borderColor: t.inkSelectedBg,
+    },
+    dayLabel: {
+      fontFamily: Font.medium,
+      fontSize: 11.5,
+      lineHeight: 15,
+      color: t.inkMuted,
+    },
+    dayLabelOn: {
+      color: t.inkSelectedFg,
+      opacity: 0.85,
+    },
+    dayNumber: {
+      fontFamily: Font.semibold,
+      fontSize: 16,
+      lineHeight: 21,
+      color: t.ink,
+    },
+    dayNumberOn: {
+      color: t.inkSelectedFg,
+    },
+    chips: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.xs,
+      paddingVertical: 2,
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      height: 38,
+      paddingLeft: 14,
+      paddingRight: 8,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: '#FFFFFF',
+      borderWidth: 1,
+      borderColor: '#000000',
+    },
+    chipOn: {
+      backgroundColor: '#000000',
+      borderColor: '#000000',
+    },
+    chipLabel: {
+      fontFamily: Font.medium,
+      fontSize: 13.5,
+      lineHeight: 18,
+      color: '#000000',
+    },
+    chipLabelOn: {
+      color: '#FFFFFF',
+    },
+    countBadge: {
+      minWidth: 24,
+      height: 24,
+      paddingHorizontal: 7,
+      borderRadius: FIT_ME_RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceCount,
+    },
+    countBadgeOn: {
+      backgroundColor: t.surfaceCountOnActive,
+    },
+    countText: {
+      fontFamily: Font.semibold,
+      fontSize: 11.5,
+      lineHeight: 15,
+      color: t.inkMuted,
+    },
+    countTextOn: {
+      color: t.inkSelectedBg,
+    },
+    dayFocusBlock: {
+      gap: 3,
+      paddingHorizontal: 2,
+    },
+    dayFocusTitle: {
+      fontFamily: Font.semibold,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.ink,
+    },
+    dayFocusNote: {
+      fontFamily: Font.regular,
+      fontSize: 13,
+      lineHeight: 18,
+      color: t.inkMuted,
+    },
+    restCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: t.surfaceCard, borderWidth: 1, borderColor: t.borderSoft },
+    restIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceButton },
+    emptyBox: {
+      padding: FIT_ME_SPACE.lg,
+      borderRadius: FIT_ME_RADIUS.card,
+      backgroundColor: t.surfaceCard,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    photoCard: {
+      height: 208,
+      borderRadius: FIT_ME_RADIUS.card,
+      overflow: 'hidden',
+      justifyContent: 'space-between',
+      padding: FIT_ME_SPACE.md,
+      backgroundColor: t.inkSelectedBg,
+      shadowColor: t.shadow,
+      shadowOpacity: 0.1,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 3,
+    },
+    cardPressed: {
+      opacity: 0.94,
+      transform: [{ scale: 0.99 }],
+    },
+    photoCardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    categoryPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: t.accent,
+    },
+    categoryPillAdded: {
+      backgroundColor: t.inkSelectedBg,
+    },
+    categoryPillText: {
+      fontFamily: Font.semibold,
+      fontSize: 12,
+      lineHeight: 16,
+      color: t.onAccent,
+    },
+    photoCardBottom: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: FIT_ME_SPACE.sm,
+    },
+    photoCardText: {
+      flex: 1,
+      gap: 4,
+    },
+    photoCardTitle: {
+      fontFamily: Font.bold,
+      fontSize: 21,
+      lineHeight: 26,
+      letterSpacing: -0.3,
+      color: t.onPhoto,
+    },
+    photoCardSubtitle: {
+      fontFamily: Font.regular,
+      fontSize: 13,
+      lineHeight: 18,
+      color: t.onPhotoMuted,
+    },
+    tagRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 4,
+    },
+    glassTag: {
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: t.glassDark,
+    },
+    glassTagText: {
+      fontFamily: Font.medium,
+      fontSize: 11.5,
+      lineHeight: 15,
+      color: t.onPhoto,
+    },
+    fabAdd: {
+      width: 44,
+      height: 44,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: t.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: t.shadow,
+      shadowOpacity: 0.22,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
+    },
+    fabAdded: {
+      backgroundColor: t.inkSelectedBg,
+    },
+    surfaceCard: {
+      padding: FIT_ME_SPACE.lg,
+      borderRadius: FIT_ME_RADIUS.card,
+      backgroundColor: t.surfaceCard,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+      gap: FIT_ME_SPACE.xs,
+    },
+    cardHeading: {
+      fontFamily: Font.semibold,
+      fontSize: 16,
+      lineHeight: 22,
+      color: t.ink,
+    },
+    cardBody: {
+      fontFamily: Font.regular,
+      fontSize: 13.5,
+      lineHeight: 20,
+      color: t.inkMuted,
+    },
+    primaryBtn: {
+      height: 52,
+      borderRadius: FIT_ME_RADIUS.pill,
+      backgroundColor: t.accent,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: FIT_ME_SPACE.xs,
+      paddingHorizontal: FIT_ME_SPACE.lg,
+      marginTop: FIT_ME_SPACE.xs,
+    },
+    primaryBtnAdded: {
+      backgroundColor: t.inkSelectedBg,
+    },
+    primaryBtnPressed: {
+      backgroundColor: t.accentPressed,
+      transform: [{ scale: 0.99 }],
+    },
+    primaryBtnText: {
+      fontFamily: Font.semibold,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.onAccent,
+    },
+    footerBlock: {
+      paddingTop: FIT_ME_SPACE.xs,
+      gap: 4,
+    },
+    footerText: {
+      fontFamily: Font.regular,
+      fontSize: 12,
+      lineHeight: 17,
+      textAlign: 'center',
+      color: t.inkMuted,
+    },
+    sheet: {
+      gap: FIT_ME_SPACE.md,
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: FIT_ME_SPACE.sm,
+    },
+    sheetHeaderText: {
+      flex: 1,
+      gap: 2,
+    },
+    sheetTitle: {
+      fontFamily: Font.bold,
+      fontSize: 22,
+      lineHeight: 28,
+      letterSpacing: -0.4,
+      color: t.ink,
+    },
+    sheetSubtitle: {
+      fontFamily: Font.regular,
+      fontSize: 13.5,
+      lineHeight: 19,
+      color: t.inkMuted,
+    },
+    sheetCloseBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: FIT_ME_RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceButton,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 8 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#CFC8DC' },
+    dotOn: { backgroundColor: '#1F6F3F', width: 16 },
+    sheetHeroWrap: {
+      borderRadius: FIT_ME_RADIUS.lg,
+      overflow: 'hidden',
+      backgroundColor: t.surfacePill,
+    },
+    sourceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.sm,
+    },
+    sourceBadge: {
+      width: 46,
+      height: 46,
+      borderRadius: FIT_ME_RADIUS.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceButton,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    sourceInfo: {
+      flex: 1,
+      gap: 1,
+    },
+    sourceCategory: {
+      fontFamily: Font.regular,
+      fontSize: 12,
+      lineHeight: 16,
+      color: t.inkMuted,
+    },
+    sourceName: {
+      fontFamily: Font.semibold,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.ink,
+    },
+    sourceBand: {
+      fontFamily: Font.medium,
+      fontSize: 12.5,
+      lineHeight: 17,
+      color: t.accent,
+    },
+    sheetIconBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: FIT_ME_RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.surfaceButton,
+      borderWidth: 1,
+      borderColor: t.borderSoft,
+    },
+    metaList: {
+      gap: FIT_ME_SPACE.xs,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: FIT_ME_SPACE.sm,
+    },
+    metaText: {
+      fontFamily: Font.regular,
+      fontSize: 14,
+      lineHeight: 20,
+      color: t.ink,
+    },
+    sheetBody: {
+      fontFamily: Font.regular,
+      fontSize: 14,
+      lineHeight: 21,
+      color: t.ink,
+    },
+    sheetBodyMuted: {
+      fontFamily: Font.regular,
+      fontSize: 13,
+      lineHeight: 19,
+      color: t.inkMuted,
+    },
+    stepsHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: FIT_ME_SPACE.xs,
+    },
+    stepsLabel: {
+      fontFamily: Font.semibold,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.ink,
+    },
+    micOn: {
+      backgroundColor: t.accent,
+      borderColor: t.accent,
+    },
+    stepBlock: {
+      padding: 8,
+      borderRadius: 12,
+      backgroundColor: 'transparent',
+    },
+    stepBlockOn: {
+      backgroundColor: 'rgba(245, 75, 100, 0.16)',
+    },
+    stepTextOn: {
+      fontFamily: Font.semibold,
+      color: t.ink,
+    },
+    pressed: {
+      opacity: 0.78,
+    },
+  });
+}
+
+// Exercises from the library for a day with none planned. Tapping one opens its details.
+function DaySuggestions({ category, onPick, t }: { category: string; onPick: (suggestion: ExerciseSuggestion) => void; t: FitMeTokens }) {
+  const suggestions = useExerciseSuggestions(category);
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ color: t.inkMuted, fontSize: 13, fontWeight: '700' }}>Suggested exercises</Text>
+      {suggestions.isPending ? <ActivityIndicator color={t.accent} /> : null}
+      {suggestions.data?.map((item) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => onPick(item)}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 14,
+            borderRadius: 18,
+            backgroundColor: t.surfaceCard,
+            borderWidth: 1,
+            borderColor: t.borderSoft,
+            shadowColor: '#1B152B',
+            shadowOpacity: 0.06,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 2 },
+            elevation: 2,
+            opacity: pressed ? 0.85 : 1,
+          })}>
+          {(() => {
+            const thumb = exerciseThumbnail(item.id, item.image_slot);
+            return thumb ? (
+              <Image source={thumb.source} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: '#FFFFFF' }} contentFit="cover" accessibilityLabel={item.name} />
+            ) : (
+              <View style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDE7EE' }}>
+                <Text style={{ color: '#F54B64', fontSize: 16, fontWeight: '800' }}>{item.name.slice(0, 1).toUpperCase()}</Text>
+              </View>
+            );
+          })()}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: t.ink, fontSize: 15, fontWeight: '700' }}>{item.name}</Text>
+            <Text style={{ color: t.inkMuted, fontSize: 12 }}>{item.primary_muscles.map(formatMuscle).join(', ')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={t.inkMuted} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}

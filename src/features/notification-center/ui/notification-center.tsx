@@ -47,6 +47,10 @@ export function NotificationCenter() {
       const route = item.type === 'REPORT_DONE' ? '/(app)/reports/interpretation/[id]' : '/(app)/reports/[id]';
       router.push({ pathname: route, params: { id: item.report_id } });
     }
+    // A finished timetable opens the week.
+    if (item.type === 'TIMETABLE_READY') {
+      router.push('/(app)/fit-me/week' as never);
+    }
     if (item.food_scan_id) {
       router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.food_scan_id } });
     }

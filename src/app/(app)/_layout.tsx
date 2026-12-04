@@ -90,6 +90,10 @@ export default function AppLayout() {
       <Drawer.Screen name="health-score" options={{ drawerLabel: 'Health score', headerShown: false }} />
       {/* The briefing draws its own header with a back button, so the drawer header is hidden here. */}
       <Drawer.Screen name="briefings" options={{ drawerLabel: 'Daily briefings', headerShown: false }} />
+      {/* Fit me draws its own header with a back button. It is general exercise guidance, so it is open to everyone. */}
+      <Drawer.Screen name="fit-me/index" options={{ drawerLabel: "Fit me", headerShown: false }} />
+      {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
+      <Drawer.Screen name="fit-me/week" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="medication-interactions" options={{ drawerLabel: 'Medication check', headerShown: false }} />
       <Drawer.Screen name="codename-qr" options={{ drawerLabel: 'My codename & QR' }} />
       <Drawer.Screen name="notifications/index" options={{ drawerLabel: 'Notifications', headerShown: false }} />

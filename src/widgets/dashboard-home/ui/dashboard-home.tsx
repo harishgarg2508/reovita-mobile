@@ -610,6 +610,17 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             right={plan.locked ? <PremiumBadge /> : null}
             onPress={() => openPremium('/(app)/briefings')}
           />
+
+          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. */}
+          <ToolCard
+            p={p}
+            icon="fitness-outline"
+            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
+            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+            title="Fit me"
+            subtitle="A weekly timetable and daily exercise plans"
+            onPress={() => router.push('/(app)/fit-me')}
+          />
         </View>
         </>
       )}
