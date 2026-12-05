@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { Platform } from 'react-native';
@@ -23,6 +24,31 @@ async function loadSherpa() {
   } catch {
     throw new Error(VOICE_UNAVAILABLE);
   }
+}
+
+// The reading speed the person picked: 0.75x to 1.5x, 1x is normal. It applies to each step as it is made.
+export const READ_SPEEDS = [0.75, 1, 1.25, 1.5] as const;
+const SPEED_KEY = 'fit-me.read-aloud-speed';
+let readSpeed = 1;
+
+export function getReadSpeed(): number {
+  return readSpeed;
+}
+
+export async function loadReadSpeed(): Promise<number> {
+  try {
+    const raw = Number(await AsyncStorage.getItem(SPEED_KEY));
+    if ((READ_SPEEDS as readonly number[]).includes(raw)) readSpeed = raw;
+  } catch {
+    // Storage unavailable: normal speed is used.
+  }
+  return readSpeed;
+}
+
+export async function saveReadSpeed(speed: number): Promise<void> {
+  if (!(READ_SPEEDS as readonly number[]).includes(speed)) return;
+  readSpeed = speed;
+  await AsyncStorage.setItem(SPEED_KEY, String(speed)).catch(() => undefined);
 }
 
 export interface ReadAloudHandlers {
@@ -103,6 +129,7 @@ export async function pauseVoiceDownload(): Promise<void> {
 export async function checkVoiceInstalled(): Promise<void> {
   if (voiceState.status === 'downloading') return;
   await loadSavedVoice();
+  await loadReadSpeed();
   try {
     const { download } = await loadSherpa();
     const installed = await download.isModelDownloaded(download.ModelCategory.Tts, getSelectedVoice().modelId);
@@ -223,7 +250,7 @@ export function readAloud(steps: string[], handlers: ReadAloudHandlers): () => v
   const synthesize = async (text: string, index: number): Promise<string> => {
     await startVoiceDownload();
     const engine = await getEngine(reportProgress);
-    const audio = await engine.generateSpeech(text, { sid: getSelectedVoice().sid, speed: 1.0 });
+    const audio = await engine.generateSpeech(text, { sid: getSelectedVoice().sid, speed: readSpeed });
     const path = `${FileSystem.cacheDirectory ?? ''}read-aloud-${runTag}-${index}.wav`.replace(/^file:\/\//, '');
     const { tts } = await loadSherpa();
     await tts.saveAudioToFile(audio, path);

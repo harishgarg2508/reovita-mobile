@@ -8,6 +8,7 @@ import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, Text,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tapConfirm, tapSelection } from '@shared/lib';
+import { createAudioPlayer } from 'expo-audio';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Font } from '@shared/ui/theme';
@@ -18,7 +19,14 @@ import { checkVoiceInstalled, getVoiceState, readAloud, subscribeVoice } from '.
 import { useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
 import { ExercisePicture } from './exercise-picture';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
+import { Celebration } from './celebration';
 import { VoiceModelSheet } from './voice-model-sheet';
+import { useWeekProgress } from '../model/day-progress';
+
+// The sound played when every exercise of the day is done.
+const CONFETTI_SOUND = require('../../../../assets/confetti-sound/confetti-burst.mp3');
+// The applause played for one second straight after the confetti sound.
+const APPLAUSE_SOUND = require('../../../../assets/confetti-sound/applause.mp3');
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = [
@@ -80,6 +88,8 @@ export function FitMeScreen() {
 
   const timetable = useTimetableWeek();
   const weekDates = useMemo(() => getCurrentWeekDates(), []);
+  // The week is saved on this phone by the week start (Monday), so each week keeps its own progress.
+  const progress = useWeekProgress(weekDates[0].toISOString().slice(0, 10));
 
   // Today's day is selected to start with (Monday is the first day of the week).
   const todayIndex = (new Date().getDay() + 6) % 7;
@@ -87,7 +97,7 @@ export function FitMeScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<{ exercise: TimetableExercise; day: TimetableDay } | null>(null);
   const [showSheetSafety, setShowSheetSafety] = useState(false);
-  const [added, setAdded] = useState<string[]>([]);
+  const [burst, setBurst] = useState(0);
   const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
 
   const data = timetable.data;
@@ -109,12 +119,43 @@ export function FitMeScreen() {
     (e) => filter === 'all' || (filter === 'strength' ? e.source === 'free-exercise-db' : e.source === 'repdb'),
   );
 
+  // An exercise on a day is keyed by the day and its name, so the same exercise on two days is two entries.
+  const keyFor = (name: string, dayName: string | undefined) => `${dayName ?? ''}|${name}`;
+  const dayTotal = dayExercises.length;
+  const dayDone = dayExercises.filter((e) => progress.done.includes(keyFor(e.name, day?.day))).length;
+  // Once every exercise of the day is done, the ticks lock: nothing can be taken back.
+  const dayComplete = dayTotal > 0 && dayDone === dayTotal;
   const activeDate = weekDates[dayIndex] ?? new Date();
   const monthLabel = `${MONTHS[activeDate.getMonth()]}, ${activeDate.getFullYear()}`;
 
-  const toggleAdded = (name: string) => {
+  // An exercise on a day is keyed by the day and its name, so the same exercise on two days is two entries.
+  // Marks an exercise done. When it is the last one of the day, the day is celebrated.
+  const markDone = (name: string, dayName: string | undefined) => {
+    const key = keyFor(name, dayName);
+    if (dayComplete) return;
+    if (progress.done.includes(key)) {
+      tapSelection();
+      progress.toggleDone(key);
+      return;
+    }
+    const othersDone = dayExercises.filter((e) => e.name !== name).every((e) => progress.done.includes(keyFor(e.name, dayName)));
     tapConfirm();
-    setAdded((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
+    progress.toggleDone(key);
+    if (othersDone && dayExercises.length > 0) {
+      setBurst((count) => count + 1);
+      // The confetti sound plays first; when it ends, the applause plays for one second.
+      const sound = createAudioPlayer(CONFETTI_SOUND);
+      sound.addListener('playbackStatusUpdate', (status) => {
+        if (!status.didJustFinish) return;
+        sound.remove();
+        const applause = createAudioPlayer(APPLAUSE_SOUND);
+        applause.play();
+        setTimeout(() => applause.remove(), 1000);
+      });
+      sound.play();
+      // A safety stop, in case the end of the clip is never reported.
+      setTimeout(() => sound.remove(), 8000);
+    }
   };
 
   const openExercise = (exercise: TimetableExercise, targetDay: TimetableDay) => {
@@ -143,7 +184,8 @@ export function FitMeScreen() {
     const timer = setInterval(() => setPicIndex((i) => (i + 1) % openPictures.length), 1500);
     return () => clearInterval(timer);
   }, [openPictures.length]);
-  const isOpenAdded = open ? added.includes(open.exercise.name) : false;
+  const isOpenAdded = open ? progress.added.includes(keyFor(open.exercise.name, open.day.day)) : false;
+  const isOpenDone = open ? progress.done.includes(keyFor(open.exercise.name, open.day.day)) : false;
 
   // The steps of the opened exercise, read aloud one after another by the single mic. The step being read is highlighted.
   const sheetSteps = open ? ((open.exercise.instructions ?? []).length > 0 ? open.exercise.instructions : [open.day.note]) : [];
@@ -231,7 +273,7 @@ export function FitMeScreen() {
             }}
             style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
             <Ionicons name="today-outline" size={19} color={t.ink} />
-            {added.length > 0 ? <View style={styles.badgeDot} /> : null}
+            {progress.added.length > 0 ? <View style={styles.badgeDot} /> : null}
           </Pressable>
         </View>
       </View>
@@ -350,6 +392,15 @@ export function FitMeScreen() {
               <Text style={styles.dayFocusNote}>{day?.note}</Text>
             </View>
 
+            {dayTotal > 0 ? (
+              <View style={styles.progressBlock}>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.round((dayDone / dayTotal) * 100)}%` }]} />
+                </View>
+                <Text style={styles.progressText}>{dayDone} of {dayTotal} done</Text>
+              </View>
+            ) : null}
+
             {/* Exercise cards for the chosen day, with the library picture when one exists. */}
             {dayDetail.isPending ? (
               <ActivityIndicator color={t.ink} style={{ marginVertical: 16 }} />
@@ -393,7 +444,8 @@ export function FitMeScreen() {
               </>
             ) : (
               shown.map((exercise) => {
-                const isAdded = added.includes(exercise.name);
+                const cardKey = keyFor(exercise.name, day?.day);
+                const isDone = progress.done.includes(cardKey);
                 const isStretch = exercise.source === 'repdb';
                 const secondaryTag = exercise.primary_muscles[0] ? formatMuscle(exercise.primary_muscles[0]) : null;
                 return (
@@ -418,14 +470,14 @@ export function FitMeScreen() {
                     />
 
                     <View style={styles.photoCardTop}>
-                      <View style={[styles.categoryPill, isAdded && styles.categoryPillAdded]}>
+                      <View style={[styles.categoryPill, isDone && styles.categoryPillAdded]}>
                         <Ionicons
-                          name={isAdded ? 'checkmark-circle' : isStretch ? 'body' : 'barbell'}
+                          name={isDone ? 'checkmark-done-circle' : isStretch ? 'body' : 'barbell'}
                           size={12}
                           color={t.onAccent}
                         />
                         <Text style={styles.categoryPillText}>
-                          {isAdded ? 'Added' : isStretch ? 'Stretch' : 'Strength'}
+                          {isDone ? 'Done' : isStretch ? 'Stretch' : 'Strength'}
                         </Text>
                       </View>
                     </View>
@@ -445,18 +497,20 @@ export function FitMeScreen() {
 
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={isAdded ? `Remove ${exercise.name} from schedule` : `Add ${exercise.name} to schedule`}
+                        accessibilityLabel={isDone ? `Mark ${exercise.name} as not done` : `Mark ${exercise.name} as done`}
                         hitSlop={8}
+                        disabled={dayComplete}
                         onPress={(e) => {
                           e.stopPropagation();
-                          toggleAdded(exercise.name);
+                          markDone(exercise.name, day?.day);
                         }}
                         style={({ pressed }) => [
                           styles.fabAdd,
-                          isAdded && styles.fabAdded,
+                          isDone && styles.fabAdded,
+                          dayComplete && styles.locked,
                           pressed && styles.pressed,
                         ]}>
-                        <Ionicons name={isAdded ? 'checkmark' : 'add'} size={22} color={t.onAccent} />
+                        <Ionicons name={isDone ? 'checkmark-done' : 'checkmark'} size={22} color={t.onAccent} />
                       </Pressable>
                     </View>
                   </View>
@@ -471,6 +525,8 @@ export function FitMeScreen() {
           <Text style={styles.footerText}>{disclaimer}</Text>
         </View>
       </ScrollView>
+
+      {burst > 0 ? <Celebration key={burst} burstId={burst} /> : null}
 
       <BottomSheet
         visible={open !== null}
@@ -635,7 +691,8 @@ export function FitMeScreen() {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() => toggleAdded(open.exercise.name)}
+              disabled={dayComplete}
+              onPress={() => markDone(open.exercise.name, open.day.day)}
               style={({ pressed }) => [
                 styles.primaryBtn,
                 isOpenAdded && styles.primaryBtnAdded,
@@ -643,7 +700,7 @@ export function FitMeScreen() {
               ]}>
               <Ionicons name={isOpenAdded ? 'checkmark' : 'add'} size={18} color={t.onAccent} />
               <Text style={styles.primaryBtnText}>
-                {isOpenAdded ? 'Added for this session' : 'Add to my schedule'}
+                {isOpenDone ? 'Done, tap to undo' : 'Mark as done'}
               </Text>
             </Pressable>
           </View>
@@ -1155,6 +1212,11 @@ function makeStyles(t: FitMeTokens) {
     emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceButton, marginBottom: 4 },
     emptyTitle: { fontFamily: Font.bold, fontSize: 19, lineHeight: 24, color: t.ink, textAlign: 'center' },
     emptyBody: { fontFamily: Font.regular, fontSize: 14, lineHeight: 21, color: t.inkMuted, textAlign: 'center' },
+    progressBlock: { gap: 6 },
+    locked: { opacity: 0.5 },
+    progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.surfaceButton },
+    progressFill: { height: 8, borderRadius: 4, backgroundColor: t.accent },
+    progressText: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18, color: t.inkMuted },
     // The Steps label and its steps sit close together, as one group.
     stepsGroup: {
       gap: 2,
@@ -1214,11 +1276,6 @@ function DaySuggestions({ category, onPick, t }: { category: string; onPick: (su
             backgroundColor: t.surfaceCard,
             borderWidth: 1,
             borderColor: t.borderSoft,
-            shadowColor: '#1B152B',
-            shadowOpacity: 0.06,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 2,
             opacity: pressed ? 0.85 : 1,
           })}>
           {(() => {
@@ -1226,7 +1283,7 @@ function DaySuggestions({ category, onPick, t }: { category: string; onPick: (su
               <ExercisePicture
                 exerciseId={item.id}
                 slot={item.image_slot}
-                style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: '#FFFFFF' }}
+                style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: 'transparent' }}
                 contentFit="cover"
                 accessibilityLabel={item.name}
               />
@@ -1236,7 +1293,7 @@ function DaySuggestions({ category, onPick, t }: { category: string; onPick: (su
               </View>
             );
           })()}
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: 4, backgroundColor: 'transparent' }}>
             <Text style={{ color: t.ink, fontSize: 15, fontWeight: '700' }}>{item.name}</Text>
             <Text style={{ color: t.inkMuted, fontSize: 12 }}>{item.primary_muscles.map(formatMuscle).join(', ')}</Text>
           </View>

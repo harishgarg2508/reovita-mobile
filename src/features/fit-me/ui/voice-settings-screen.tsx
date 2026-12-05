@@ -10,7 +10,7 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Font } from '@shared/ui/theme';
 import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
-import { checkVoiceInstalled, getVoiceState, pauseVoiceDownload, redownloadVoice, resumeVoiceDownload, startVoiceDownload, subscribeVoice } from '../model/read-aloud';
+import { READ_SPEEDS, getReadSpeed, saveReadSpeed, checkVoiceInstalled, getVoiceState, pauseVoiceDownload, redownloadVoice, resumeVoiceDownload, startVoiceDownload, subscribeVoice } from '../model/read-aloud';
 import { formatBytes, voiceStorageBytes } from '../model/voice-models';
 import { useClearTimetable, useTimetableWeek } from '../model/timetable-api';
 import { getSelectedVoice } from '../model/voice-catalog';
@@ -68,6 +68,7 @@ export function VoiceSettingsScreen() {
   // A timetable exists only when the week has a goal; without one there is nothing to clear.
   const hasTimetable = week.data !== undefined && week.data.goal !== null;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [readSpeedNow, setReadSpeedNow] = useState(getReadSpeed());
 
   return (
     <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
@@ -150,6 +151,31 @@ export function VoiceSettingsScreen() {
                 </Text>
               </Pressable>
             )}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Reading speed</Text>
+          <View style={styles.card}>
+            <Text style={styles.muted}>Choose how fast the steps are read. 1x is normal speed.</Text>
+            <View style={styles.speedRow}>
+              {READ_SPEEDS.map((speed) => {
+                const on = speed === readSpeedNow;
+                return (
+                  <Pressable
+                    key={speed}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      setReadSpeedNow(speed);
+                      void saveReadSpeed(speed);
+                    }}
+                    style={[styles.speedChip, on && styles.speedChipOn]}>
+                    <Text style={[styles.speedText, on && styles.speedTextOn]}>{speed}x</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
 
@@ -278,6 +304,11 @@ function makeStyles(t: FitMeTokens) {
     secondary: { height: 44, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: t.borderSoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: FIT_ME_SPACE.xs, backgroundColor: t.surfaceButton },
     secondaryText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 19, color: t.ink },
     pressed: { opacity: 0.85 },
+    speedRow: { flexDirection: 'row', gap: 8 },
+    speedChip: { flex: 1, height: 40, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: t.borderSoft, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceButton },
+    speedChipOn: { backgroundColor: t.accent, borderColor: t.accent },
+    speedText: { fontFamily: Font.semibold, fontSize: 14, color: t.ink },
+    speedTextOn: { color: t.onAccent },
     clear: { height: 44, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: '#DC2626', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
     clearText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 19, color: '#DC2626' },
     section: { gap: FIT_ME_SPACE.sm },

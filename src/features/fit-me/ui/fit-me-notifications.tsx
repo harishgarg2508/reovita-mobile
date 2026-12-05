@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMarkNotificationRead, useNotifications, type NotificationItem } from '@entities/notification';
@@ -43,15 +43,22 @@ export function FitMeNotificationsScreen() {
         <Text style={[styles.title, { color: p.textStrong }]}>Fit me notifications</Text>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
-        {notes.isPending ? <ActivityIndicator color={'#F54B64'} /> : null}
-        {!notes.isPending && items.length === 0 ? (
-          <Text style={[Type.small, { color: p.muted }]}>No fitness notifications yet.</Text>
-        ) : null}
-
-        {items.map((item) => (
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+        showsVerticalScrollIndicator={false}
+        // Infinite scroll: the next page loads when the person reaches the end of the list.
+        onEndReachedThreshold={0.4}
+        onEndReached={() => {
+          if (notes.hasNextPage && !notes.isFetchingNextPage) void notes.fetchNextPage();
+        }}
+        ListEmptyComponent={
+          notes.isPending ? <ActivityIndicator color={'#F54B64'} /> : <Text style={[Type.small, { color: p.muted }]}>No fitness notifications yet.</Text>
+        }
+        ListFooterComponent={notes.isFetchingNextPage ? <ActivityIndicator color={'#F54B64'} style={styles.footer} /> : undefined}
+        renderItem={({ item }) => (
           <Pressable
-            key={item.id}
             accessibilityRole="button"
             onPress={() => open(item)}
             style={[styles.row, { borderColor: p.border, backgroundColor: p.card }]}>
@@ -62,18 +69,8 @@ export function FitMeNotificationsScreen() {
               <Text style={[Type.small, { color: p.muted }]}>{new Date(item.created_at).toLocaleString()}</Text>
             </View>
           </Pressable>
-        ))}
-
-        {notes.hasNextPage ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={notes.isFetchingNextPage}
-            onPress={() => void notes.fetchNextPage()}
-            style={[styles.more, { borderColor: p.border }]}>
-            {notes.isFetchingNextPage ? <ActivityIndicator color={'#F54B64'} /> : <Text style={[Type.label, { color: '#F54B64' }]}>Show more</Text>}
-          </Pressable>
-        ) : null}
-      </ScrollView>
+        )}
+      />
     </View>
   );
 }
@@ -87,6 +84,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   text: { flex: 1, gap: 4 },
-  more: { alignItems: 'center', justifyContent: 'center', height: 44, borderRadius: 22, borderWidth: 1, marginTop: 8 },
+  footer: { paddingVertical: 12 },
   pressed: { opacity: 0.8 },
 });

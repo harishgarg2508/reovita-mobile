@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,6 +39,8 @@ export function FitMeHubScreen() {
   const week = useTimetableWeek();
   const categories = useFitnessCategories(true);
   const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
+  // The list scrolls back to the top when a timetable starts building, so the building message is seen first.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const hasPlan = week.data?.goal !== null && week.data?.goal !== undefined;
   const noHeight = week.data !== undefined && week.data.bmi === null;
   const [goal, setGoal] = useState<FitnessGoal | null>(null);
@@ -67,7 +69,7 @@ export function FitMeHubScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
         {loading ? <ActivityIndicator color={'#F54B64'} style={styles.loader} /> : null}
 
         {buildFailed ? (
@@ -164,7 +166,7 @@ export function FitMeHubScreen() {
 
       </ScrollView>
       <BottomSheet visible={goal !== null} onClose={() => setGoal(null)}>
-        {goal ? <PlanSheet goal={goal} busy={building} onStarted={(id) => { setJobId(id); setGoal(null); }} /> : null}
+        {goal ? <PlanSheet goal={goal} busy={building} onStarted={(id) => { setJobId(id); setGoal(null); scrollRef.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
       </BottomSheet>
     </View>
   );

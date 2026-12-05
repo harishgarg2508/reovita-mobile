@@ -151,14 +151,16 @@ function EntryCard({
         <View style={styles.fileList}>
           {(entry.files ?? []).map((file) => (
             <View key={file.id} style={styles.fileItem}>
-              <Ionicons name={file.kind === 'report' ? 'document-text-outline' : 'medkit-outline'} size={16} color={p.accent} />
+              <View style={styles.fileIcon}>
+                <Ionicons name={file.kind === 'report' ? 'document-text-outline' : 'medkit-outline'} size={18} color={p.accent} />
+              </View>
               <View style={styles.fileText}>
                 <Text style={styles.fileName} numberOfLines={1}>
                   {file.name}
                 </Text>
                 <Text style={styles.fileKind}>{file.kind === 'report' ? 'Report' : 'Prescription'}</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`View ${file.name}`} onPress={() => void viewFile(entry.id, file)} hitSlop={8}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`View ${file.name}`} onPress={() => void viewFile(entry.id, file)} hitSlop={8} style={styles.fileView}>
                 <Ionicons name="eye-outline" size={18} color={p.accent} />
               </Pressable>
             </View>
@@ -204,7 +206,9 @@ function makeStyles(p: Palette) {
     cardDate: { fontSize: 12.5, color: p.muted },
     medLine: { fontSize: 13, color: p.text },
     fileList: { gap: 6, marginTop: 4 },
-    fileItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface },
+    fileItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card },
+    fileIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft },
+    fileView: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: p.border, backgroundColor: p.surface },
     fileText: { flex: 1 },
     fileName: { fontSize: 13, fontWeight: '600', color: p.textStrong },
     fileKind: { fontSize: 11.5, color: p.muted },
