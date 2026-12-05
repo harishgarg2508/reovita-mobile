@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tapSelection, USE_NATIVE_DRIVER, useScrollToTopOnFocus } from '@shared/lib';
@@ -9,7 +9,7 @@ import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { usePalette } from '@shared/ui/theme';
 import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TOPICS, SOCIAL_TYPE, useJourneys, useMyHandle, useSocialPods, useSocialQuests, useTodayCheckIns } from '@entities/social';
 
-import { SOCIAL_HOME, socialRoute } from '../model/routes';
+import { SOCIAL_HOME } from '../model/routes';
 import { useToggleCheckIn } from '../model/use-social-actions';
 import { HelpSheet, type HelpKey } from './feature-help';
 import { JoinPanel } from './join-panel';
@@ -26,6 +26,18 @@ const HABIT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   strength: 'barbell-outline',
   yoga: 'body-outline',
   recovery: 'heart-circle-outline',
+};
+
+// What each habit means, in everyday words, so anyone knows what to tap. You tap a habit when you did it today.
+const HABIT_HINTS: Record<string, string> = {
+  sleep: "You had a restful night's sleep.",
+  daily_steps: "You walked or moved around during the day.",
+  nutrition: "You ate meals you felt good about.",
+  hydration: "You drank water through the day.",
+  mindfulness: "You took a few quiet minutes to calm your mind.",
+  strength: "You did strength exercises, such as push-ups or squats.",
+  yoga: "You did some yoga or gentle stretching.",
+  recovery: "You gave your body a proper rest today.",
 };
 
 // The Move tab, in the editorial system (see social-system.ts). One large heading, then today: the streak as a big figure, the habits as a row of marks, and
@@ -76,9 +88,6 @@ export function MoveScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} // Move is a tab of Social: the dock replaces screens instead of stacking them, so Back goes to the Social home, not to what was open before Social.
           onPress={() => router.replace(SOCIAL_HOME)} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={24} color={p.text} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Social settings" hitSlop={10} onPress={() => router.push(socialRoute('/social/settings'))} style={styles.iconBtn}>
-          <Ionicons name="settings-outline" size={22} color={p.text} />
         </Pressable>
       </View>
 
@@ -146,18 +155,24 @@ export function MoveScreen() {
 
       {/* The habits in a drawer. Tap a habit to check in, tap it again to take it back. */}
       <BottomSheet visible={habitsOpen} onClose={() => setHabitsOpen(false)}>
-        <Text style={[SOCIAL_TYPE.title, { color: p.text }]}>Today&apos;s check-in</Text>
+        <ScrollView style={{ maxHeight: Dimensions.get('window').height * 0.7 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.drawerHead}>
+          <Text style={[SOCIAL_TYPE.title, { color: p.text, flex: 1 }]}>Check in to today&apos;s habits</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close check-in" hitSlop={10} onPress={() => setHabitsOpen(false)} style={[styles.drawerClose, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Ionicons name="close" size={20} color={p.text} />
+          </Pressable>
+        </View>
         <Text style={[SOCIAL_TYPE.small, { color: p.muted }]}>
-          {completed.length} of {SOCIAL_TOPICS.length} habits today. Check in to the ones you did.
+          {completed.length} of {SOCIAL_TOPICS.length} done so far. Tap each habit you did today. Tap it again to undo.
         </Text>
-        <View style={[styles.habitGrid, { borderTopColor: p.border }]}>
+        <View style={[styles.habitList, { borderTopColor: p.border }]}>
           {SOCIAL_TOPICS.map((t) => (
-            <HabitChip
+            <HabitRow
               key={t.value}
               label={t.label}
               icon={HABIT_ICONS[t.value] ?? 'checkmark-circle-outline'}
+              hint={HABIT_HINTS[t.value] ?? ''}
               done={completed.includes(t.value)}
-              // The spinner shows on the habit being saved; the other habits wait until it is done.
               saving={checkIn.isPending && checkIn.variables?.habit === t.value}
               disabled={checkIn.isPending || today.isPending}
               onPress={() => {
@@ -167,15 +182,16 @@ export function MoveScreen() {
             />
           ))}
         </View>
+        </ScrollView>
       </BottomSheet>
 
     </View>
   );
 }
 
-// One habit in the check-in drawer. A tap presses it down and lets it spring back; while it is saving a spinner takes the place of its icon; when it
-// becomes checked the mark pops in.
-function HabitChip({ label, icon, done, saving, disabled, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; done: boolean; saving: boolean; disabled: boolean; onPress: () => void }) {
+// One habit in the check-in drawer, as a row: its icon, its name, whether it is done today, and a check box on the right. A tap presses the row
+// and lets it spring back; while it is saving the box shows a spinner; when it becomes checked the tick pops in.
+function HabitRow({ label, hint, icon, done, saving, disabled, onPress }: { label: string; hint: string; icon: keyof typeof Ionicons.glyphMap; done: boolean; saving: boolean; disabled: boolean; onPress: () => void }) {
   const p = usePalette();
   const [press] = useState(() => new Animated.Value(1));
   const [pop] = useState(() => new Animated.Value(1));
@@ -191,29 +207,38 @@ function HabitChip({ label, icon, done, saving, disabled, onPress }: { label: st
 
   function pressed() {
     Animated.sequence([
-      Animated.timing(press, { toValue: 0.9, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(press, { toValue: 0.98, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
       Animated.spring(press, { toValue: 1, friction: 4, tension: 180, useNativeDriver: USE_NATIVE_DRIVER }),
     ]).start();
     onPress();
   }
 
   return (
-    <Animated.View style={{ transform: [{ scale: press }], opacity: disabled && !saving ? 0.55 : 1 }}>
+    <Animated.View style={{ transform: [{ scale: press }], opacity: disabled && !saving ? 0.6 : 1 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={saving ? `${label}, saving` : label}
-        accessibilityState={{ selected: done, busy: saving }}
+        accessibilityLabel={saving ? `${label}, saving` : `${label}, ${done ? 'done today' : 'not done yet'}`}
+        accessibilityState={{ checked: done, busy: saving, disabled }}
         disabled={disabled}
         onPress={pressed}
-        style={[styles.habitChip, { borderColor: done ? p.accent : p.border, backgroundColor: done ? p.accentSoft : 'transparent' }]}>
-        {saving ? (
-          <ActivityIndicator size="small" color={p.accent} style={styles.habitSpinner} />
-        ) : (
-          <Animated.View style={{ transform: [{ scale: pop }] }}>
-            <Ionicons name={done ? 'checkmark' : icon} size={15} color={done ? p.accent : p.muted} />
-          </Animated.View>
-        )}
-        <Text style={[SOCIAL_TYPE.label, { color: done ? p.accent : p.text }]}>{label}</Text>
+        style={[styles.habitRow, { borderBottomColor: p.border }]}>
+        <View style={[styles.habitIcon, { backgroundColor: done ? p.accentSoft : p.card, borderColor: p.border }]}>
+          <Ionicons name={icon} size={18} color={done ? p.accent : p.muted} />
+        </View>
+        <View style={styles.habitText}>
+          <Text style={[SOCIAL_TYPE.bodyStrong, { color: p.text }]}>{label}</Text>
+          {hint ? <Text style={[SOCIAL_TYPE.small, { color: p.muted }]}>{hint}</Text> : null}
+          <Text style={[SOCIAL_TYPE.small, { color: done ? p.accent : p.muted, fontWeight: '600' }]}>{done ? 'Done today' : 'Not done yet'}</Text>
+        </View>
+        <View style={[styles.checkBox, { borderColor: done ? p.accent : p.border, backgroundColor: done ? p.accent : 'transparent' }]}>
+          {saving ? (
+            <ActivityIndicator size="small" color={done ? '#FFFFFF' : p.accent} />
+          ) : (
+            <Animated.View style={{ transform: [{ scale: pop }] }}>
+              {done ? <Ionicons name="checkmark" size={18} color="#FFFFFF" /> : null}
+            </Animated.View>
+          )}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -237,6 +262,11 @@ const styles = StyleSheet.create({
   list: { borderTopWidth: SOCIAL_RULE },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 18, borderBottomWidth: SOCIAL_RULE },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
-  habitGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 14, marginTop: 12, borderTopWidth: SOCIAL_RULE },
-  habitChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1 },
+  drawerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  drawerClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  habitList: { borderTopWidth: SOCIAL_RULE, marginTop: 12 },
+  habitRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderBottomWidth: SOCIAL_RULE },
+  habitIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  habitText: { flex: 1, minWidth: 0, gap: 2 },
+  checkBox: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

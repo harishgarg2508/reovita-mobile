@@ -493,9 +493,6 @@ export function FitMeScreen() {
                       </View>
                     ))}
                 </View>
-                <Text style={styles.sheetSubtitle}>
-                  {open.day.day}, {open.day.title}
-                </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
