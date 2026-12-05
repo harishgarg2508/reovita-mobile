@@ -161,14 +161,21 @@ function getEngine(onPreparing: (percent: number | null) => void): Promise<TtsEn
       try {
         const { root, tts, download } = await loadSherpa();
         // The voice is downloaded by the person (from the voice settings or the mic drawer), not shipped with the app.
-        const modelPath = root.fileModelPath(
-          (
-            await download.ensureModel(download.ModelCategory.Tts, voice.modelId, {
-              overwrite,
-              onProgress: (progress) => onPreparing(Math.round(progress.percent)),
-            })
-          ).localPath,
-        );
+        // The model list comes from GitHub, which can answer with an empty list (rate limit). Then the list is read again, once.
+        const ensure = () =>
+          download.ensureModel(download.ModelCategory.Tts, voice.modelId, {
+            overwrite,
+            onProgress: (progress) => onPreparing(Math.round(progress.percent)),
+          });
+        let ready;
+        try {
+          ready = await ensure();
+        } catch (error) {
+          if (!(error instanceof Error) || !error.message.startsWith("Unknown model id")) throw error;
+          await download.refreshModels(download.ModelCategory.Tts, { forceRefresh: true });
+          ready = await ensure();
+        }
+        const modelPath = root.fileModelPath(ready.localPath);
         return await tts.createTTS({ modelPath, modelType: voice.engine, numThreads: 2 });
       } finally {
         onPreparing(null);

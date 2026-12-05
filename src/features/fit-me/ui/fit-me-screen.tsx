@@ -6,7 +6,6 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { tapConfirm, tapSelection } from '@shared/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
@@ -59,34 +58,14 @@ function formatMuscle(raw: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
+// A solid layer that always fills its parent (the SVG gradient did not fill the full width on Android).
 function BlushCanvas({ tokens }: { tokens: FitMeTokens }) {
-  return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <LinearGradient id="fitme-blush" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={tokens.canvasTop} />
-          <Stop offset="0.52" stopColor={tokens.canvasMid} />
-          <Stop offset="1" stopColor={tokens.canvasBottom} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill="url(#fitme-blush)" />
-    </Svg>
-  );
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tokens.canvasMid }]} />;
 }
 
+// A dark layer over the photo so the text stays readable. A solid layer, so it fills the card on Android.
 function CardScrim({ tokens }: { tokens: FitMeTokens }) {
-  return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
-      <Defs>
-        <LinearGradient id="fitme-scrim" x1="0.7" y1="0" x2="0.15" y2="1">
-          <Stop offset="0" stopColor={tokens.scrimTop} />
-          <Stop offset="0.48" stopColor={tokens.scrimMid} />
-          <Stop offset="1" stopColor={tokens.scrimBottom} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill="url(#fitme-scrim)" />
-    </Svg>
-  );
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tokens.scrimMid }]} />;
 }
 
 // Fit me: a weekly timetable chosen from the BMI band in the saved profile, with exercise photo cards and safety notes.
@@ -281,11 +260,14 @@ export function FitMeScreen() {
             </Pressable>
           </View>
         ) : data?.goal === null && bmi !== null ? (
-          <View style={styles.stateCard}>
-            <Text style={styles.cardHeading}>No timetable yet</Text>
-            <Text style={styles.cardBody}>Choose a goal, and a timetable will be built for it.</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push("/(app)/fit-me" as Href)} style={styles.changePlan}>
-              <Text style={{ color: t.accent, fontWeight: "700" }}>Choose a goal</Text>
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="calendar-outline" size={26} color={t.accent} />
+            </View>
+            <Text style={styles.emptyTitle}>No timetable yet</Text>
+            <Text style={styles.emptyBody}>Choose a goal, and a timetable is built for you from your BMI.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/fit-me' as Href)} style={({ pressed }) => [styles.primaryBtn, pressed && styles.primaryBtnPressed]}>
+              <Text style={styles.primaryBtnText}>Choose a goal</Text>
             </Pressable>
           </View>
         ) : bmi === null || !week || !band || week.length === 0 ? (
@@ -502,12 +484,12 @@ export function FitMeScreen() {
             <View style={styles.sheetHeader}>
               <View style={styles.sheetHeaderText}>
                 <Text style={styles.sheetTitle}>{open.exercise.name}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                <View style={styles.chipRow}>
                   {[detail.data?.body_part ? formatMuscle(detail.data.body_part) : null, detail.data?.equipment ? formatMuscle(detail.data.equipment) : null, detail.data?.is_bodyweight ? 'Bodyweight' : null]
                     .filter((label): label is string => Boolean(label))
                     .map((label) => (
-                      <View key={label} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#F3F4F6' }}>
-                        <Text style={{ color: '#374151', fontSize: 12, fontWeight: '600' }}>{label}</Text>
+                      <View key={label} style={styles.infoChip}>
+                        <Text style={styles.infoChipText}>{label}</Text>
                       </View>
                     ))}
                 </View>
@@ -1067,8 +1049,8 @@ function makeStyles(t: FitMeTokens) {
     },
     sheetTitle: {
       fontFamily: Font.bold,
-      fontSize: 22,
-      lineHeight: 28,
+      fontSize: 26,
+      lineHeight: 32,
       letterSpacing: -0.4,
       color: t.ink,
     },
@@ -1078,6 +1060,9 @@ function makeStyles(t: FitMeTokens) {
       lineHeight: 19,
       color: t.inkMuted,
     },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+    infoChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: t.borderSoft, backgroundColor: t.surfaceButton },
+    infoChipText: { fontFamily: Font.medium, fontSize: 12.5, lineHeight: 16, color: t.ink },
     sheetCloseBtn: {
       width: 40,
       height: 40,
@@ -1169,6 +1154,10 @@ function makeStyles(t: FitMeTokens) {
       lineHeight: 19,
       color: t.inkMuted,
     },
+    emptyCard: { alignItems: 'center', padding: FIT_ME_SPACE.xl, gap: FIT_ME_SPACE.sm, borderRadius: FIT_ME_RADIUS.card, backgroundColor: t.surfaceCard, borderWidth: 1, borderColor: t.borderSoft },
+    emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceButton, marginBottom: 4 },
+    emptyTitle: { fontFamily: Font.bold, fontSize: 19, lineHeight: 24, color: t.ink, textAlign: 'center' },
+    emptyBody: { fontFamily: Font.regular, fontSize: 14, lineHeight: 21, color: t.inkMuted, textAlign: 'center' },
     // The Steps label and its steps sit close together, as one group.
     stepsGroup: {
       gap: 2,

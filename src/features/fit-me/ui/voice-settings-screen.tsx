@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ConfirmDialog } from '@shared/ui';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,9 +10,10 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Font } from '@shared/ui/theme';
 import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
-import { chooseVoice, checkVoiceInstalled, getVoiceState, pauseVoiceDownload, redownloadVoice, resumeVoiceDownload, startVoiceDownload, subscribeVoice } from '../model/read-aloud';
+import { checkVoiceInstalled, getVoiceState, pauseVoiceDownload, redownloadVoice, resumeVoiceDownload, startVoiceDownload, subscribeVoice } from '../model/read-aloud';
 import { formatBytes, voiceStorageBytes } from '../model/voice-models';
-import { genderLabel, getSelectedVoice } from '../model/voice-catalog';
+import { useClearTimetable, useTimetableWeek } from '../model/timetable-api';
+import { getSelectedVoice } from '../model/voice-catalog';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
 
 // Settings for the read-aloud voice models, as a full screen: which model is in use, its download progress, and the storage it takes.
@@ -60,6 +63,11 @@ export function VoiceSettingsScreen() {
   };
 
   const styles = makeStyles(t);
+  const clearTimetable = useClearTimetable();
+  const week = useTimetableWeek();
+  // A timetable exists only when the week has a goal; without one there is nothing to clear.
+  const hasTimetable = week.data !== undefined && week.data.goal !== null;
+  const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
@@ -72,78 +80,111 @@ export function VoiceSettingsScreen() {
           style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
           <Ionicons name="chevron-back" size={20} color={t.ink} />
         </Pressable>
-        <Text style={styles.title}>Voice settings</Text>
+        <Text style={styles.title}>Settings</Text>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sectionLabel}>Voice models</Text>
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Read-aloud voice</Text>
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <View style={styles.iconBox}>
+                <Ionicons name="mic-outline" size={20} color={t.accent} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.name}>English voice pack</Text>
+                <Text style={styles.muted}>Reads the exercise steps aloud.</Text>
+              </View>
+            </View>
 
-        <View style={styles.card}>
-          <View style={styles.cardTop}>
-            <View style={styles.iconBox}>
-              <Ionicons name="mic-outline" size={20} color={t.accent} />
+            <View style={styles.facts}>
+              <Row label="Download size" value={getSelectedVoice().approxSize} styles={styles} />
+              <Row label="Storage used" value={storageText} styles={styles} />
+              <Row label="Status" value={statusText(voice.status, voice.percent)} styles={styles} highlight={voice.status === 'ready'} />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.name}>{getSelectedVoice().label} ({genderLabel(getSelectedVoice().gender)})</Text>
-              <Text style={styles.muted}>Reads the exercise steps aloud.</Text>
-            </View>
+
+            {voice.status === 'downloading' || voice.status === 'paused' ? (
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.max(2, voice.percent)}%` }]} />
+              </View>
+            ) : null}
+
+            {voice.status === 'error' && voice.error ? <Text style={styles.error}>{voice.error}</Text> : null}
+
+            {voice.status === 'ready' ? (
+              <>
+                <View style={styles.inUse}>
+                  <Ionicons name="checkmark-circle" size={16} color="#166534" />
+                  <Text style={styles.inUseText}>In use for read-aloud</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    redownloadVoice().catch(() => undefined);
+                  }}
+                  style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+                  <Ionicons name="refresh-outline" size={16} color={t.ink} />
+                  <Text style={styles.secondaryText}>Re-download</Text>
+                </Pressable>
+              </>
+            ) : voice.status === 'downloading' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  pauseVoiceDownload().catch(() => undefined);
+                }}
+                style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+                <Ionicons name="pause" size={16} color={t.onAccent} />
+                <Text style={styles.primaryText}>Pause</Text>
+              </Pressable>
+            ) : Platform.OS === 'web' ? (
+              <Text style={styles.muted}>This voice runs in the Android app only. Open the app on your phone to download it.</Text>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={voice.status === 'paused' ? resume : download}
+                style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+                <Ionicons name={voice.status === 'paused' ? 'play' : 'cloud-download-outline'} size={16} color={t.onAccent} />
+                <Text style={styles.primaryText}>
+                  {voice.status === 'paused' ? 'Resume' : voice.status === 'error' ? 'Try again' : 'Download'}
+                </Text>
+              </Pressable>
+            )}
           </View>
+        </View>
 
-          <View style={styles.rows}>
-            <Row label="Download size" value={getSelectedVoice().approxSize} styles={styles} />
-            <Row label="Storage used" value={storageText} styles={styles} />
-            <Row label="Status" value={statusText(voice.status, voice.percent)} styles={styles} highlight={voice.status === 'ready'} />
-          </View>
-
-          {voice.status === 'downloading' || voice.status === 'paused' ? (
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${Math.max(2, voice.percent)}%` }]} />
-            </View>
-          ) : null}
-
-          {voice.status === 'error' && voice.error ? <Text style={styles.error}>{voice.error}</Text> : null}
-
-          {voice.status === 'ready' ? (
-            <>
-            <View style={styles.inUse}>
-              <Ionicons name="checkmark-circle" size={16} color="#166534" />
-              <Text style={styles.inUseText}>In use for read-aloud</Text>
-            </View>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Timetable</Text>
+          <View style={styles.card}>
+            <Text style={styles.name}>Clear the current timetable</Text>
+            <Text style={styles.muted}>
+              {hasTimetable ? 'Removes the timetable you made. You can make a new one at any time.' : 'There is no timetable to clear.'}
+            </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                redownloadVoice().catch(() => undefined);
-              }}
-              style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
-              <Ionicons name="refresh-outline" size={16} color={t.ink} />
-              <Text style={styles.secondaryText}>Re-download</Text>
-            </Pressable>
-            </>
-          ) : voice.status === 'downloading' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                pauseVoiceDownload().catch(() => undefined);
-              }}
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-              <Ionicons name="pause" size={16} color={t.onAccent} />
-              <Text style={styles.primaryText}>Pause</Text>
-            </Pressable>
-          ) : Platform.OS === 'web' ? (
-            <Text style={styles.muted}>This voice runs in the Android app only. Open the app on your phone to download it.</Text>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={voice.status === 'paused' ? resume : download}
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-              <Ionicons name={voice.status === 'paused' ? 'play' : 'cloud-download-outline'} size={16} color={t.onAccent} />
-              <Text style={styles.primaryText}>
-                {voice.status === 'paused' ? 'Resume' : voice.status === 'error' ? 'Try again' : 'Download'}
+              accessibilityState={{ disabled: !hasTimetable }}
+              onPress={() => setConfirmClear(true)}
+              disabled={!hasTimetable || clearTimetable.isPending}
+              style={({ pressed }) => [styles.clear, !hasTimetable && styles.clearDisabled, pressed && hasTimetable && styles.pressed]}>
+              <Text style={[styles.clearText, !hasTimetable && styles.clearTextDisabled]}>
+                {clearTimetable.isPending ? 'Clearing…' : 'Clear current timetable'}
               </Text>
             </Pressable>
-          )}
+          </View>
         </View>
       </ScrollView>
+      <ConfirmDialog
+        visible={confirmClear}
+        title="Clear your timetable?"
+        message="The timetable you made is removed. You can make a new one afterwards."
+        confirmLabel="Clear"
+        destructive
+        busy={clearTimetable.isPending}
+        onConfirm={() => {
+          clearTimetable.mutate(undefined, { onSettled: () => setConfirmClear(false) });
+        }}
+        onCancel={() => setConfirmClear(false)}
+      />
     </View>
   );
 }
@@ -237,6 +278,15 @@ function makeStyles(t: FitMeTokens) {
     secondary: { height: 44, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: t.borderSoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: FIT_ME_SPACE.xs, backgroundColor: t.surfaceButton },
     secondaryText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 19, color: t.ink },
     pressed: { opacity: 0.85 },
+    clear: { height: 44, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: '#DC2626', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+    clearText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 19, color: '#DC2626' },
+    section: { gap: FIT_ME_SPACE.sm },
+    sectionTitle: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 19, color: t.inkMuted, paddingHorizontal: 4 },
+    cardHead: { flexDirection: 'row', alignItems: 'center', gap: FIT_ME_SPACE.sm },
+    flex: { flex: 1, gap: 2 },
+    facts: { gap: 0, borderTopWidth: 1, borderTopColor: t.borderSoft },
+    clearDisabled: { borderColor: t.borderSoft, backgroundColor: t.surfaceButton },
+    clearTextDisabled: { color: t.inkMuted },
     chipRow: { flexDirection: 'row', gap: 8 },
     filterChip: { height: 34, paddingHorizontal: 14, borderRadius: FIT_ME_RADIUS.pill, borderWidth: 1, borderColor: '#000000', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     filterChipOn: { backgroundColor: '#000000' },

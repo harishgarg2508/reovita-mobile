@@ -12,18 +12,18 @@ export interface ReportListItem {
   type_label?: string | null;
 }
 
+// The label shown for each report type. Kept in the app, not sent by the server.
+export const REPORT_TYPE_LABELS: Record<ReportType, string> = {
+  blood_report: 'Lab report',
+  prescription: 'Prescription',
+  scan: 'Scan or imaging',
+  other: 'Other document',
+};
+
 // The words shown for a report in a list: its type, or the name given for "other".
 export function reportTypeLabel(item: Pick<ReportListItem, 'report_type' | 'type_label'>): string {
-  switch (item.report_type) {
-    case 'prescription':
-      return 'Prescription';
-    case 'scan':
-      return 'Scan or imaging';
-    case 'other':
-      return item.type_label?.trim() || 'Other document';
-    default:
-      return 'Lab report';
-  }
+  if (item.report_type === 'other') return item.type_label?.trim() || REPORT_TYPE_LABELS.other;
+  return REPORT_TYPE_LABELS[item.report_type ?? 'blood_report'];
 }
 
 // Only a lab report is read as lab results and reviewed. The other types are summarised, so they open on their summary.

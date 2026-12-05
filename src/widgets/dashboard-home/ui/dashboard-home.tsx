@@ -502,18 +502,6 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/measurements')}
           />
 
-          {showAllTools ? (
-          <ToolCard
-            p={p}
-            icon="medical-outline"
-            mciIcon="pill"
-            iconBg={scheme === 'dark' ? '#0E283E' : '#E0F2FE'}
-            iconColor={scheme === 'dark' ? '#38BDF8' : '#0284C7'}
-            title="Medication check"
-            subtitle="Medicine interactions"
-            onPress={() => router.push('/(app)/medication-interactions')}
-          />
-          ) : null}
 
           {/* Social: not shown in a family view, which has the health details only. */}
           {familyView ? null : (
@@ -547,20 +535,6 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/fit-me')}
           />
 
-          {/* Show all: the other tools are listed when this is pressed. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={showAllTools ? 'Show less' : 'Show all'}
-            onPress={() => setShowAllTools((open) => !open)}
-            style={({ pressed }) => [
-              { borderRadius: 18, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
-              pressed && { opacity: 0.85 },
-            ]}>
-            <Text style={{ color: p.text, fontSize: 15, fontWeight: '700' }}>{showAllTools ? 'Show less' : 'Show all'}</Text>
-          </Pressable>
-
-          {showAllTools ? (
-          <>
           {/* Recent reports */}
           <ToolCard
             p={p}
@@ -579,6 +553,23 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/reports/list')}
           />
 
+          {/* Show all: opens the other tools once. The tile goes away after that, so there is no Show less. */}
+          {!showAllTools ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show all"
+            onPress={() => setShowAllTools(true)}
+            style={({ pressed }) => [
+              { borderRadius: 18, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
+              pressed && { opacity: 0.85 },
+            ]}>
+            <Text style={{ color: p.text, fontSize: 15, fontWeight: '700' }}>Show all</Text>
+          </Pressable>
+          ) : null}
+
+          {showAllTools ? (
+          <>
+
           {/* Health log: a free feature, the events, medicines and reports the person keeps. */}
           <ToolCard
             p={p}
@@ -589,6 +580,19 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             subtitle="Visits, medicines and reports"
             onPress={() => router.push('/(app)/medical-history')}
           />
+
+          {showAllTools ? (
+          <ToolCard
+            p={p}
+            icon="medical-outline"
+            mciIcon="pill"
+            iconBg={scheme === 'dark' ? '#0E283E' : '#E0F2FE'}
+            iconColor={scheme === 'dark' ? '#38BDF8' : '#0284C7'}
+            title="Medication check"
+            subtitle="Medicine interactions"
+            onPress={() => router.push('/(app)/medication-interactions')}
+          />
+          ) : null}
 
           {/* Scan my meal */}
           <ToolCard

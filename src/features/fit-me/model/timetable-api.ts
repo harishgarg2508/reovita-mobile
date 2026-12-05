@@ -103,6 +103,19 @@ export function useFitnessCategories(enabled: boolean) {
 }
 
 // Starts a timetable for the chosen category. Returns the job to follow; the week is read again when it is done.
+// Clears the saved timetable (DELETE /v1/timetable). The week then shows "No timetable yet" until a new one is made.
+export function useClearTimetable() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      await api.delete('/v1/timetable');
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['timetable'] });
+    },
+  });
+}
+
 export function useGenerateTimetable() {
   const queryClient = useQueryClient();
   return useMutation({

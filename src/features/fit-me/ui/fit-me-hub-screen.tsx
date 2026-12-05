@@ -7,11 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Type, usePalette, type Palette } from '@shared/ui/theme';
 
-import { CREDITS, useFitnessCategories, useTimetableWeek, type FitnessGoal } from '../model/timetable-api';
+import { useFitnessCategories, useTimetableWeek, type FitnessGoal } from '../model/timetable-api';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useJobStatus } from '@entities/job';
 import { useNotifications } from '@entities/notification';
-import { FitMeNotificationsSheet, fitnessNotifications } from './fit-me-notifications';
+import { fitnessNotifications } from './fit-me-notifications';
 import { PlanSheet } from './plan-sheet';
 
 // The icon and colour that go with each goal, so the four cards are easy to tell apart.
@@ -42,7 +42,6 @@ export function FitMeHubScreen() {
   const hasPlan = week.data?.goal !== null && week.data?.goal !== undefined;
   const noHeight = week.data !== undefined && week.data.bmi === null;
   const [goal, setGoal] = useState<FitnessGoal | null>(null);
-  const [notesOpen, setNotesOpen] = useState(false);
   const notes = useNotifications();
   // The build started from the sheet. It is followed here, so the message stays after the sheet closes.
   const [jobId, setJobId] = useState<string | undefined>();
@@ -62,7 +61,7 @@ export function FitMeHubScreen() {
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
         <Text style={[Type.heading, { color: p.textStrong, fontFamily: 'Poppins_700Bold' }]}>Fit me</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fit me notifications" hitSlop={8} onPress={() => setNotesOpen(true)} style={styles.round}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fit me notifications" hitSlop={8} onPress={() => router.push('/(app)/fit-me/notifications' as Href)} style={styles.round}>
           <Ionicons name="notifications-outline" size={20} color={p.text} />
           {fitnessNotifications(notes.data?.pages.flatMap((page) => page.items) ?? []).some((item) => item.read_at === null) ? <View style={styles.bellDot} /> : null}
         </Pressable>
@@ -94,7 +93,7 @@ export function FitMeHubScreen() {
           <View style={styles.summary}>
             <Text style={[Type.small, { color: p.muted }]}>Your BMI</Text>
             <View style={styles.summaryRow}>
-              <Text style={[Type.heading, { color: p.textStrong }]}>{week.data.bmi?.toFixed(1)}</Text>
+              <Text style={styles.bmiNumber}>{week.data.bmi?.toFixed(1)}</Text>
               <View style={[styles.bandPill, { backgroundColor: BAND_COLOR[week.data.band ?? 'healthy'].soft }]}>
                 <Text style={[Type.small, { color: BAND_COLOR[week.data.band ?? 'healthy'].ink, fontWeight: '700' }]}>{week.data.band_label}</Text>
               </View>
@@ -134,6 +133,7 @@ export function FitMeHubScreen() {
             </Text>
             <Text style={[Type.small, { color: p.muted }]}>Pick one. Next you choose how many days a week and how long each session is.</Text>
 
+            <View style={styles.goalGrid}>
             {categories.data.categories.map((c) => {
               const icon = GOAL_ICON[c.key];
               return (
@@ -146,34 +146,23 @@ export function FitMeHubScreen() {
                   <View style={[styles.goalIcon, { backgroundColor: `${icon.tint}1A` }]}>
                     <Ionicons name={icon.name} size={24} color={icon.tint} />
                   </View>
-                  <View style={styles.flex}>
+                  <View style={styles.goalText}>
                     <Text style={[Type.bodyStrong, { color: p.textStrong }]}>{c.label}</Text>
                     <Text style={[Type.small, { color: p.muted }]}>{c.description}</Text>
                     {c.suggested ? (
                       <View style={styles.suggestedPill}>
-                        <Text style={[Type.small, { color: '#F54B64', fontWeight: '700' }]}>Suggested for you</Text>
+                        <Text style={[Type.small, { color: '#F54B64', fontWeight: '700' }]}>Recommended</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={p.muted} />
                 </Pressable>
               );
             })}
+            </View>
           </>
         ) : null}
 
-        <View style={styles.footer}>
-          <Text style={[Type.small, { color: p.muted, textAlign: 'center' }]}>
-            This is general information, not a personal plan or medical advice.
-          </Text>
-          {CREDITS.map((line) => (
-            <Text key={line} style={[Type.small, { color: p.muted, textAlign: 'center' }]}>
-              {line}
-            </Text>
-          ))}
-        </View>
       </ScrollView>
-      <FitMeNotificationsSheet visible={notesOpen} onClose={() => setNotesOpen(false)} />
       <BottomSheet visible={goal !== null} onClose={() => setGoal(null)}>
         {goal ? <PlanSheet goal={goal} busy={building} onStarted={(id) => { setJobId(id); setGoal(null); }} /> : null}
       </BottomSheet>
@@ -188,7 +177,7 @@ function makeStyles(p: Palette) {
     round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: p.card, borderWidth: 1, borderColor: p.border },
     spacer: { width: 44, height: 44 },
     bellDot: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: '#F54B64' },
-    body: { paddingHorizontal: 16, paddingTop: 4, gap: 14 },
+    body: { paddingHorizontal: 16, paddingTop: 4, gap: 20 },
     loader: { marginVertical: 32 },
     flex: { flex: 1, gap: 4 },
     card: { padding: 16, borderRadius: 18, backgroundColor: p.card, borderWidth: 1, borderColor: p.border, gap: 8 },
@@ -204,7 +193,10 @@ function makeStyles(p: Palette) {
     planLinkBusy: { opacity: 0.5, backgroundColor: p.card, borderColor: p.border },
     planLink: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: '#DCFCE7', borderWidth: 1, borderColor: '#16A34A' },
     iconCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: p.card },
-    goalCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: p.card, borderWidth: 1, borderColor: p.border },
+    goalGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    goalCard: { width: '48%', flexGrow: 1, gap: 14, padding: 16, borderRadius: 18, backgroundColor: p.card, borderWidth: 1, borderColor: p.border },
+    goalText: { gap: 4 },
+    bmiNumber: { fontFamily: 'Poppins_700Bold', fontSize: 48, lineHeight: 52, color: p.textStrong },
     goalIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     suggestedPill: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#FDE7EE' },
     footer: { gap: 4, marginTop: 10 },
