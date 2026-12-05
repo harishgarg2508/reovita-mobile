@@ -151,7 +151,7 @@ export function FitMeHubScreen() {
                     <Text style={[Type.small, { color: p.muted }]}>{c.description}</Text>
                     {c.suggested ? (
                       <View style={styles.suggestedPill}>
-                        <Text style={[Type.small, { color: '#F54B64', fontWeight: '700' }]}>Recommended</Text>
+                        <Text style={[Type.small, { color: '#F54B64', fontWeight: '700' }]}>Best match</Text>
                       </View>
                     ) : null}
                   </View>
