@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 // The exercises the person added to a day, and the ones they completed. Saved on the phone only (never sent to the server), one
@@ -6,12 +7,21 @@ import { useCallback, useEffect, useState } from 'react';
 export interface WeekProgress {
   added: string[];
   done: string[];
+  // How many exercises each day has, remembered the first time the day is opened (so the day strip can show a tick without loading every day).
+  totals?: Record<string, number>;
 }
 
-const EMPTY: WeekProgress = { added: [], done: [] };
+const EMPTY: WeekProgress = { added: [], done: [], totals: {} };
 
 function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+}
+
+// Removes the saved progress of every week. Called when a new timetable is created, because the old ticks belong to the old plan.
+export async function clearAllWeekProgress(): Promise<void> {
+  const keys = await AsyncStorage.getAllKeys();
+  const stale = keys.filter((key) => key.startsWith('fit-me.progress.'));
+  if (stale.length > 0) await AsyncStorage.multiRemove(stale);
 }
 
 export function useWeekProgress(weekKey: string) {
@@ -29,7 +39,7 @@ export function useWeekProgress(weekKey: string) {
         if (raw) {
           try {
             const parsed = JSON.parse(raw) as Partial<WeekProgress>;
-            setState({ added: parsed.added ?? [], done: parsed.done ?? [] });
+            setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {} });
           } catch {
             setState(EMPTY);
           }
@@ -52,6 +62,23 @@ export function useWeekProgress(weekKey: string) {
     void AsyncStorage.setItem(storageKey, JSON.stringify(state)).catch(() => undefined);
   }, [state, loaded, storageKey]);
 
+  // Read again each time the screen is shown, so a change made on another screen (the workout) is seen here.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      AsyncStorage.getItem(storageKey)
+        .then((raw) => {
+          if (!active || !raw) return;
+          const parsed = JSON.parse(raw) as Partial<WeekProgress>;
+          setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {} });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [storageKey]),
+  );
+
   // Adds or removes an exercise from the day. Removing it also clears its completion.
   const toggleAdded = useCallback((id: string) => {
     setState((current) => {
@@ -67,5 +94,13 @@ export function useWeekProgress(weekKey: string) {
     setState((current) => ({ ...current, done: toggle(current.done, id) }));
   }, []);
 
-  return { added: state.added, done: state.done, toggleAdded, toggleDone };
+  // Remembers how many exercises a day has. Only changes when the number is different.
+  const recordDayTotal = useCallback((dayName: string, total: number) => {
+    setState((current) => {
+      if ((current.totals ?? {})[dayName] === total) return current;
+      return { ...current, totals: { ...(current.totals ?? {}), [dayName]: total } };
+    });
+  }, []);
+
+  return { added: state.added, done: state.done, totals: state.totals ?? {}, toggleAdded, toggleDone, recordDayTotal };
 }

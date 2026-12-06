@@ -12,6 +12,7 @@ import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useJobStatus } from '@entities/job';
 import { useNotifications } from '@entities/notification';
 import { fitnessNotifications } from './fit-me-notifications';
+import { clearAllWeekProgress } from '../model/day-progress';
 import { PlanSheet } from './plan-sheet';
 
 // The icon and colour that go with each goal, so the four cards are easy to tell apart.
@@ -53,7 +54,6 @@ export function FitMeHubScreen() {
   useEffect(() => {
     if (job.data?.status === 'done') void week.refetch();
   }, [job.data?.status, week]);
-  const suggested = categories.data?.categories.find((c) => c.suggested);
   const loading = week.isPending || categories.isPending;
 
   return (
@@ -62,7 +62,7 @@ export function FitMeHubScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}>
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
-        <Text style={[Type.heading, { color: p.textStrong, fontFamily: 'Poppins_700Bold' }]}>Fit me</Text>
+        <Text style={{ color: '#171717', fontFamily: 'Poppins_600SemiBold', fontSize: 26, lineHeight: 32, marginLeft: 12, flex: 1 }}>Fit me</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Fit me notifications" hitSlop={8} onPress={() => router.push('/(app)/fit-me/notifications' as Href)} style={styles.round}>
           <Ionicons name="notifications-outline" size={20} color={p.text} />
           {fitnessNotifications(notes.data?.pages.flatMap((page) => page.items) ?? []).some((item) => item.read_at === null) ? <View style={styles.bellDot} /> : null}
@@ -100,18 +100,13 @@ export function FitMeHubScreen() {
                 <Text style={[Type.small, { color: BAND_COLOR[week.data.band ?? 'healthy'].ink, fontWeight: '700' }]}>{week.data.band_label}</Text>
               </View>
             </View>
-            {suggested ? (
-              <Text style={[Type.small, { color: p.muted }]}>
-                Suggested for you: <Text style={{ color: p.textStrong, fontWeight: '700' }}>{suggested.label}</Text>
-              </Text>
-            ) : null}
           </View>
         ) : null}
 
         {!loading && week.data?.previous_week_ended && !hasPlan ? (
           <View style={[styles.card, { backgroundColor: '#FDE7EE', borderColor: '#F54B64' }]}>
-            <Text style={[Type.bodyStrong, { color: '#1B1A1F' }]}>This week&apos;s timetable is not ready yet</Text>
-            <Text style={[Type.small, { color: '#5B5470' }]}>Last week&apos;s timetable has ended. Create a new one for this week.</Text>
+            <Text style={[Type.bodyStrong, { color: '#1B1A1F' }]}>Your timetable has ended</Text>
+            <Text style={[Type.small, { color: '#5B5470' }]}>Your timetable ran for seven days and has ended. Create a new one to start again.</Text>
           </View>
         ) : null}
 
@@ -166,7 +161,13 @@ export function FitMeHubScreen() {
 
       </ScrollView>
       <BottomSheet visible={goal !== null} onClose={() => setGoal(null)}>
-        {goal ? <PlanSheet goal={goal} busy={building} onStarted={(id) => { setJobId(id); setGoal(null); scrollRef.current?.scrollTo({ y: 0, animated: true }); }} /> : null}
+        {goal ? <PlanSheet goal={goal} busy={building} onStarted={(id) => {
+          setJobId(id);
+          setGoal(null);
+          // The old ticks belong to the old plan, so they are removed when a new timetable is made.
+          void clearAllWeekProgress().catch(() => undefined);
+          scrollRef.current?.scrollTo({ y: 0, animated: true });
+        }} /> : null}
       </BottomSheet>
     </View>
   );

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { Type, usePalette } from '@shared/ui/theme';
 
-import { useFitnessCategories, useGenerateTimetable, type FitnessGoal } from '../model/timetable-api';
+import { useClearTimetable, useFitnessCategories, useGenerateTimetable, type FitnessGoal } from '../model/timetable-api';
 
 // The sheet that opens from a goal. The person sets the days a week and the minutes per session with a dialer. Create starts the build and
 // closes the sheet at once; the Fit me screen then follows the build and says when it is ready.
@@ -12,15 +12,22 @@ export function PlanSheet({ goal, onStarted, busy = false }: { goal: FitnessGoal
   const p = usePalette();
   const categories = useFitnessCategories(true);
   const build = useGenerateTimetable();
+  const clear = useClearTimetable();
   const [trainingDays, setTrainingDays] = useState(3);
   const [sessionMinutes, setSessionMinutes] = useState(30);
   const label = categories.data?.categories.find((c) => c.key === goal)?.label ?? '';
+  const working = build.isPending || clear.isPending;
 
+  // The current timetable is removed first, then the new one is made. If the removal fails, nothing new is made.
   function create() {
-    build.mutate(
-      { goal, training_days: trainingDays, session_minutes: sessionMinutes },
-      { onSuccess: (result) => onStarted(result.job_id) },
-    );
+    clear.mutate(undefined, {
+      onSuccess: () => {
+        build.mutate(
+          { goal, training_days: trainingDays, session_minutes: sessionMinutes },
+          { onSuccess: (result) => onStarted(result.job_id) },
+        );
+      },
+    });
   }
 
   return (
@@ -28,13 +35,13 @@ export function PlanSheet({ goal, onStarted, busy = false }: { goal: FitnessGoal
       <Text style={[Type.label, { color: p.muted }]}>Your goal</Text>
       <Text style={[Type.heading, { color: p.textStrong }]}>{label}</Text>
 
-      <Dialer label="Days a week" value={trainingDays} min={2} max={6} step={1} unit="days" onChange={setTrainingDays} disabled={build.isPending || busy} />
-      <Dialer label="Minutes per session" value={sessionMinutes} min={15} max={60} step={5} unit="min" onChange={setSessionMinutes} disabled={build.isPending || busy} />
+      <Dialer label="Days a week" value={trainingDays} min={2} max={6} step={1} unit="days" onChange={setTrainingDays} disabled={working || busy} />
+      <Dialer label="Minutes per session" value={sessionMinutes} min={15} max={60} step={5} unit="min" onChange={setSessionMinutes} disabled={working || busy} />
 
-      {build.isError ? <Text style={[Type.small, { color: '#B42318' }]}>Could not start the timetable. Try again in a moment.</Text> : null}
+      {clear.isError || build.isError ? <Text style={[Type.small, { color: '#B42318' }]}>Could not start the timetable. Try again in a moment.</Text> : null}
 
-      <Pressable accessibilityRole="button" disabled={build.isPending || busy} onPress={create} style={[styles.primary, { backgroundColor: '#F54B64', opacity: build.isPending || busy ? 0.5 : 1 }]}>
-        {build.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[Type.label, { color: '#FFFFFF' }]}>{busy ? 'A timetable is being made' : 'Create my timetable'}</Text>}
+      <Pressable accessibilityRole="button" disabled={working || busy} onPress={create} style={[styles.primary, { backgroundColor: '#F54B64', opacity: working || busy ? 0.5 : 1 }]}>
+        {working ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[Type.label, { color: '#FFFFFF' }]}>{busy ? 'A timetable is being made' : 'Create my timetable'}</Text>}
       </Pressable>
     </View>
   );

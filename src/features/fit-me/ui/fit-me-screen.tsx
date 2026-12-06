@@ -16,12 +16,24 @@ import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
 
 import { checkVoiceInstalled, getVoiceState, readAloud, subscribeVoice } from '../model/read-aloud';
-import { useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
+import { saveDayCompletion, useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
 import { ExercisePicture } from './exercise-picture';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
 import { Celebration } from './celebration';
 import { VoiceModelSheet } from './voice-model-sheet';
 import { useWeekProgress } from '../model/day-progress';
+
+// The plan of one exercise as text: sets, hold or reps, rest, and about how long it takes. Null when there is nothing to show.
+function planSummary(sets: number | null, reps: string | null, restSeconds: number | null, isStretch: boolean): string | null {
+  if (!sets && !reps && !restSeconds) return null;
+  const totalSets = sets && sets > 0 ? sets : 3;
+  const repCount = reps ? Number((reps.match(/d+/g) ?? []).slice(-1)[0] ?? 10) : 10;
+  const work = isStretch ? 30 : Math.max(20, repCount * 3);
+  const rest = restSeconds && restSeconds > 0 ? restSeconds : 30;
+  const minutes = Math.max(1, Math.round((totalSets * work + (totalSets - 1) * rest) / 60));
+  const middle = isStretch ? `hold ${work} s` : reps ? `${reps} reps` : null;
+  return [`${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`, middle, `${rest} s rest`, `about ${minutes} min`].filter(Boolean).join(' · ');
+}
 
 // The sound played when every exercise of the day is done.
 const CONFETTI_SOUND = require('../../../../assets/confetti-sound/confetti-burst.mp3');
@@ -51,6 +63,15 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'strength', label: 'Strength' },
   { key: 'stretch', label: 'Stretch' },
 ];
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// The seven dates from a start day (yyyy-mm-dd). Without one, the current Monday-based week.
+export function datesFrom(startsOn: string | null): Date[] {
+  if (!startsOn) return getCurrentWeekDates();
+  const [y, m, d] = startsOn.split('-').map(Number);
+  return Array.from({ length: 7 }, (_, i) => new Date(y, m - 1, d + i));
+}
 
 // Computes the Monday–Sunday calendar dates for the current week so the day strip shows real dates.
 function getCurrentWeekDates(): Date[] {
@@ -87,15 +108,17 @@ export function FitMeScreen() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const timetable = useTimetableWeek();
-  const weekDates = useMemo(() => getCurrentWeekDates(), []);
+  // The seven days run from the day the timetable was made; without one, the current Monday-based week is shown.
+  const weekDates = useMemo(() => datesFrom(timetable.data?.starts_on ?? null), [timetable.data?.starts_on]);
   // The week is saved on this phone by the week start (Monday), so each week keeps its own progress.
   const progress = useWeekProgress(weekDates[0].toISOString().slice(0, 10));
 
   // Today's day is selected to start with (Monday is the first day of the week).
-  const todayIndex = (new Date().getDay() + 6) % 7;
+  const today0 = new Date();
+  const todayIndex = Math.max(0, weekDates.findIndex((d) => d.getFullYear() === today0.getFullYear() && d.getMonth() === today0.getMonth() && d.getDate() === today0.getDate()));
   const [dayIndex, setDayIndex] = useState(todayIndex);
   const [filter, setFilter] = useState<Filter>('all');
-  const [open, setOpen] = useState<{ exercise: TimetableExercise; day: TimetableDay } | null>(null);
+  const [open, setOpen] = useState<{ exercise: TimetableExercise; day: TimetableDay; suggested?: boolean } | null>(null);
   const [showSheetSafety, setShowSheetSafety] = useState(false);
   const [burst, setBurst] = useState(0);
   const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
@@ -105,6 +128,7 @@ export function FitMeScreen() {
   const band = data?.band ?? null;
   const bandLabel = data?.band_label ?? null;
   const week = data?.days ?? null;
+
   const disclaimer = data?.disclaimer ?? 'This is general information, not a personal plan or medical advice.';
 
   const day = week?.[dayIndex] ?? null;
@@ -122,6 +146,16 @@ export function FitMeScreen() {
   // An exercise on a day is keyed by the day and its name, so the same exercise on two days is two entries.
   const keyFor = (name: string, dayName: string | undefined) => `${dayName ?? ''}|${name}`;
   const dayTotal = dayExercises.length;
+  // A day is all done when every exercise it has (remembered from when it was opened) is marked done.
+  const dayAllDone = (dayName: string) => {
+    const total = progress.totals[dayName];
+    if (!total) return false;
+    return progress.done.filter((key) => key.startsWith(`${dayName}|`)).length >= total;
+  };
+  // Remember this day's exercise count when it is opened (one request, only for the day on screen).
+  useEffect(() => {
+    if (dayDetail.data && day && dayDetail.data.day === day.day) progress.recordDayTotal(day.day, dayDetail.data.exercises.length);
+  }, [dayDetail.data, day, progress]);
   const dayDone = dayExercises.filter((e) => progress.done.includes(keyFor(e.name, day?.day))).length;
   // Once every exercise of the day is done, the ticks lock: nothing can be taken back.
   const dayComplete = dayTotal > 0 && dayDone === dayTotal;
@@ -130,17 +164,28 @@ export function FitMeScreen() {
 
   // An exercise on a day is keyed by the day and its name, so the same exercise on two days is two entries.
   // Marks an exercise done. When it is the last one of the day, the day is celebrated.
+  // Sends the day's done exercises to the server after a tick changes, so the record is kept. A failure keeps the tick on the phone.
+  const syncDay = (name: string, dayName: string | undefined, nowDone: boolean) => {
+    if (!dayName) return;
+    const ids = dayExercises
+      .filter((e) => (e.name === name ? nowDone : progress.done.includes(keyFor(e.name, dayName))))
+      .map((e) => e.exercise_id)
+      .filter((id): id is string => !!id);
+    void saveDayCompletion(dayName, ids).catch(() => undefined);
+  };
   const markDone = (name: string, dayName: string | undefined) => {
     const key = keyFor(name, dayName);
     if (dayComplete) return;
     if (progress.done.includes(key)) {
       tapSelection();
       progress.toggleDone(key);
+      syncDay(name, dayName, false);
       return;
     }
     const othersDone = dayExercises.filter((e) => e.name !== name).every((e) => progress.done.includes(keyFor(e.name, dayName)));
     tapConfirm();
     progress.toggleDone(key);
+    syncDay(name, dayName, true);
     if (othersDone && dayExercises.length > 0) {
       setBurst((count) => count + 1);
       // The confetti sound plays first; when it ends, the applause plays for one second.
@@ -188,7 +233,9 @@ export function FitMeScreen() {
   const isOpenDone = open ? progress.done.includes(keyFor(open.exercise.name, open.day.day)) : false;
 
   // The steps of the opened exercise, read aloud one after another by the single mic. The step being read is highlighted.
-  const sheetSteps = open ? ((open.exercise.instructions ?? []).length > 0 ? open.exercise.instructions : [open.day.note]) : [];
+  // The exercise's own steps (from its record) when they are loaded; otherwise the steps of the day list; otherwise the day's note.
+  const ownSteps = detail.data?.instructions?.length ? detail.data.instructions : (open?.exercise.instructions ?? []);
+  const sheetSteps = open ? (ownSteps.length > 0 ? ownSteps : [open.day.note]) : [];
   // Which step is being read, and for which exercise, so a step never stays highlighted in another exercise.
   const openKey = open ? `${open.day.day}-${open.exercise.name}` : null;
   const [speaking, setSpeaking] = useState<{ key: string; index: number } | null>(null);
@@ -340,7 +387,9 @@ export function FitMeScreen() {
 
             {/* 7-day strip: pick a day of the week. */}
             <View style={styles.strip}>
-              {DAYS.map((label, index) => {
+              {DAYS.map((_, index) => {
+                const label = WEEKDAY_SHORT[(weekDates[index] ?? new Date()).getDay()];
+                const allDone = dayAllDone(week?.[index]?.day ?? '');
                 const selected = index === dayIndex;
                 const dateNum = weekDates[index]?.getDate() ?? index + 1;
                 return (
@@ -355,7 +404,11 @@ export function FitMeScreen() {
                     }}
                     style={({ pressed }) => [styles.dayPill, selected && styles.dayPillOn, pressed && styles.pressed]}>
                     <Text style={[styles.dayLabel, selected && styles.dayLabelOn]}>{label}</Text>
-                    <Text style={[styles.dayNumber, selected && styles.dayNumberOn]}>{dateNum}</Text>
+                    {allDone || week?.[index]?.kind === 'rest' ? (
+                      <Ionicons name="checkmark-circle" size={20} color={selected ? t.inkSelectedFg : '#16A34A'} />
+                    ) : (
+                      <Text style={[styles.dayNumber, selected && styles.dayNumberOn]}>{dateNum}</Text>
+                    )}
                   </Pressable>
                 );
               })}
@@ -419,7 +472,7 @@ export function FitMeScreen() {
                 ) : null}
                 {day ? (
                   <DaySuggestions
-                    category={day.kind === 'walk' ? 'cardio' : day.kind === 'rest' ? 'stretching' : 'strength'}
+                    category={day.kind === 'strength' ? 'strength' : 'stretching'}
                     t={t}
                     onPick={(suggestion) =>
                       setOpen({
@@ -437,13 +490,15 @@ export function FitMeScreen() {
                           rest_seconds: null,
                         },
                         day,
+                        suggested: true,
                       })
                     }
                   />
                 ) : null}
               </>
             ) : (
-              shown.map((exercise) => {
+              <>
+              {shown.map((exercise) => {
                 const cardKey = keyFor(exercise.name, day?.day);
                 const isDone = progress.done.includes(cardKey);
                 const isStretch = exercise.source === 'repdb';
@@ -515,8 +570,24 @@ export function FitMeScreen() {
                     </View>
                   </View>
                 );
-              })
+              })}
+              </>
             )}
+            {shown.length > 0 && day ? (
+              // Once every exercise of the day is done, the button shows as completed and cannot be started again.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={dayComplete ? 'Exercise completed' : 'Start exercise'}
+                accessibilityState={{ disabled: dayComplete }}
+                disabled={dayComplete}
+                onPress={() => router.push({ pathname: '/(app)/fit-me/workout', params: { day: day.day, session: String(Date.now()) } } as never)}
+                style={({ pressed }) => [
+                  { height: 60, borderRadius: 30, backgroundColor: dayComplete ? '#E8E0EC' : '#F54B64', alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+                  pressed && !dayComplete && styles.pressed,
+                ]}>
+                <Text style={{ color: dayComplete ? '#665E70' : '#FFFFFF', fontFamily: Font.bold, fontSize: 18 }}>{dayComplete ? 'Completed' : 'Start exercise'}</Text>
+              </Pressable>
+            ) : null}
 
           </>
         )}
@@ -559,6 +630,8 @@ export function FitMeScreen() {
                 <Ionicons name="close" size={20} color={t.ink} />
               </Pressable>
             </View>
+
+            {detail.data?.description ? <Text style={styles.sheetBodyMuted}>{detail.data.description}</Text> : null}
 
             {openPictures.length > 0 ? (
               <View style={[styles.sheetHeroWrap, { aspectRatio: 1, overflow: 'hidden' }]}>
@@ -621,6 +694,12 @@ export function FitMeScreen() {
                 </Text>
               </View>
             </View>
+
+            {planSummary(open.exercise.sets, open.exercise.reps, open.exercise.rest_seconds, open.exercise.source === 'repdb') ? (
+              <Text style={styles.sheetBodyMuted}>
+                {planSummary(open.exercise.sets, open.exercise.reps, open.exercise.rest_seconds, open.exercise.source === 'repdb')}
+              </Text>
+            ) : null}
 
             <View style={styles.stepsHeader}>
               <Text style={styles.stepsLabel}>Steps</Text>
@@ -689,20 +768,23 @@ export function FitMeScreen() {
                   : null}
             </Text>
 
-            <Pressable
-              accessibilityRole="button"
-              disabled={dayComplete}
-              onPress={() => markDone(open.exercise.name, open.day.day)}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                isOpenAdded && styles.primaryBtnAdded,
-                pressed && styles.primaryBtnPressed,
-              ]}>
-              <Ionicons name={isOpenAdded ? 'checkmark' : 'add'} size={18} color={t.onAccent} />
-              <Text style={styles.primaryBtnText}>
-                {isOpenDone ? 'Done, tap to undo' : 'Mark as done'}
-              </Text>
-            </Pressable>
+            {open.suggested ? null : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={dayComplete}
+                onPress={() => markDone(open.exercise.name, open.day.day)}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  isOpenAdded && styles.primaryBtnAdded,
+                  pressed && styles.primaryBtnPressed,
+                ]}>
+                <Ionicons name={isOpenAdded ? 'checkmark' : 'add'} size={18} color={t.onAccent} />
+                <Text style={styles.primaryBtnText}>
+                  {isOpenDone ? 'Done, tap to undo' : 'Mark as done'}
+                </Text>
+              </Pressable>
+  
+            )}
           </View>
           </ScrollView>
         ) : null}

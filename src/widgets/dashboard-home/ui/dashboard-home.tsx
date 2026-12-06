@@ -503,6 +503,17 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
           />
 
 
+          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. Shown under Social. */}
+          <ToolCard
+            p={p}
+            icon="fitness-outline"
+            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
+            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+            title="Fit me"
+            subtitle="A weekly timetable and daily exercise plans"
+            onPress={() => router.push('/(app)/fit-me')}
+          />
+
           {/* Social: not shown in a family view, which has the health details only. */}
           {familyView ? null : (
             <ToolCard
@@ -524,16 +535,6 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             />
           )}
 
-          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. Shown under Social. */}
-          <ToolCard
-            p={p}
-            icon="fitness-outline"
-            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
-            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
-            title="Fit me"
-            subtitle="A weekly timetable and daily exercise plans"
-            onPress={() => router.push('/(app)/fit-me')}
-          />
 
           {/* Recent reports */}
           <ToolCard

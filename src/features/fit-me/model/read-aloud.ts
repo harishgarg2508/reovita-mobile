@@ -51,6 +51,9 @@ export async function saveReadSpeed(speed: number): Promise<void> {
   await AsyncStorage.setItem(SPEED_KEY, String(speed)).catch(() => undefined);
 }
 
+// The pause before each step is spoken, in milliseconds.
+const STEP_PAUSE_MS = 1500;
+
 export interface ReadAloudHandlers {
   // A step started being spoken (its index in the list).
   onStep: (index: number) => void;
@@ -267,6 +270,12 @@ export function readAloud(steps: string[], handlers: ReadAloudHandlers): () => v
     }
     try {
       const path = await (ready ?? synthesize(steps[index], index));
+      if (cancelled) {
+        removeFile(path);
+        return;
+      }
+      // A slow pause before each step is spoken, so the steps are not read one on top of the other.
+      await new Promise((resolve) => setTimeout(resolve, STEP_PAUSE_MS));
       if (cancelled) {
         removeFile(path);
         return;

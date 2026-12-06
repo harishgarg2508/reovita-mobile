@@ -40,6 +40,8 @@ export interface TimetableWeek {
   goal: FitnessGoal | null;
   source: 'ai' | 'template' | null;
   previous_week_ended: boolean;
+  // The first day of the week: the day the timetable was made (yyyy-mm-dd). Null without a timetable.
+  starts_on: string | null;
   days: TimetableDay[];
   disclaimer: string;
 }
@@ -74,6 +76,17 @@ export function useTimetableWeek() {
     },
     staleTime: 60_000,
   });
+}
+
+// Keeps the exercises marked done for one day as the person's workout log on the server. The list replaces what was saved for that day.
+export async function saveDayCompletion(dayName: string, exerciseIds: string[]): Promise<void> {
+  await api.post(`/v1/timetable/days/${encodeURIComponent(dayName)}/complete`, { exercise_ids: exerciseIds });
+}
+
+// One day with its exercises, fetched for a day name. Shared with useTimetableDay through the same cache key.
+export async function fetchTimetableDay(dayName: string): Promise<TimetableDayDetail> {
+  const { data } = await api.get<TimetableDayDetail>(`/v1/timetable/days/${encodeURIComponent(dayName)}`);
+  return data;
 }
 
 // The exercises of one day, fetched when the day is chosen. Nothing is fetched until a day name is given.
@@ -156,6 +169,7 @@ export const FITNESS_GOALS: FitnessGoal[] = ['general_fitness', 'mobility', 'gen
 export interface ExerciseDetail {
   id: string;
   name: string;
+  description: string | null;
   instructions: string[];
   images: { slot: string; url: string }[];
   category: string | null;
