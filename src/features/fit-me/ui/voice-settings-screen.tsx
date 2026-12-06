@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@shared/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
@@ -14,17 +14,7 @@ import { READ_SPEEDS, getReadSpeed, saveReadSpeed, checkVoiceInstalled, getVoice
 import { formatBytes, voiceStorageBytes } from '../model/voice-models';
 import { useClearTimetable, useTimetableWeek } from '../model/timetable-api';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
-import {
-  WORKOUT_TRACKS,
-  canDownloadTracks,
-  downloadTrack,
-  getMusicChoice,
-  isTrackDownloaded,
-  loadMusicChoice,
-  saveMusicChoice,
-  trackSource,
-  type WorkoutTrack,
-} from '../model/workout-music';
+import { WORKOUT_TRACKS, getMusicChoice, loadMusicChoice, saveMusicChoice, trackSource, type WorkoutTrack } from '../model/workout-music';
 import { getSelectedVoice } from '../model/voice-catalog';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
 import { PinkSwitch } from './pink-switch';
@@ -91,18 +81,22 @@ export function VoiceSettingsScreen() {
   const [music, setMusic] = useState(getMusicChoice());
   const previewRef = useRef<AudioPlayer | null>(null);
   const [previewing, setPreviewing] = useState<string | null>(null);
-  // Which track is being saved to the phone, and when a save fails.
-  const [savingTrack, setSavingTrack] = useState<string | null>(null);
-  const [musicError, setMusicError] = useState<string | null>(null);
-  // Bumped after a save so the rows show what is on the phone now.
-  const [, setSavedTick] = useState(0);
-  const canDownload = canDownloadTracks();
+
+  // The screen stays mounted when it is left, and the workout can change the music on or off or the track. So the saved choice
+  // is read again each time this screen is shown, and the toggle and the selected track match the workout.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void loadMusicChoice().then((choice) => {
+        if (active) setMusic(choice);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   useEffect(() => {
-    void loadMusicChoice().then((choice) => {
-      setMusic(choice);
-      setSavedTick((n) => n + 1);
-    });
     return () => {
       previewRef.current?.remove();
       previewRef.current = null;
@@ -120,19 +114,6 @@ export function VoiceSettingsScreen() {
     player.play();
     previewRef.current = player;
     setPreviewing(id);
-  }
-
-  function saveTrack(track: WorkoutTrack) {
-    setMusicError(null);
-    setSavingTrack(track.id);
-    downloadTrack(track)
-      .catch((error: unknown) => {
-        setMusicError(error instanceof Error ? error.message : 'The music could not be saved.');
-      })
-      .finally(() => {
-        setSavingTrack(null);
-        setSavedTick((n) => n + 1);
-      });
   }
 
   const voiceReady = voice.status === 'ready';
@@ -241,7 +222,7 @@ export function VoiceSettingsScreen() {
           </View>
         </View>
 
-        {/* Workout music: the switch, then the tracks. A track can be previewed, chosen and saved to the phone. */}
+        {/* Workout music: the switch, then the tracks. Each track streams from the internet; a track can be previewed and chosen. */}
         <View style={s.section}>
           <Text style={s.sectionTitle}>Workout music</Text>
           <View style={s.card}>
@@ -256,22 +237,27 @@ export function VoiceSettingsScreen() {
                 onValueChange={(enabled) => {
                   void saveMusicChoice({ enabled });
                   setMusic((c) => ({ ...c, enabled }));
+                  // Off stops a preview that is playing, and the track rows are disabled until it is on again.
+                  if (!enabled) {
+                    previewRef.current?.remove();
+                    previewRef.current = null;
+                    setPreviewing(null);
+                  }
                 }}
               />
             </View>
 
-            <View style={s.trackList}>
+            <View style={[s.trackList, !music.enabled && s.off]}>
               {WORKOUT_TRACKS.map((track) => {
                 const selected = track.id === music.trackId;
                 const playing = previewing === track.id;
-                const saved = isTrackDownloaded(track);
-                const saving = savingTrack === track.id;
                 return (
                   <View key={track.id} style={[s.trackRow, selected && s.trackRowOn]}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ selected, disabled: !music.enabled }}
                       accessibilityLabel={`Choose ${track.title}`}
+                      disabled={!music.enabled}
                       onPress={() => {
                         void saveMusicChoice({ trackId: track.id });
                         setMusic((c) => ({ ...c, trackId: track.id }));
@@ -282,34 +268,14 @@ export function VoiceSettingsScreen() {
                       </View>
                       <View style={s.flex}>
                         <Text style={s.trackTitle}>{track.title}</Text>
-                        <Text style={s.muted}>{saved ? `${track.by} · Saved on this phone` : track.by}</Text>
+                        <Text style={s.muted}>{track.by}</Text>
                       </View>
                     </Pressable>
-
-                    {canDownload ? (
-                      saved ? (
-                        <View accessibilityLabel={`${track.title} is saved on this phone`} style={s.iconBtn}>
-                          <Ionicons name="checkmark-circle" size={22} color={t.accent} />
-                        </View>
-                      ) : saving ? (
-                        <View style={s.iconBtn}>
-                          <ActivityIndicator color={t.accent} />
-                        </View>
-                      ) : (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Download ${track.title}`}
-                          disabled={savingTrack !== null}
-                          onPress={() => saveTrack(track)}
-                          style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}>
-                          <Ionicons name="cloud-download-outline" size={20} color={t.ink} />
-                        </Pressable>
-                      )
-                    ) : null}
 
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={playing ? `Stop preview of ${track.title}` : `Preview ${track.title}`}
+                      disabled={!music.enabled}
                       onPress={() => preview(track.id, track)}
                       style={({ pressed }) => [s.iconBtn, s.iconBtnFilled, pressed && s.pressed]}>
                       <Ionicons name={playing ? 'pause' : 'play'} size={16} color={t.ink} />
@@ -319,8 +285,6 @@ export function VoiceSettingsScreen() {
               })}
             </View>
 
-            {musicError ? <Text style={s.error}>{musicError}</Text> : null}
-            {!canDownload ? <Text style={s.muted}>Tracks play by streaming here. Saving to the phone works in the installed app.</Text> : null}
           </View>
         </View>
 
@@ -493,6 +457,7 @@ function makeStyles(t: FitMeTokens) {
     radioDot: { width: 10, height: 10, borderRadius: 5 },
     iconBtn: { width: 40, height: 40, borderRadius: FIT_ME_RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
     iconBtnFilled: { backgroundColor: t.surfaceCard, borderWidth: 1, borderColor: t.borderSoft },
+    off: { opacity: 0.4 },
 
     // Timetable
     clear: {

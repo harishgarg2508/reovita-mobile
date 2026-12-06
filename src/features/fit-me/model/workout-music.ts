@@ -1,9 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as FileSystem from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
 
 // The workout music: four royalty-free tracks from Pixabay (Pixabay content licence, free for use in apps, no attribution required).
-// Nothing is bundled in the app: each track is streamed from its address, and the person picks one in the settings.
+// Nothing is bundled or saved on the phone: each track streams from its address, and the person picks one in the settings.
 export interface WorkoutTrack {
   id: string;
   title: string;
@@ -34,50 +32,12 @@ export function selectedTrack(): WorkoutTrack {
   return WORKOUT_TRACKS.find((track) => track.id === choice.trackId) ?? WORKOUT_TRACKS[0];
 }
 
-// Tracks the person downloaded to the phone. Downloads are made only when the person taps the download button.
-const MUSIC_DIR = `${FileSystem.documentDirectory ?? ''}workout-music/`;
-const downloaded = new Set<string>();
-
-function localPath(track: WorkoutTrack): string {
-  return `${MUSIC_DIR}${track.id}.mp3`;
-}
-
-// The file the player uses: the downloaded copy when there is one, otherwise the stream.
+// The address the player streams a track from.
 export function trackSource(track: WorkoutTrack): string {
-  return downloaded.has(track.id) ? localPath(track) : track.url;
-}
-
-export function isTrackDownloaded(track: WorkoutTrack): boolean {
-  return downloaded.has(track.id);
-}
-
-export function canDownloadTracks(): boolean {
-  return Platform.OS !== 'web' && !!FileSystem.documentDirectory;
-}
-
-async function refreshDownloads(): Promise<void> {
-  if (!canDownloadTracks()) return;
-  await Promise.all(
-    WORKOUT_TRACKS.map(async (track) => {
-      const info = await FileSystem.getInfoAsync(localPath(track)).catch(() => null);
-      if (info?.exists) downloaded.add(track.id);
-    }),
-  );
-}
-
-export async function downloadTrack(track: WorkoutTrack): Promise<void> {
-  if (!canDownloadTracks()) throw new Error('Downloads work in the installed app only.');
-  await FileSystem.makeDirectoryAsync(MUSIC_DIR, { intermediates: true });
-  const result = await FileSystem.downloadAsync(track.url, localPath(track));
-  if (result.status !== 200) {
-    await FileSystem.deleteAsync(localPath(track), { idempotent: true }).catch(() => undefined);
-    throw new Error('The music could not be downloaded. Check the connection and try again.');
-  }
-  downloaded.add(track.id);
+  return track.url;
 }
 
 export async function loadMusicChoice(): Promise<MusicChoice> {
-  await refreshDownloads();
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {

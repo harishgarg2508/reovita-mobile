@@ -16,7 +16,7 @@ import { useWeekProgress } from '../model/day-progress';
 import { saveDayCompletion, useExerciseDetail, useTimetableDay, useTimetableWeek, type TimetableExercise } from '../model/timetable-api';
 import { datesFrom } from './fit-me-screen';
 import { getVoiceState, readAloud } from '../model/read-aloud';
-import { WORKOUT_TRACKS, getMusicChoice, isTrackDownloaded, loadMusicChoice, saveMusicChoice, selectedTrack, trackSource } from '../model/workout-music';
+import { WORKOUT_TRACKS, getMusicChoice, loadMusicChoice, saveMusicChoice, trackSource, type MusicChoice } from '../model/workout-music';
 import { ExercisePicture } from './exercise-picture';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
 import { PinkSwitch } from './pink-switch';
@@ -97,29 +97,40 @@ export function WorkoutPlayerScreen() {
   const [musicPaused, setMusicPaused] = useState(false);
   const [trackId, setTrackId] = useState(getMusicChoice().trackId);
   const [musicOn, setMusicOn] = useState(getMusicChoice().enabled);
-  // The workout music: the chosen track, looping, while the workout runs. It is off when music is off in the settings.
+  // The workout music: the chosen track, looping, while the workout runs. The setting in Fit me decides whether there is any music.
   const musicRef = useRef<AudioPlayer | null>(null);
+  // The track the player was made for, so the player is only made again when the track changes.
+  const loadedTrackRef = useRef<string | null>(null);
   // True while an exercise name is being spoken: the music is then turned down to MUSIC_DUCK_VOLUME.
   const speakingRef = useRef(false);
+
+  // Applies the saved music choice. With music off there is no player at all; with music on, the player is made for the chosen track.
+  // Playing and pausing is left to the effect below.
+  const applyMusicChoice = useCallback((next: MusicChoice) => {
+    setTrackId(next.trackId);
+    setMusicOn(next.enabled);
+    if (!next.enabled) {
+      musicRef.current?.remove();
+      musicRef.current = null;
+      loadedTrackRef.current = null;
+      return;
+    }
+    if (musicRef.current && loadedTrackRef.current === next.trackId) return;
+    musicRef.current?.remove();
+    const track = WORKOUT_TRACKS.find((item) => item.id === next.trackId) ?? WORKOUT_TRACKS[0];
+    const player = createAudioPlayer({ uri: trackSource(track) });
+    player.loop = true;
+    player.volume = speakingRef.current ? MUSIC_DUCK_VOLUME : 1;
+    musicRef.current = player;
+    loadedTrackRef.current = next.trackId;
+  }, []);
+
+  // Removes the player when the screen goes away.
   useEffect(() => {
-    let player: AudioPlayer | null = null;
-    let cancelled = false;
-    void loadMusicChoice().then((choice) => {
-      setTrackId(choice.trackId);
-      setMusicOn(choice.enabled);
-      if (cancelled || !choice.enabled) return;
-      player = createAudioPlayer({ uri: trackSource(selectedTrack()) });
-      player.loop = true;
-      musicRef.current = player;
-      if (running) player.play();
-    });
     return () => {
-      cancelled = true;
       musicRef.current?.remove();
       musicRef.current = null;
     };
-    // The music starts once, when the workout opens; the play and pause effect below follows the workout.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const step = steps[stepIndex] ?? null;
   // The workout can only finish when the day has exercises. Until they load, or when there are none, nothing runs.
@@ -135,40 +146,38 @@ export function WorkoutPlayerScreen() {
     setRunning(true);
     setSessionDone(null);
   }
+  // The music plays only while the workout runs, the music is on and it has not been paused from the drawer.
   useEffect(() => {
     const player = musicRef.current;
     if (!player) return;
-    if (running && !finished && !musicPaused) player.play();
+    if (musicOn && running && !finished && !musicPaused) player.play();
     else player.pause();
-  }, [running, finished, musicPaused]);
+  }, [running, finished, musicPaused, musicOn, trackId]);
   // The workout screen stays mounted when the person leaves it, so the music stops on leave and resumes on return.
+  // Each time the screen is shown, the setting is read again, so a change made in Fit me settings applies to this workout.
   useFocusEffect(
     useCallback(() => {
-      if (running && !finished && !musicPaused) musicRef.current?.play();
+      let active = true;
+      void loadMusicChoice().then((choice) => {
+        if (active) applyMusicChoice(choice);
+      });
       return () => {
+        active = false;
         musicRef.current?.pause();
       };
-    }, [running, finished, musicPaused]),
+    }, [applyMusicChoice]),
   );
 
-  // Stops or resumes the music from the music drawer.
+  // Stops or resumes the music from the music drawer. Nothing happens when music is off in the settings.
   function toggleMusic() {
-    const pausedNow = !musicPaused;
-    setMusicPaused(pausedNow);
-    if (pausedNow) musicRef.current?.pause();
-    else if (running && !finished) musicRef.current?.play();
+    if (!musicOn) return;
+    setMusicPaused((paused) => !paused);
   }
 
   // Changes the track: the chosen one is saved, and a playing workout switches to it at once.
   function swapTrack(id: string) {
     void saveMusicChoice({ trackId: id });
-    setTrackId(id);
-    musicRef.current?.remove();
-    const player = createAudioPlayer({ uri: trackSource(selectedTrack()) });
-    player.loop = true;
-    player.volume = speakingRef.current ? MUSIC_DUCK_VOLUME : 1;
-    musicRef.current = player;
-    if (running && !finished && !musicPaused) player.play();
+    applyMusicChoice({ enabled: musicOn, trackId: id });
   }
 
   // Moves to the previous or next track in the list.
@@ -179,8 +188,8 @@ export function WorkoutPlayerScreen() {
 
   // Turns the workout music on or off. Off stops it; on resumes it while the workout runs.
   function toggleMusicOn(enabled: boolean) {
-    setMusicOn(enabled);
     void saveMusicChoice({ enabled });
+    applyMusicChoice({ enabled, trackId });
     setMusicPaused(!enabled);
   }
 
@@ -496,7 +505,7 @@ export function WorkoutPlayerScreen() {
             </Pressable>
           </View>
 
-          <Text style={s.musicCaption}>{isTrackDownloaded(currentTrack) ? 'Playing from this phone' : 'Streaming from the internet'}</Text>
+          <Text style={s.musicCaption}>Streaming from the internet</Text>
 
           <Pressable accessibilityRole="button" onPress={() => setMusicOpen(false)} style={({ pressed }) => [s.primary, pressed && s.pressed]}>
             <Text style={s.primaryText}>Done</Text>
