@@ -97,6 +97,10 @@ export function WorkoutPlayerScreen() {
   const [musicPaused, setMusicPaused] = useState(false);
   const [trackId, setTrackId] = useState(getMusicChoice().trackId);
   const [musicOn, setMusicOn] = useState(getMusicChoice().enabled);
+  // Whether this workout screen is the one on show. Music plays only while it is, so leaving the screen stops it.
+  const [screenFocused, setScreenFocused] = useState(false);
+  // Bumped each time a player is made, so the play effect runs for the new player.
+  const [playerVersion, setPlayerVersion] = useState(0);
   // The workout music: the chosen track, looping, while the workout runs. The setting in Fit me decides whether there is any music.
   const musicRef = useRef<AudioPlayer | null>(null);
   // The track the player was made for, so the player is only made again when the track changes.
@@ -123,6 +127,7 @@ export function WorkoutPlayerScreen() {
     player.volume = speakingRef.current ? MUSIC_DUCK_VOLUME : 1;
     musicRef.current = player;
     loadedTrackRef.current = next.trackId;
+    setPlayerVersion((version) => version + 1);
   }, []);
 
   // Removes the player when the screen goes away.
@@ -150,20 +155,25 @@ export function WorkoutPlayerScreen() {
   useEffect(() => {
     const player = musicRef.current;
     if (!player) return;
-    if (musicOn && running && !finished && !musicPaused) player.play();
+    if (screenFocused && musicOn && running && !finished && !musicPaused) player.play();
     else player.pause();
-  }, [running, finished, musicPaused, musicOn, trackId]);
-  // The workout screen stays mounted when the person leaves it, so the music stops on leave and resumes on return.
-  // Each time the screen is shown, the setting is read again, so a change made in Fit me settings applies to this workout.
+  }, [screenFocused, playerVersion, running, finished, musicPaused, musicOn, trackId]);
+  // The workout screen stays mounted when the person leaves it. Leaving stops the music and removes its player; showing the
+  // screen again reads the setting and starts a fresh player, so a change made in Fit me settings applies to this workout.
   useFocusEffect(
     useCallback(() => {
+      setScreenFocused(true);
       let active = true;
       void loadMusicChoice().then((choice) => {
         if (active) applyMusicChoice(choice);
       });
       return () => {
         active = false;
+        setScreenFocused(false);
         musicRef.current?.pause();
+        musicRef.current?.remove();
+        musicRef.current = null;
+        loadedTrackRef.current = null;
       };
     }, [applyMusicChoice]),
   );
