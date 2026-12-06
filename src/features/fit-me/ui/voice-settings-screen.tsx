@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@shared/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -92,24 +92,43 @@ export function VoiceSettingsScreen() {
       });
       return () => {
         active = false;
+        // Leaving this screen stops any preview, so it does not play on under the workout.
+        stopPreview();
       };
     }, []),
   );
 
   useEffect(() => {
-    return () => {
-      previewRef.current?.remove();
-      previewRef.current = null;
-    };
+    return () => stopPreview();
   }, []);
 
-  function preview(id: string, track: WorkoutTrack) {
+  // A preview does not keep playing when the app goes to the background or the phone locks.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        previewRef.current?.pause();
+        previewRef.current?.remove();
+        previewRef.current = null;
+        setPreviewing(null);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Stops the preview: pause first, so the sound stops even if the player is still being released.
+  function stopPreview() {
+    previewRef.current?.pause();
     previewRef.current?.remove();
+    previewRef.current = null;
+    setPreviewing(null);
+  }
+
+  function preview(id: string, track: WorkoutTrack) {
     if (previewing === id) {
-      previewRef.current = null;
-      setPreviewing(null);
+      stopPreview();
       return;
     }
+    stopPreview();
     const player = createAudioPlayer({ uri: trackSource(track) });
     player.play();
     previewRef.current = player;
@@ -239,9 +258,7 @@ export function VoiceSettingsScreen() {
                   setMusic((c) => ({ ...c, enabled }));
                   // Off stops a preview that is playing, and the track rows are disabled until it is on again.
                   if (!enabled) {
-                    previewRef.current?.remove();
-                    previewRef.current = null;
-                    setPreviewing(null);
+                    stopPreview();
                   }
                 }}
               />

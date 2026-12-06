@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -110,17 +110,25 @@ export function WorkoutPlayerScreen() {
 
   // Applies the saved music choice. With music off there is no player at all; with music on, the player is made for the chosen track.
   // Playing and pausing is left to the effect below.
+  // Stops the current player for good. Pause comes first, so the sound stops at once even while the player is being released.
+  const stopCurrentPlayer = useCallback(() => {
+    const player = musicRef.current;
+    musicRef.current = null;
+    loadedTrackRef.current = null;
+    player?.pause();
+    player?.remove();
+  }, []);
+
   const applyMusicChoice = useCallback((next: MusicChoice) => {
     setTrackId(next.trackId);
     setMusicOn(next.enabled);
     if (!next.enabled) {
-      musicRef.current?.remove();
-      musicRef.current = null;
-      loadedTrackRef.current = null;
+      stopCurrentPlayer();
       return;
     }
     if (musicRef.current && loadedTrackRef.current === next.trackId) return;
-    musicRef.current?.remove();
+    // The previous track stops here, before the new one starts, so two tracks never play together.
+    stopCurrentPlayer();
     const track = WORKOUT_TRACKS.find((item) => item.id === next.trackId) ?? WORKOUT_TRACKS[0];
     const player = createAudioPlayer({ uri: trackSource(track) });
     player.loop = true;
@@ -128,15 +136,12 @@ export function WorkoutPlayerScreen() {
     musicRef.current = player;
     loadedTrackRef.current = next.trackId;
     setPlayerVersion((version) => version + 1);
-  }, []);
+  }, [stopCurrentPlayer]);
 
   // Removes the player when the screen goes away.
   useEffect(() => {
-    return () => {
-      musicRef.current?.remove();
-      musicRef.current = null;
-    };
-  }, []);
+    return () => stopCurrentPlayer();
+  }, [stopCurrentPlayer]);
   const step = steps[stepIndex] ?? null;
   // The workout can only finish when the day has exercises. Until they load, or when there are none, nothing runs.
   const hasSteps = exercises.length > 0 && sessionDone !== null;
@@ -151,13 +156,28 @@ export function WorkoutPlayerScreen() {
     setRunning(true);
     setSessionDone(null);
   }
-  // The music plays only while the workout runs, the music is on and it has not been paused from the drawer.
+  // Android keeps audio running when the app goes to the background or the phone locks, unless the app pauses it. So the music
+  // is held while the app is not in the foreground, and starts again when it returns, if the workout is still running.
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  // Music from this screen mixes with the sounds of the rest of the workout (the voice that reads exercise names) and ducks
+  // other apps while it plays. It never plays in the background, and it plays even when the phone is on silent.
+  useEffect(() => {
+    if (!screenFocused) return;
+    void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers', shouldPlayInBackground: false }).catch(() => undefined);
+  }, [screenFocused]);
+
+  // The music plays only while the workout runs, the music is on, the app is in the foreground and it has not been paused from the drawer.
   useEffect(() => {
     const player = musicRef.current;
     if (!player) return;
-    if (screenFocused && musicOn && running && !finished && !musicPaused) player.play();
+    if (screenFocused && appActive && musicOn && running && !finished && !musicPaused) player.play();
     else player.pause();
-  }, [screenFocused, playerVersion, running, finished, musicPaused, musicOn, trackId]);
+  }, [screenFocused, appActive, playerVersion, running, finished, musicPaused, musicOn, trackId]);
   // The workout screen stays mounted when the person leaves it. Leaving stops the music and removes its player; showing the
   // screen again reads the setting and starts a fresh player, so a change made in Fit me settings applies to this workout.
   useFocusEffect(
@@ -170,18 +190,18 @@ export function WorkoutPlayerScreen() {
       return () => {
         active = false;
         setScreenFocused(false);
-        musicRef.current?.pause();
-        musicRef.current?.remove();
-        musicRef.current = null;
-        loadedTrackRef.current = null;
+        stopCurrentPlayer();
       };
-    }, [applyMusicChoice]),
+    }, [applyMusicChoice, stopCurrentPlayer]),
   );
 
-  // Stops or resumes the music from the music drawer. Nothing happens when music is off in the settings.
+  // Pauses or resumes the music from the music drawer. Pausing stops the sound at once; resuming starts it again.
+  // Nothing happens when music is off in the settings.
   function toggleMusic() {
     if (!musicOn) return;
-    setMusicPaused((paused) => !paused);
+    const nextPaused = !musicPaused;
+    setMusicPaused(nextPaused);
+    if (nextPaused) musicRef.current?.pause();
   }
 
   // Changes the track: the chosen one is saved, and a playing workout switches to it at once.
