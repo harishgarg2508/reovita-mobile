@@ -6,6 +6,7 @@ import { useEventStream } from '@shared/lib';
 
 import { fetchSocialTerms, fetchBlockedProfiles, fetchReportedProfiles, fetchFeed, fetchFriendRequests, fetchKudosOf, fetchMyHandle, fetchReceivedKudos, fetchSocialSearch, fetchPeople, fetchFriendsOf, fetchPostPhoto, fetchPicture, fetchPostsOf, fetchSavedPosts, fetchComments, fetchReplies, fetchExplore, fetchToday, fetchConsistency, fetchRecap, fetchQuests, fetchLeaderboard, fetchPods, fetchPod, fetchPodInvites, fetchJourneyMaps, fetchJourneys, fetchJourney, fetchJourneyInvites, fetchProfile, fetchSocialNotifications, fetchSocialUnread } from './social.api';
 import type { SocialBlockedPage, SocialReportedPage, FeedScope, SocialFriendRequestPage, SocialKudosPage, SocialNotificationPage, SocialPersonPage, SocialReceivedKudosPage } from './social.types';
+import { isPhoneOffline } from '@shared/lib/network-status';
 
 // My handle. `data` is undefined and `joined` is false for a person who has not chosen one yet (the server answers 404 no_handle).
 export function useMyHandle() {
@@ -18,7 +19,8 @@ export function useMyHandle() {
     // again; the query then goes back to loading, the panel unmounts, the feed mounts, the error comes back, and it loops without end.
     retryOnMount: false,
   });
-  const notJoined = isApiError(query.error, 'no_handle');
+  // Offline, no answer from the server is an answer: the last known profile is kept and the join prompt is not shown.
+  const notJoined = isApiError(query.error, 'no_handle') && !isPhoneOffline();
   // The terms changed since the person agreed (403 terms_required): the account is there, but it must be agreed to again.
   const needsTerms = isApiError(query.error, 'terms_required');
   // Either way, the screen shows the terms panel instead of Social.
@@ -201,7 +203,8 @@ export function useSocialNotifications(enabled = true) {
 // How many social notifications are unread: { unread, kudos, friends, requests }. Checked again every two minutes while the app is open (the live stream updates it at once), and when the
 // screen comes back. The kudos count is the red badge on the Kudos item of the dock.
 export function useSocialUnread(enabled = true) {
-  return useQuery({ queryKey: queryKeys.social.unread(), queryFn: fetchSocialUnread, enabled, refetchInterval: 120_000, staleTime: 0 });
+  // No timer: it is asked for when the app comes back to the front, when the connection returns, and when a screen opens.
+  return useQuery({ queryKey: queryKeys.social.unread(), queryFn: fetchSocialUnread, enabled, staleTime: 0 });
 }
 
 // The people who gave kudos to one of my posts, a page at a time. It loads when the list is opened.

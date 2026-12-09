@@ -517,8 +517,8 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/fit-me')}
           />
 
-          {/* Social: not shown in a family view, which has the health details only. */}
-          {familyView ? null : (
+          {/* Social: not shown in a family view, which has the health details only, nor offline. */}
+          {familyView || offline ? null : (
             <ToolCard
               p={p}
               icon="people-outline"
@@ -539,8 +539,8 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
           )}
 
 
-          {/* Recent reports */}
-          <ToolCard
+          {/* Recent reports: not shown offline, since its list needs the server. */}
+          {offline ? null : <ToolCard
             p={p}
             icon="document-text-outline"
             iconBg={scheme === 'dark' ? '#0B2E28' : '#CCFBF1'}
@@ -555,7 +555,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
               ) : null
             }
             onPress={() => router.push('/(app)/reports/list')}
-          />
+          />}
 
           {/* Show all: opens the other tools once. The tile goes away after that, so there is no Show less. */}
           {!showAllTools ? (
@@ -585,7 +585,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             onPress={() => router.push('/(app)/medical-history')}
           />
 
-          {showAllTools ? (
+          {showAllTools && !offline ? (
           <ToolCard
             p={p}
             icon="medical-outline"
@@ -598,8 +598,8 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
           />
           ) : null}
 
-          {/* Scan my meal */}
-          <ToolCard
+          {/* Scan my meal and fridge: not shown offline, the scan needs the server. */}
+          {offline ? null : <ToolCard
             p={p}
             icon="restaurant-outline"
             iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
@@ -608,10 +608,9 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             subtitle="Calories and protein"
             right={plan.locked ? <PremiumBadge /> : null}
             onPress={() => openPremium('/(app)/meal-scan')}
-          />
+          />}
 
-          {/* Scan my fridge */}
-          <ToolCard
+          {offline ? null : <ToolCard
             p={p}
             icon="nutrition-outline"
             iconBg={scheme === 'dark' ? '#0F2C1F' : '#DCFCE7'}
@@ -620,7 +619,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             subtitle="Simple meals to cook"
             right={plan.locked ? <PremiumBadge /> : null}
             onPress={() => openPremium('/(app)/fridge-scan')}
-          />
+          />}
 
           {/* Dietary guidance */}
           <ToolCard

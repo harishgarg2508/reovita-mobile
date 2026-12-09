@@ -29,7 +29,8 @@ export function QueryProvider({ children }: PropsWithChildren) {
     bindOnlineManager();
     // When the connection comes back, every screen loads its data again. Screens that are open update now; the rest on their next open.
     const unsubscribe = onlineManager.subscribe((online) => {
-      if (online) void client.invalidateQueries();
+      // Every query is asked again, including the ones no screen shows, so an old error does not stay on screen.
+      if (online) void client.invalidateQueries({ refetchType: 'all' });
     });
     const stopKeeping = keepQueryCacheOffline(client);
     return () => {
