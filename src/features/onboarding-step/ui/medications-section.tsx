@@ -44,8 +44,26 @@ export function MedicationsSection({ medications, none, onChange, onNoneChange }
     patch(med.id, { schedule_times: [...med.schedule_times, value].sort() });
   };
 
+  // Two or more medicines that share an ingredient are often the same drug under two brands. Shown as a reminder to check the
+  // strength and form, never as a decision.
+  const shared = useMemo(() => {
+    const byIngredient = new Map<string, string[]>();
+    for (const med of medications) {
+      for (const id of med.ingredient_ids) byIngredient.set(id, [...(byIngredient.get(id) ?? []), med.name]);
+    }
+    return [...byIngredient.values()].filter((names) => names.length > 1);
+  }, [medications]);
+
   return (
     <View style={styles.box}>
+      {shared.length > 0 ? (
+        <View style={styles.sharedNote}>
+          <Ionicons name="alert-circle-outline" size={16} color={colors.warnText} />
+          <Text style={styles.sharedNoteText}>
+            {shared.map((names) => names.join(' and ')).join('; ')} share an ingredient. Check that the strength and form on each match what you take.
+          </Text>
+        </View>
+      ) : null}
       {medications.map((med) => {
         const checked = med.ingredient_ids.length > 0;
         return (
@@ -240,6 +258,8 @@ const createStyles = (colors: FormColors) =>
   pillText: { fontFamily: 'Poppins_500Medium', fontSize: 11 },
   pillTextChecked: { color: colors.accent },
   pillTextUnmatched: { color: colors.warnText },
+  sharedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.warnBg },
+  sharedNoteText: { flex: 1, fontFamily: 'Poppins_400Regular', fontSize: 12, lineHeight: 18, color: colors.warnText },
   segment: { flexDirection: 'row', gap: 6 },
   segmentItem: { flex: 1, height: 32, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   segmentItemSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },

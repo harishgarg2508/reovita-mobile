@@ -170,7 +170,15 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
     setEditedRows(rows.map((row, i) => (i === index ? { ...row, [field]: text.trim() || null } : row)));
   }
 
-  // Animation values for Screen 2 (Sparkles & Floating Mist Star & Spinner)
+  // Says what the report did not show for a result, so the person knows why a value cannot be checked against a range.
+function missingDataNote(obs: { unit: string; ref_low?: number | null; ref_high?: number | null }): string | null {
+  const notes: string[] = [];
+  if ((obs.ref_low ?? null) === null && (obs.ref_high ?? null) === null) notes.push('No reference range printed on the report');
+  if (!obs.unit) notes.push('Unit not read from the report');
+  return notes.length > 0 ? notes.join('. ') : null;
+}
+
+// Animation values for Screen 2 (Sparkles & Floating Mist Star & Spinner)
   const [sparkleScale] = useState(() => new Animated.Value(1));
   const [mistStarY] = useState(() => new Animated.Value(0));
   const [spinAnim] = useState(() => new Animated.Value(0));
@@ -614,6 +622,9 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
                   <Text style={[styles.biomarkerValue, { fontSize: 12, marginTop: 2 }]}>
                     {[obs.lab_name, obs.test_method].filter(Boolean).join(', ')}
                   </Text>
+                ) : null}
+                {missingDataNote(obs) ? (
+                  <Text style={[styles.biomarkerValue, { fontSize: 12, marginTop: 2 }]}>{missingDataNote(obs)}</Text>
                 ) : null}
               </View>
 

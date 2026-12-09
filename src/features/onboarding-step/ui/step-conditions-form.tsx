@@ -13,6 +13,7 @@ import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
 import { FAMILY_CONDITION_LABELS, FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
+import { matchConditionLabels } from '../model/condition-search';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
@@ -157,6 +158,8 @@ export function StepConditionsForm({
       .map((tag) => ({ key: `${relation}:${tag}`, relationLabel: RELATION_LABEL[relation], conditionLabel: FAMILY_CONDITION_LABELS[tag] ?? tag }));
   });
 
+  const [conditionQuery, setConditionQuery] = useState('');
+
   const toggleCondition = (item: string) => {
     tapSelection();
     let next: string[];
@@ -199,6 +202,47 @@ export function StepConditionsForm({
       {/* 1. Conditions Section */}
       <View style={[styles.section, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Conditions</Text>
+        {/* Search: matches are offered as chips to confirm. A phrase with no match can be kept as an Other condition, in the person's own words. */}
+        <View style={styles.searchBox}>
+          <TextInput
+            value={conditionQuery}
+            onChangeText={(text) => setConditionQuery(text.slice(0, 60))}
+            placeholder="Search a condition, e.g. sugar or BP"
+            placeholderTextColor={colors.placeholder}
+            accessibilityLabel="Search a condition"
+            style={styles.searchInput}
+          />
+          {conditionQuery.trim().length >= 2 ? (
+            <View style={styles.chipsWrap}>
+              {matchConditionLabels(conditionQuery).map((label) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    toggleCondition(label);
+                    setConditionQuery('');
+                  }}
+                  style={styles.chip}>
+                  <Text style={styles.chipText}>{label}</Text>
+                </Pressable>
+              ))}
+              {matchConditionLabels(conditionQuery).length === 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const phrase = conditionQuery.trim();
+                    const joined = otherText.trim() ? `${otherText.trim()}, ${phrase}` : phrase;
+                    if (!selectedConditions.includes(OTHER_LABEL)) toggleCondition(OTHER_LABEL);
+                    patchDraft({ otherText: joined.slice(0, OTHER_TEXT_MAX) });
+                    setConditionQuery('');
+                  }}
+                  style={styles.chip}>
+                  <Text style={styles.chipText}>Add &quot;{conditionQuery.trim()}&quot; as Other</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
         <View style={styles.chipsWrap}>
           {CONDITION_CHIPS.map((item) => {
             const isSelected = selectedConditions.includes(item);
@@ -464,6 +508,8 @@ const createStyles = (colors: FormColors) =>
     flexWrap: 'wrap',
     gap: 8,
   },
+  searchBox: { gap: 8 },
+  searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
