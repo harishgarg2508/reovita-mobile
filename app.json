@@ -4,7 +4,7 @@
     "slug": "reovita",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/app-icon/sprout-icon.png",
+    "icon": "./assets/images/app-icon/reovita-logo-icon.png",
     "scheme": "reovita",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,9 +12,9 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1F6F3F",
-        "foregroundImage": "./assets/images/app-icon/sprout-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/app-icon/reovita-logo-foreground.png",
+        "monochromeImage": "./assets/images/app-icon/reovita-logo-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.reovita.app"
