@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { tapSelection } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
-import type { FamilyDetailDraft, FamilyCertainty } from '@entities/onboarding';
+import type { FamilyDetailDraft, FamilyCertainty, RelationAnswerStatus } from '@entities/onboarding';
 
 // One row per saved family condition: how sure the person is, and at what age it started (optional).
 // The answers are the person's own; nothing here is inferred from the relative or the condition.
@@ -12,6 +12,57 @@ export interface FamilyDetailRow {
   key: string;
   relationLabel: string;
   conditionLabel: string;
+}
+
+const ANSWER_OPTIONS: { value: RelationAnswerStatus; label: string }[] = [
+  { value: 'no_known_history', label: 'No known history' },
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+];
+
+// For a relative with no condition listed: the person's answer about that relative. Shown only for relatives without conditions.
+export function FamilyRelationAnswers({
+  relations,
+  answers,
+  onChange,
+}: {
+  relations: { relation: string; label: string }[];
+  answers: Record<string, RelationAnswerStatus | null>;
+  onChange: (relation: string, status: RelationAnswerStatus | null) => void;
+}) {
+  const colors = useFormColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  if (relations.length === 0) return null;
+  return (
+    <View style={styles.box}>
+      {relations.map((row) => {
+        const current = answers[row.relation] ?? null;
+        return (
+          <View key={row.relation} style={styles.row}>
+            <Text style={styles.title}>{row.label}</Text>
+            <View style={styles.segment}>
+              {ANSWER_OPTIONS.map((option) => {
+                const selected = current === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      tapSelection();
+                      onChange(row.relation, selected ? null : option.value);
+                    }}
+                    style={[styles.segmentItem, selected && styles.segmentItemSelected]}>
+                    <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 const CERTAINTY_OPTIONS: { value: FamilyCertainty; label: string }[] = [

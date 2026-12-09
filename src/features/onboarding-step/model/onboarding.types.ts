@@ -17,7 +17,10 @@ export interface HistoryInput {
     use_status?: string;
     purpose?: string;
   }[];
-  family_history?: { items: { relation: string; condition: string; certainty?: string; age_at_onset?: number }[] };
+  family_history?: {
+    items: { relation: string; condition: string; certainty?: string; age_at_onset?: number }[];
+    relation_answers?: { relation: string; status: string }[];
+  };
 }
 
 export interface LifestyleInput {

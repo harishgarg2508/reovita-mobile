@@ -18,9 +18,15 @@ import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
 import type { HistoryDraft } from '@entities/onboarding';
 import { MedicationsSection } from './medications-section';
-import { FamilyDetailsSection, type FamilyDetailRow } from './family-details-section';
+import { FamilyDetailsSection, FamilyRelationAnswers, type FamilyDetailRow } from './family-details-section';
 
 const RELATION_LABEL: Record<string, string> = { father: 'Father', mother: 'Mother', sibling: 'Sibling', wife: 'Wife' };
+const RELATIONS = [
+  { key: 'father', label: 'Father' },
+  { key: 'mother', label: 'Mother' },
+  { key: 'sibling', label: 'Sibling' },
+  { key: 'wife', label: 'Wife' },
+] as const;
 // Age at onset: digits only, and within a plausible range. Anything else is not sent.
 const parseAge = (age: string): number | undefined => {
   const value = Number(age);
@@ -129,7 +135,14 @@ export function StepConditionsForm({
         purpose: m.purpose.trim(),
       })),
       // Always sent once the step has loaded, so an empty list clears entries the user removed (for example "None").
-      family_history: { items: familyItems },
+      // The answers only count for relatives with no condition listed; a relative with conditions sends none.
+      family_history: {
+        items: familyItems,
+        relation_answers: RELATIONS.filter((r) => draft[r.key].length === 0 && draft.relation_answers[r.key]).map((r) => ({
+          relation: r.key,
+          status: draft.relation_answers[r.key] as string,
+        })),
+      },
     });
   }, [draft, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -360,6 +373,12 @@ export function StepConditionsForm({
       </View>
 
       {/* Modal / Sheet for Family Condition Selection */}
+      <FamilyRelationAnswers
+        relations={RELATIONS.filter((r) => draft[r.key].length === 0).map((r) => ({ relation: r.key, label: r.label }))}
+        answers={draft.relation_answers}
+        onChange={(relation, status) => patchDraft({ relation_answers: { ...draft.relation_answers, [relation]: status } })}
+      />
+
       <FamilyDetailsSection
         rows={familyRows}
         details={familyDetails}

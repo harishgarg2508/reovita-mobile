@@ -1,5 +1,5 @@
 import { newId } from '@shared/lib';
-import type { BasicsDraft, FamilyCertainty, HistoryDraft, LifestyleDraft, MedicationDraft, OnboardingSex } from '@entities/onboarding';
+import type { BasicsDraft, FamilyCertainty, HistoryDraft, LifestyleDraft, MedicationDraft, OnboardingSex, RelationAnswerStatus } from '@entities/onboarding';
 import { FAMILY_CONDITION_LABELS } from './family-conditions';
 import { OTHER_LABEL } from './other-conditions';
 
@@ -92,6 +92,9 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
     mother: byRelation('mother'),
     sibling: byRelation('sibling'),
     wife: byRelation('wife'),
+    relation_answers: Object.fromEntries(
+      ((saved.relation_answers as { relation: string; status: string }[] | undefined) ?? []).map((a) => [a.relation, a.status as RelationAnswerStatus]),
+    ),
     family_details: Object.fromEntries(
       family.map((f) => [
         `${f.relation}:${f.condition}`,

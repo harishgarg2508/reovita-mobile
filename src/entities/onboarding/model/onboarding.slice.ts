@@ -26,6 +26,8 @@ export interface MedicationDraft {
 }
 
 export type FamilyCertainty = 'known' | 'suspected' | 'unsure';
+// For a relative with no condition to list. The person's own answer.
+export type RelationAnswerStatus = 'no_known_history' | 'unknown' | 'prefer_not_to_say';
 
 // How sure the person is about one family condition, and its start age as typed (empty when not known).
 export interface FamilyDetailDraft {
@@ -47,6 +49,8 @@ export interface HistoryDraft {
   wife: string[];
   // Keyed by `${relation}:${server tag}`, e.g. father:diabetes.
   family_details: Record<string, FamilyDetailDraft>;
+  // Keyed by relation (father, mother, sibling, wife).
+  relation_answers: Record<string, RelationAnswerStatus | null>;
 }
 
 export interface LifestyleDraft {
@@ -82,6 +86,7 @@ const initialState: OnboardingState = {
     sibling: [],
     wife: [],
     family_details: {},
+    relation_answers: {},
   },
   lifestyle: { sleep: null, stress: null, diet: null, smoking: null, alcohol: null, exercise: null, occupation: null, activity_level: null },
 };

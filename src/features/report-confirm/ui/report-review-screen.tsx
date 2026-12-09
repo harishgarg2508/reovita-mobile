@@ -165,6 +165,11 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
     setEditedRows(rows.map((row, i) => (i === index ? { ...row, value_num: parsed } : row)));
   }
 
+  // Lab and method are optional text. Empty text is sent as null so the saved value is cleared.
+  function editDetail(index: number, field: 'lab_name' | 'test_method', text: string) {
+    setEditedRows(rows.map((row, i) => (i === index ? { ...row, [field]: text.trim() || null } : row)));
+  }
+
   // Animation values for Screen 2 (Sparkles & Floating Mist Star & Spinner)
   const [sparkleScale] = useState(() => new Animated.Value(1));
   const [mistStarY] = useState(() => new Animated.Value(0));
@@ -588,6 +593,28 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
               {/* Left Column: Biomarker Name */}
               <View style={styles.nameColumn}>
                 <Text style={styles.biomarkerName}>{obs.name_raw}</Text>
+                {editing ? (
+                  <View style={{ gap: 6, marginTop: 6 }}>
+                    <TextInput
+                      defaultValue={obs.lab_name ?? ''}
+                      onChangeText={(text) => editDetail(index, 'lab_name', text)}
+                      placeholder="Lab (optional)"
+                      maxLength={120}
+                      style={{ fontSize: 13, fontFamily: 'Poppins_400Regular', color: colors.text, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.surfaceAlt }}
+                    />
+                    <TextInput
+                      defaultValue={obs.test_method ?? ''}
+                      onChangeText={(text) => editDetail(index, 'test_method', text)}
+                      placeholder="Method (optional)"
+                      maxLength={120}
+                      style={{ fontSize: 13, fontFamily: 'Poppins_400Regular', color: colors.text, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.surfaceAlt }}
+                    />
+                  </View>
+                ) : obs.lab_name || obs.test_method ? (
+                  <Text style={[styles.biomarkerValue, { fontSize: 12, marginTop: 2 }]}>
+                    {[obs.lab_name, obs.test_method].filter(Boolean).join(', ')}
+                  </Text>
+                ) : null}
               </View>
 
               {/* Vertical Column Divider */}

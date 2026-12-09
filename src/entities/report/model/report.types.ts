@@ -14,6 +14,9 @@ export interface Observation {
   confidence: number;
   source: 'ocr' | 'user_edit' | 'manual';
   collected_on?: string;
+  // The laboratory and the method as printed on the report. Optional; the user can add them.
+  lab_name?: string | null;
+  test_method?: string | null;
 }
 
 export interface InterpretationOutput {
