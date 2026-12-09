@@ -1,5 +1,5 @@
 import { newId } from '@shared/lib';
-import type { BasicsDraft, HistoryDraft, LifestyleDraft, OnboardingSex } from '@entities/onboarding';
+import type { BasicsDraft, FamilyCertainty, HistoryDraft, LifestyleDraft, MedicationDraft, OnboardingSex } from '@entities/onboarding';
 import { FAMILY_CONDITION_LABELS } from './family-conditions';
 import { OTHER_LABEL } from './other-conditions';
 
@@ -23,6 +23,8 @@ interface SavedMedication {
   dose: string | null;
   schedule_times?: string[];
   ingredient_ids?: string[];
+  use_status?: string;
+  purpose?: string | null;
 }
 
 const num = (value: unknown): number | null => {
@@ -47,8 +49,8 @@ export function basicsFromSaved(saved: Saved): Partial<BasicsDraft> {
 }
 
 export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
-  const conditions = (saved.conditions as { tag: string; free_text: string | null }[] | undefined) ?? [];
-  const family = (saved.family_history as { relation: string; condition: string }[] | undefined) ?? [];
+  const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string }[] | undefined) ?? [];
+  const family = (saved.family_history as { relation: string; condition: string; certainty?: string | null; age_at_onset?: number | null }[] | undefined) ?? [];
   const medications = (saved.medications as SavedMedication[] | undefined) ?? [];
 
   // Every tag becomes its chip label. The free text of 'other' holds the typed conditions; when there are any,
@@ -72,6 +74,7 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   return {
     conditions: conditionLabels,
     otherText: other,
+    verification: (conditions.find((c) => c.verification)?.verification as HistoryDraft['verification'] | undefined) ?? 'self_reported',
     // Rows come back with the id and ingredients the server holds, so a save updates them instead of adding copies.
     // A row from an older response without an id gets a new one, and is saved as a new medicine.
     medications: medications
@@ -82,11 +85,22 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
         dose: m.dose ?? '',
         schedule_times: m.schedule_times ?? [],
         ingredient_ids: m.ingredient_ids ?? [],
+        use_status: (m.use_status as MedicationDraft['use_status'] | undefined) ?? 'current',
+        purpose: m.purpose ?? '',
       })),
     father: byRelation('father'),
     mother: byRelation('mother'),
     sibling: byRelation('sibling'),
     wife: byRelation('wife'),
+    family_details: Object.fromEntries(
+      family.map((f) => [
+        `${f.relation}:${f.condition}`,
+        {
+          certainty: (f.certainty as FamilyCertainty | null | undefined) ?? null,
+          age: f.age_at_onset === null || f.age_at_onset === undefined ? '' : String(f.age_at_onset),
+        },
+      ]),
+    ),
   };
 }
 

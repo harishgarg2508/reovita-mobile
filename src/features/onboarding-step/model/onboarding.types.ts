@@ -7,9 +7,17 @@ export interface BasicsInput {
 }
 
 export interface HistoryInput {
-  conditions?: { items: { tag: string; free_text?: string }[] };
-  medications?: { id?: string; name: string; dose?: string; schedule_times?: string[]; ingredient_ids?: string[] }[];
-  family_history?: { items: { relation: string; condition: string }[] };
+  conditions?: { items: { tag: string; free_text?: string; verification?: string }[] };
+  medications?: {
+    id?: string;
+    name: string;
+    dose?: string;
+    schedule_times?: string[];
+    ingredient_ids?: string[];
+    use_status?: string;
+    purpose?: string;
+  }[];
+  family_history?: { items: { relation: string; condition: string; certainty?: string; age_at_onset?: number }[] };
 }
 
 export interface LifestyleInput {

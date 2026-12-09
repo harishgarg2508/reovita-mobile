@@ -20,11 +20,24 @@ export interface MedicationDraft {
   dose: string;
   schedule_times: string[];
   ingredient_ids: string[];
+  // What the person reports about their use. Not a prescription.
+  use_status: 'current' | 'past' | 'unsure';
+  purpose: string;
+}
+
+export type FamilyCertainty = 'known' | 'suspected' | 'unsure';
+
+// How sure the person is about one family condition, and its start age as typed (empty when not known).
+export interface FamilyDetailDraft {
+  certainty: FamilyCertainty | null;
+  age: string;
 }
 
 export interface HistoryDraft {
   conditions: string[];
   otherText: string;
+  // Who confirmed the chosen conditions. Applies to all of them.
+  verification: 'self_reported' | 'clinician_confirmed' | 'suspected' | 'historical';
   medications: MedicationDraft[];
   // "I don't take any medicines": the person said the list is empty on purpose. Kept in memory with the list, never written to the device.
   noMedications: boolean;
@@ -32,6 +45,8 @@ export interface HistoryDraft {
   mother: string[];
   sibling: string[];
   wife: string[];
+  // Keyed by `${relation}:${server tag}`, e.g. father:diabetes.
+  family_details: Record<string, FamilyDetailDraft>;
 }
 
 export interface LifestyleDraft {
@@ -59,12 +74,14 @@ const initialState: OnboardingState = {
   history: {
     conditions: [],
     otherText: '',
+    verification: 'self_reported',
     medications: [],
     noMedications: false,
     father: [],
     mother: [],
     sibling: [],
     wife: [],
+    family_details: {},
   },
   lifestyle: { sleep: null, stress: null, diet: null, smoking: null, alcohol: null, exercise: null, occupation: null, activity_level: null },
 };

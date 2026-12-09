@@ -11,6 +11,13 @@ import type { MedicationDraft } from '@entities/onboarding';
 import { AddMedicationCard, DOSE_MAX, type NewMedication } from './add-medication-card';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PURPOSE_MAX = 200;
+// What the person says about their use. Shown as their own answer, never as advice to start or stop.
+const USE_STATUS_OPTIONS: { value: MedicationDraft['use_status']; label: string }[] = [
+  { value: 'current', label: 'Taking now' },
+  { value: 'past', label: 'Stopped' },
+  { value: 'unsure', label: 'Not sure' },
+];
 
 // The medicine list of step 2. A matched medicine shows "checked": it takes part in the interaction check.
 // One without ingredients shows "not matched — won't be checked": it is kept, and left out of the check.
@@ -20,7 +27,7 @@ export function MedicationsSection({ medications, none, onChange, onNoneChange }
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [adding, setAdding] = useState(false);
   const add = (med: NewMedication) => {
-    onChange([...medications, { id: newId(), name: med.name, dose: med.dose, schedule_times: [], ingredient_ids: med.ingredient_ids }]);
+    onChange([...medications, { id: newId(), name: med.name, dose: med.dose, schedule_times: [], ingredient_ids: med.ingredient_ids, use_status: 'current', purpose: '' }]);
     setAdding(false);
     onNoneChange(false);
   };
@@ -65,6 +72,34 @@ export function MedicationsSection({ medications, none, onChange, onNoneChange }
               placeholder="Dose, e.g. 500 mg (optional)"
               placeholderTextColor={colors.placeholder}
               maxLength={DOSE_MAX}
+              style={styles.dose}
+            />
+
+            <View style={styles.segment}>
+              {USE_STATUS_OPTIONS.map((option) => {
+                const selected = med.use_status === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      tapSelection();
+                      patch(med.id, { use_status: option.value });
+                    }}
+                    style={[styles.segmentItem, selected && styles.segmentItemSelected]}>
+                    <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <TextInput
+              value={med.purpose}
+              onChangeText={(text) => patch(med.id, { purpose: text.slice(0, PURPOSE_MAX) })}
+              placeholder="Why you take it (optional)"
+              placeholderTextColor={colors.placeholder}
+              maxLength={PURPOSE_MAX}
               style={styles.dose}
             />
 
@@ -205,6 +240,11 @@ const createStyles = (colors: FormColors) =>
   pillText: { fontFamily: 'Poppins_500Medium', fontSize: 11 },
   pillTextChecked: { color: colors.accent },
   pillTextUnmatched: { color: colors.warnText },
+  segment: { flexDirection: 'row', gap: 6 },
+  segmentItem: { flex: 1, height: 32, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  segmentItemSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  segmentText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.muted },
+  segmentTextSelected: { color: colors.accent },
   dose: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 13, color: colors.text },
   timesLabel: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.placeholder },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

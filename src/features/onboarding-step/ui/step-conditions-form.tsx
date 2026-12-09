@@ -12,14 +12,31 @@ import { tapSelection } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
-import { FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
+import { FAMILY_CONDITION_LABELS, FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
+import type { HistoryDraft } from '@entities/onboarding';
 import { MedicationsSection } from './medications-section';
+import { FamilyDetailsSection, type FamilyDetailRow } from './family-details-section';
+
+const RELATION_LABEL: Record<string, string> = { father: 'Father', mother: 'Mother', sibling: 'Sibling', wife: 'Wife' };
+// Age at onset: digits only, and within a plausible range. Anything else is not sent.
+const parseAge = (age: string): number | undefined => {
+  const value = Number(age);
+  return age.length > 0 && Number.isInteger(value) && value >= 0 && value <= 120 ? value : undefined;
+};
 
 // The chips match the server's condition tags one to one. 'Other' opens a field for conditions typed by the user.
 const CONDITION_CHIPS = ['Diabetes', 'Hypertension', 'Thyroid', 'Heart Disease', 'Kidney Disease', OTHER_LABEL, 'None'];
+
+// Who confirmed the chosen conditions. The person's own answer; the app never decides it.
+const VERIFICATION_OPTIONS: { value: HistoryDraft['verification']; label: string }[] = [
+  { value: 'self_reported', label: 'Self-reported' },
+  { value: 'clinician_confirmed', label: 'Confirmed by a doctor' },
+  { value: 'suspected', label: 'Suspected, not confirmed' },
+  { value: 'historical', label: 'In the past' },
+];
 
 // Server tags for the chips. Typed conditions are sent together as one 'other' item with the names as free text.
 const CONDITION_TAG: Record<string, 'diabetes' | 'hypertension' | 'thyroid' | 'cvd' | 'ckd'> = {
@@ -60,6 +77,7 @@ export function StepConditionsForm({
   const motherConditions = draft.mother;
   const siblingConditions = draft.sibling;
   const wifeConditions = draft.wife;
+  const familyDetails = draft.family_details;
 
   // The Other field and its chips are shown only while the Other chip is selected.
   const otherSelected = selectedConditions.includes(OTHER_LABEL);
@@ -68,8 +86,17 @@ export function StepConditionsForm({
   // Emit the payload whenever the saved draft changes (also on mount, to restore the step).
   useEffect(() => {
     // Only the server's family conditions are sent; 'None' and anything untracked are dropped.
+    // Certainty and age are sent only when the person gave them; they are kept with the condition they describe.
     const familyFor = (relation: string, labels: string[]) =>
-      labels.map((label) => FAMILY_TAG_BY_LABEL[label]).filter((tag): tag is string => Boolean(tag)).map((condition) => ({ relation, condition }));
+      labels
+        .map((label) => FAMILY_TAG_BY_LABEL[label])
+        .filter((tag): tag is string => Boolean(tag))
+        .map((condition) => {
+          const detail = familyDetails[`${relation}:${condition}`];
+          const certainty = detail?.certainty ?? undefined;
+          const age_at_onset = parseAge(detail?.age ?? '');
+          return { relation, condition, ...(certainty ? { certainty } : {}), ...(age_at_onset !== undefined ? { age_at_onset } : {}) };
+        });
     const familyItems = [
       ...familyFor('father', fatherConditions),
       ...familyFor('mother', motherConditions),
@@ -78,12 +105,12 @@ export function StepConditionsForm({
     ];
     // Chips with a server tag are sent as that tag. The typed names go together in one 'other' item,
     // and only while the Other chip is selected.
-    const conditionItems: { tag: string; free_text?: string }[] = selectedConditions
+    const conditionItems: { tag: string; free_text?: string; verification?: string }[] = selectedConditions
       .map((label) => CONDITION_TAG[label])
       .filter((tag): tag is (typeof CONDITION_TAG)[string] => Boolean(tag))
-      .map((tag) => ({ tag }));
+      .map((tag) => ({ tag, verification: draft.verification }));
     if (otherSelected && otherText.trim().length > 0) {
-      conditionItems.push({ tag: 'other', free_text: otherText.trim() });
+      conditionItems.push({ tag: 'other', free_text: otherText.trim(), verification: draft.verification });
     }
 
     onChange({
@@ -98,11 +125,24 @@ export function StepConditionsForm({
         dose: m.dose.trim(),
         schedule_times: m.schedule_times,
         ingredient_ids: m.ingredient_ids,
+        use_status: m.use_status,
+        purpose: m.purpose.trim(),
       })),
       // Always sent once the step has loaded, so an empty list clears entries the user removed (for example "None").
       family_history: { items: familyItems },
     });
   }, [draft, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hasRealCondition = selectedConditions.some((c) => c !== 'None');
+
+  // One row per saved family condition, in relative order.
+  const familyRows: FamilyDetailRow[] = (['father', 'mother', 'sibling', 'wife'] as const).flatMap((relation) => {
+    const labels = draft[relation];
+    return labels
+      .map((label) => FAMILY_TAG_BY_LABEL[label])
+      .filter((tag): tag is string => Boolean(tag))
+      .map((tag) => ({ key: `${relation}:${tag}`, relationLabel: RELATION_LABEL[relation], conditionLabel: FAMILY_CONDITION_LABELS[tag] ?? tag }));
+  });
 
   const toggleCondition = (item: string) => {
     tapSelection();
@@ -167,6 +207,30 @@ export function StepConditionsForm({
           })}
         </View>
       </View>
+
+      {hasRealCondition ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Who confirmed this?</Text>
+          <View style={styles.chipsWrap}>
+            {VERIFICATION_OPTIONS.map((option) => {
+              const isSelected = draft.verification === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => {
+                    tapSelection();
+                    patchDraft({ verification: option.value });
+                  }}
+                  style={[styles.chip, isSelected && styles.chipSelected]}>
+                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
       {/* 2. Other conditions: shown only while the Other chip is selected. Free text, written as the user likes. */}
       {otherSelected ? (
@@ -296,6 +360,12 @@ export function StepConditionsForm({
       </View>
 
       {/* Modal / Sheet for Family Condition Selection */}
+      <FamilyDetailsSection
+        rows={familyRows}
+        details={familyDetails}
+        onChange={(key, patch) => patchDraft({ family_details: { ...familyDetails, [key]: { certainty: familyDetails[key]?.certainty ?? null, age: familyDetails[key]?.age ?? '', ...patch } } })}
+      />
+
       <BottomSheet visible={activeFamilyRelation !== null} onClose={() => setActiveFamilyRelation(null)}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
