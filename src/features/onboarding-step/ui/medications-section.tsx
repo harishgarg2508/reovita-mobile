@@ -113,7 +113,7 @@ export function MedicationsSection({ medications, none, onChange, onNoneChange }
             </View>
 
             <TextInput
-              value={med.purpose}
+              value={med.purpose ?? ""}
               onChangeText={(text) => patch(med.id, { purpose: text.slice(0, PURPOSE_MAX) })}
               placeholder="Why you take it (optional)"
               placeholderTextColor={colors.placeholder}

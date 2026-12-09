@@ -1,6 +1,5 @@
 import type { BasicsDraft, HistoryDraft, LifestyleDraft } from '@entities/onboarding';
 
-import { OTHER_LABEL } from './other-conditions';
 
 // The required fields of a step that are still empty, in the order they appear on screen.
 // Step 1: sex, height and weight (the birth year always has a value). Step 2: at least one condition (or "None"). Step 3: every lifestyle choice.
@@ -22,11 +21,8 @@ export function missingFields(
     return missing;
   }
   if (step === 2) {
-    const conditions = history.conditions ?? [];
-    // Other alone is not an answer until at least one condition is typed for it.
-    const otherEmpty = conditions.includes(OTHER_LABEL) && (history.otherText ?? '').trim().length === 0;
-    const answered = conditions.filter((label) => label !== OTHER_LABEL).length > 0 || (conditions.includes(OTHER_LABEL) && !otherEmpty);
-    return answered ? [] : ['conditions'];
+    // No condition picked means "None": the step is never missing a field.
+    return [];
   }
   if (step === 3) {
     // Sleep is chosen on a dial that always shows an hour (the default one until it is moved), so it is never empty.

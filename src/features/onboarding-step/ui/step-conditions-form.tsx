@@ -14,18 +14,19 @@ import { BottomSheet } from '@shared/ui/bottom-sheet';
 
 import { FAMILY_CONDITION_LABELS, FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
 import { matchConditionLabels } from '../model/condition-search';
+import { useConditionSearch } from '../model/use-condition-search';
+import { useDebouncedValue } from '@shared/lib/use-debounced-value';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
 import type { HistoryDraft } from '@entities/onboarding';
 import { MedicationsSection } from './medications-section';
-import { FamilyDetailsSection, FamilyRelationAnswers, type FamilyDetailRow } from './family-details-section';
+import { FamilyRelationCard } from './family-details-section';
 
-const RELATION_LABEL: Record<string, string> = { father: 'Father', mother: 'Mother', sibling: 'Sibling', wife: 'Wife' };
 const RELATIONS = [
   { key: 'father', label: 'Father' },
   { key: 'mother', label: 'Mother' },
-  { key: 'sibling', label: 'Sibling' },
+  { key: 'sibling', label: 'Sibling(s)' },
   { key: 'wife', label: 'Wife' },
 ] as const;
 // Age at onset: digits only, and within a plausible range. Anything else is not sent.
@@ -35,7 +36,6 @@ const parseAge = (age: string): number | undefined => {
 };
 
 // The chips match the server's condition tags one to one. 'Other' opens a field for conditions typed by the user.
-const CONDITION_CHIPS = ['Diabetes', 'Hypertension', 'Thyroid', 'Heart Disease', 'Kidney Disease', OTHER_LABEL, 'None'];
 
 // Who confirmed the chosen conditions. The person's own answer; the app never decides it.
 const VERIFICATION_OPTIONS: { value: HistoryDraft['verification']; label: string }[] = [
@@ -78,13 +78,16 @@ export function StepConditionsForm({
   // Saved selections live in Redux; only the UI-only state stays local.
   const [draft, patchDraft] = useHistoryDraft();
   const selectedConditions = draft.conditions;
-  const otherText = draft.otherText;
+  // Drafts saved before this field existed have no value; default to empty.
+  const otherText = draft.otherText ?? '';
   const selectedMeds = draft.medications;
   const fatherConditions = draft.father;
   const motherConditions = draft.mother;
   const siblingConditions = draft.sibling;
   const wifeConditions = draft.wife;
-  const familyDetails = draft.family_details;
+  // Drafts saved before these fields existed have no value for them; default to empty so older drafts still open.
+  const familyDetails = draft.family_details ?? {};
+  const relationAnswers = draft.relation_answers ?? {};
 
   // The Other field and its chips are shown only while the Other chip is selected.
   const otherSelected = selectedConditions.includes(OTHER_LABEL);
@@ -121,8 +124,8 @@ export function StepConditionsForm({
     }
 
     onChange({
-      // Sent whenever a chip is selected. "None" sends an empty list, which removes the conditions saved before.
-      conditions: selectedConditions.length > 0 ? { items: conditionItems } : undefined,
+      // Always sent. No condition picked means "None": an empty list, which also removes the conditions saved before.
+      conditions: { items: conditionItems },
       // Always sent once the step has loaded, so a medicine the user removed is deleted on the server.
       // The id makes the server update this row instead of adding another. An empty ingredient list is sent as it is:
       // it means "not matched", and the server never guesses ingredients from the name.
@@ -133,15 +136,15 @@ export function StepConditionsForm({
         schedule_times: m.schedule_times,
         ingredient_ids: m.ingredient_ids,
         use_status: m.use_status,
-        purpose: m.purpose.trim(),
+        purpose: (m.purpose ?? "").trim(),
       })),
       // Always sent once the step has loaded, so an empty list clears entries the user removed (for example "None").
       // The answers only count for relatives with no condition listed; a relative with conditions sends none.
       family_history: {
         items: familyItems,
-        relation_answers: RELATIONS.filter((r) => draft[r.key].length === 0 && draft.relation_answers[r.key]).map((r) => ({
+        relation_answers: RELATIONS.filter((r) => draft[r.key].length === 0 && relationAnswers[r.key]).map((r) => ({
           relation: r.key,
-          status: draft.relation_answers[r.key] as string,
+          status: relationAnswers[r.key] as string,
         })),
       },
     });
@@ -149,16 +152,33 @@ export function StepConditionsForm({
 
   const hasRealCondition = selectedConditions.some((c) => c !== 'None');
 
-  // One row per saved family condition, in relative order.
-  const familyRows: FamilyDetailRow[] = (['father', 'mother', 'sibling', 'wife'] as const).flatMap((relation) => {
-    const labels = draft[relation];
-    return labels
-      .map((label) => FAMILY_TAG_BY_LABEL[label])
-      .filter((tag): tag is string => Boolean(tag))
-      .map((tag) => ({ key: `${relation}:${tag}`, relationLabel: RELATION_LABEL[relation], conditionLabel: FAMILY_CONDITION_LABELS[tag] ?? tag }));
-  });
 
   const [conditionQuery, setConditionQuery] = useState('');
+  // The suggestion list is open only while the search box has focus. Blur closes it after a short delay, so a tap on a suggestion still lands.
+  const [searchOpen, setSearchOpen] = useState(false);
+  // The search waits for typing to pause, then asks the server. The local words stand in while it loads or if it fails.
+  const debouncedQuery = useDebouncedValue(conditionQuery, 300);
+  const conditionSearch = useConditionSearch(debouncedQuery);
+  const extraMatches = ['None'].filter((label) => label.toLowerCase().startsWith(debouncedQuery.trim().toLowerCase()) && debouncedQuery.trim().length >= 2);
+  // Each condition picked from search is a chip. Other shows as its typed names, one chip each; removing one removes just that name.
+  const otherItems = otherText.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+  const selectedChips: { key: string; label: string; onRemove: () => void }[] = [
+    ...selectedConditions
+      .filter((label) => label !== OTHER_LABEL)
+      .map((label) => ({ key: label, label, onRemove: () => toggleCondition(label) })),
+    ...(otherSelected && otherItems.length > 0
+      ? otherItems.map((name, index) => ({
+          key: `other:${index}:${name}`,
+          label: name,
+          onRemove: () => patchDraft({ otherText: otherItems.filter((_, i) => i !== index).join(", ") }),
+        }))
+      : []),
+  ];
+  const conditionMatches = [
+    ...(conditionSearch.data ? conditionSearch.data.map((item) => item.label) : matchConditionLabels(debouncedQuery)),
+    ...extraMatches,
+  ];
+  const conditionSearching = conditionQuery.trim().length >= 2 && (debouncedQuery.trim() !== conditionQuery.trim() || conditionSearch.isFetching);
 
   const toggleCondition = (item: string) => {
     tapSelection();
@@ -202,33 +222,44 @@ export function StepConditionsForm({
       {/* 1. Conditions Section */}
       <View style={[styles.section, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Conditions</Text>
-        {/* Search: matches are offered as chips to confirm. A phrase with no match can be kept as an Other condition, in the person's own words. */}
+        {/* Search: pick a match from the list; picked conditions appear below the search and can be tapped to remove. A phrase with no match can be kept as Other, in the person's own words. */}
         <View style={styles.searchBox}>
           <TextInput
             value={conditionQuery}
-            onChangeText={(text) => setConditionQuery(text.slice(0, 60))}
+            onChangeText={(text) => {
+              setConditionQuery(text.slice(0, 60));
+              setSearchOpen(true);
+            }}
+            onFocus={() => setSearchOpen(true)}
+            onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
             placeholder="Search a condition, e.g. sugar or BP"
             placeholderTextColor={colors.placeholder}
             accessibilityLabel="Search a condition"
             style={styles.searchInput}
           />
-          {conditionQuery.trim().length >= 2 ? (
-            <View style={styles.chipsWrap}>
-              {matchConditionLabels(conditionQuery).map((label) => (
+          {searchOpen && conditionQuery.trim().length >= 2 ? (
+            <View style={styles.popover} accessibilityRole="menu">
+              {conditionMatches.map((label) => (
                 <Pressable
                   key={label}
-                  accessibilityRole="button"
+                  accessibilityRole="menuitem"
                   onPress={() => {
                     toggleCondition(label);
                     setConditionQuery('');
                   }}
-                  style={styles.chip}>
-                  <Text style={styles.chipText}>{label}</Text>
+                  style={styles.popoverRow}>
+                  <Text style={styles.popoverText}>{label}</Text>
+                  {selectedConditions.includes(label) ? <Ionicons name="checkmark" size={14} color={colors.accent} /> : null}
                 </Pressable>
               ))}
-              {matchConditionLabels(conditionQuery).length === 0 ? (
+              {conditionSearching && conditionMatches.length === 0 ? (
+                <View style={styles.popoverRow}>
+                  <Text style={styles.popoverText}>Searching…</Text>
+                </View>
+              ) : null}
+              {conditionMatches.length === 0 && !conditionSearching ? (
                 <Pressable
-                  accessibilityRole="button"
+                  accessibilityRole="menuitem"
                   onPress={() => {
                     const phrase = conditionQuery.trim();
                     const joined = otherText.trim() ? `${otherText.trim()}, ${phrase}` : phrase;
@@ -236,33 +267,29 @@ export function StepConditionsForm({
                     patchDraft({ otherText: joined.slice(0, OTHER_TEXT_MAX) });
                     setConditionQuery('');
                   }}
-                  style={styles.chip}>
-                  <Text style={styles.chipText}>Add &quot;{conditionQuery.trim()}&quot; as Other</Text>
+                  style={styles.popoverRow}>
+                  <Text style={styles.popoverText}>Add &quot;{conditionQuery.trim()}&quot; as Other</Text>
                 </Pressable>
               ) : null}
             </View>
           ) : null}
         </View>
-        <View style={styles.chipsWrap}>
-          {CONDITION_CHIPS.map((item) => {
-            const isSelected = selectedConditions.includes(item);
-            return (
+        {selectedChips.length > 0 ? (
+          <View style={styles.chipsWrap}>
+            {selectedChips.map((chip) => (
               <Pressable
-                key={item}
+                key={chip.key}
                 accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => toggleCondition(item)}
-                style={[styles.chip, isSelected && styles.chipSelected]}>
-                {isSelected && (
-                  <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
-                )}
-                <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                  {item}
-                </Text>
+                accessibilityLabel={`Remove ${chip.label}`}
+                onPress={chip.onRemove}
+                style={[styles.chip, styles.chipSelected]}>
+                <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
+                <Text style={[styles.chipText, styles.chipTextSelected]}>{chip.label}</Text>
+                <Ionicons name="close" size={13} color={colors.onSoft} style={styles.chipClose} />
               </Pressable>
-            );
-          })}
-        </View>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       {hasRealCondition ? (
@@ -289,30 +316,6 @@ export function StepConditionsForm({
         </View>
       ) : null}
 
-      {/* 2. Other conditions: shown only while the Other chip is selected. Free text, written as the user likes. */}
-      {otherSelected ? (
-        <View style={styles.section} onLayout={(e) => onFieldLayout?.('other', e.nativeEvent.layout.y)}>
-          <Text style={styles.sectionLabel}>Other</Text>
-          <View style={styles.otherBox}>
-            <TextInput
-              autoFocus={otherText.length === 0}
-              value={otherText}
-              onChangeText={(text) => patchDraft({ otherText: text.slice(0, OTHER_TEXT_MAX) })}
-              maxLength={OTHER_TEXT_MAX}
-              multiline
-              textAlignVertical="top"
-              placeholder="Describe any other condition, in your own words"
-              placeholderTextColor={colors.placeholder}
-              accessibilityLabel="Other conditions"
-              style={styles.otherInput}
-            />
-            <Text style={styles.otherCounter}>
-              {otherText.length} / {OTHER_TEXT_MAX}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-
       {/* 3. Meds Section */}
       <View style={styles.section} onLayout={(e) => onFieldLayout?.('meds', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Meds</Text>
@@ -325,109 +328,37 @@ export function StepConditionsForm({
         />
       </View>
 
-      {/* 4. Family Section */}
+      {/* 4. Family Section: one card per relative, with its conditions, its answer and the details of each condition */}
       <View style={styles.section} onLayout={(e) => onFieldLayout?.('family', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Family medical history</Text>
         <Text style={styles.sectionHelp}>
           Health conditions that run in your close family, such as diabetes, heart disease or high blood pressure. Tap a row and choose what they had, if anything.
         </Text>
-        <View style={styles.familyCard}>
-          {/* Father Row */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Edit Father medical history"
-            onPress={() => setActiveFamilyRelation('father')}
-            style={styles.familyRow}>
-            <Text style={styles.familyRelation}>Father</Text>
-            <View style={styles.familyValueCol}>
-              <Text
-                style={[
-                  styles.familyTagsText,
-                  fatherConditions.length === 0 && styles.familyPlaceholderText,
-                ]}>
-                {fatherConditions.length > 0 ? fatherConditions.join(', ') : 'Add tags'}
-              </Text>
-            </View>
-            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
-          </Pressable>
-
-          <View style={styles.familyDivider} />
-
-          {/* Mother Row */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Edit Mother medical history"
-            onPress={() => setActiveFamilyRelation('mother')}
-            style={styles.familyRow}>
-            <Text style={styles.familyRelation}>Mother</Text>
-            <View style={styles.familyValueCol}>
-              <Text
-                style={[
-                  styles.familyTagsText,
-                  motherConditions.length === 0 && styles.familyPlaceholderText,
-                ]}>
-                {motherConditions.length > 0 ? motherConditions.join(', ') : 'Add tags'}
-              </Text>
-            </View>
-            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
-          </Pressable>
-
-          <View style={styles.familyDivider} />
-
-          {/* Sibling(s) Row */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Edit Sibling medical history"
-            onPress={() => setActiveFamilyRelation('sibling')}
-            style={styles.familyRow}>
-            <Text style={styles.familyRelation}>Sibling(s)</Text>
-            <View style={styles.familyValueCol}>
-              <Text
-                style={[
-                  styles.familyTagsText,
-                  siblingConditions.length === 0 && styles.familyPlaceholderText,
-                ]}>
-                {siblingConditions.length > 0 ? siblingConditions.join(', ') : 'Add tags'}
-              </Text>
-            </View>
-            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
-          </Pressable>
-
-          <View style={styles.familyDivider} />
-
-          {/* Wife Row */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Edit Wife medical history"
-            onPress={() => setActiveFamilyRelation('wife')}
-            style={styles.familyRow}>
-            <Text style={styles.familyRelation}>Wife</Text>
-            <View style={styles.familyValueCol}>
-              <Text
-                style={[
-                  styles.familyTagsText,
-                  wifeConditions.length === 0 && styles.familyPlaceholderText,
-                ]}>
-                {wifeConditions.length > 0 ? wifeConditions.join(', ') : 'Add tags'}
-              </Text>
-            </View>
-            <Ionicons name="add" size={18} color={colors.accent} style={styles.familyAddIcon} />
-          </Pressable>
+        <View style={styles.familyStack}>
+          {RELATIONS.map((r) => {
+            const conditions = draft[r.key]
+              .map((label) => FAMILY_TAG_BY_LABEL[label])
+              .filter((tag): tag is string => Boolean(tag))
+              .map((tag) => ({ key: `${r.key}:${tag}`, label: FAMILY_CONDITION_LABELS[tag] ?? tag }));
+            return (
+              <FamilyRelationCard
+                key={r.key}
+                relation={r.label}
+                conditions={conditions}
+                details={familyDetails}
+                answer={relationAnswers[r.key] ?? null}
+                onOpen={() => setActiveFamilyRelation(r.key)}
+                onAnswer={(status) => patchDraft({ relation_answers: { ...relationAnswers, [r.key]: status } })}
+                onDetail={(key, patch) =>
+                  patchDraft({
+                    family_details: { ...familyDetails, [key]: { certainty: familyDetails[key]?.certainty ?? null, age: familyDetails[key]?.age ?? '', ...patch } },
+                  })
+                }
+              />
+            );
+          })}
         </View>
       </View>
-
-      {/* Modal / Sheet for Family Condition Selection */}
-      <FamilyRelationAnswers
-        relations={RELATIONS.filter((r) => draft[r.key].length === 0).map((r) => ({ relation: r.key, label: r.label }))}
-        answers={draft.relation_answers}
-        onChange={(relation, status) => patchDraft({ relation_answers: { ...draft.relation_answers, [relation]: status } })}
-      />
-
-      <FamilyDetailsSection
-        rows={familyRows}
-        details={familyDetails}
-        onChange={(key, patch) => patchDraft({ family_details: { ...familyDetails, [key]: { certainty: familyDetails[key]?.certainty ?? null, age: familyDetails[key]?.age ?? '', ...patch } } })}
-      />
 
       <BottomSheet visible={activeFamilyRelation !== null} onClose={() => setActiveFamilyRelation(null)}>
           <View style={styles.modalContent}>
@@ -508,7 +439,11 @@ const createStyles = (colors: FormColors) =>
     flexWrap: 'wrap',
     gap: 8,
   },
-  searchBox: { gap: 8 },
+  searchBox: { gap: 8, zIndex: 20 },
+  familyStack: { gap: 12 },
+  popover: { position: 'absolute', top: 48, left: 0, right: 0, zIndex: 30, elevation: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 8 },
+  popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   chip: {
     flexDirection: 'row',
@@ -527,6 +462,11 @@ const createStyles = (colors: FormColors) =>
   },
   chipCheck: {
     marginRight: 4,
+    alignSelf: 'center',
+  },
+  chipClose: {
+    marginLeft: 6,
+    alignSelf: 'center',
   },
   chipText: {
     fontFamily: 'Poppins_400Regular',
