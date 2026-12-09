@@ -6,6 +6,7 @@ import { consentFlowReset } from '@entities/consent';
 import { onboardingDraftsReset } from '@entities/onboarding';
 
 import { isApiError } from '@shared/api';
+import { clearOfflineCache } from '@shared/lib/offline-cache';
 
 import { getGoogleIdTokenForLink, lastGoogleSignInErrorCode } from '@shared/lib/google-firebase-token';
 
@@ -51,6 +52,8 @@ export function useSwitchProfile() {
       // The profile list is kept (it is refetched, not removed), so the dock and the family view follow the profile now in use.
       void (async () => {
         await queryClient.cancelQueries();
+        // The phone keeps only the cache of the profile in use, so the previous profile's data is removed from the phone too.
+        void clearOfflineCache();
         queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ACCOUNT_PROFILES_KEY[0] && query.queryKey[0] !== TABS_GENERATION_KEY[0] });
         await queryClient.invalidateQueries({ queryKey: ACCOUNT_PROFILES_KEY });
       })();

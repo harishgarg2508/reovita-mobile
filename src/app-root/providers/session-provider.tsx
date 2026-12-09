@@ -8,6 +8,7 @@ import { onboardingDraftsReset } from '@entities/onboarding';
 import { sessionCleared, sessionReady } from '@entities/session';
 import { api, isApiError, refreshSession, setUnauthorizedHandler } from '@shared/api';
 import { clearRefreshToken, getRefreshToken } from '@shared/lib';
+import { clearOfflineCache } from '@shared/lib/offline-cache';
 import { getFirebaseAuth } from '@shared/lib/firebase';
 
 // On start-up the app asks the server whether it is signed in. The access token is an HttpOnly
@@ -31,6 +32,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       // The server did not accept the session, even after signing in again from Firebase: end that sign-in too, so it is not retried.
       void getFirebaseAuth()?.signOut().catch(() => undefined);
       void persistor.purge();
+      void clearOfflineCache();
       queryClient.clear();
       if (wasReady) router.replace('/');
     });

@@ -10,6 +10,9 @@ import { sessionCleared } from '@entities/session';
 import { api, signOutLocally } from '@shared/api';
 import { clearRefreshToken, getRefreshToken } from '@shared/lib';
 import { getFirebaseAuth } from '@shared/lib/firebase';
+import { clearOfflineCache } from '@shared/lib/offline-cache';
+
+import { unregisterPushDevice } from './register-notifications';
 
 // Signs the user out everywhere on this device:
 // server session cookie, stored refresh token, in-memory access token,
@@ -22,6 +25,8 @@ export function useSignOut() {
   return useCallback(async () => {
     // The server clears the HttpOnly access-token cookie. A failure here must not block sign-out.
     // The refresh token is sent so the server ends this sign-in too, not only the cookie.
+    // The phone stops receiving pushes for this account. Done first, while the access token still works.
+    await unregisterPushDevice();
     try {
       const refreshToken = await getRefreshToken();
       await api.post('/v1/auth/logout', { refresh_token: refreshToken ?? undefined });
@@ -47,6 +52,7 @@ export function useSignOut() {
 
     // Remove the persisted slices (consent, onboarding) from device storage.
     await persistor.purge();
+    await clearOfflineCache();
     queryClient.clear();
 
     router.replace('/(auth)/login');

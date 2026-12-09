@@ -18,6 +18,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AppProviders } from '@app-root/providers/app-providers';
 import { AuthGuard } from '@app-root/providers/auth-guard';
+import { OfflineBanner } from '@app-root/providers/offline-banner';
 import { ThemeBridge } from '@app-root/providers/theme-provider';
 import { requestAppPermissions } from '@app-root/bootstrap/request-app-permissions';
 import { installErrorGuards } from '@app-root/bootstrap/install-error-guards';
@@ -88,6 +89,7 @@ export default function RootLayout() {
     <AppProviders>
       <ThemeBridge>
         <AuthGuard>
+          <OfflineBanner />
           <ThemedStack />
         </AuthGuard>
       </ThemeBridge>

@@ -34,6 +34,27 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  # Blocks diagnose/treat/cure/prescribe/detect disease in client strings unless allow-listed.
+  banned-words:
+    name: Banned-words lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run banned-words lint
+        run: npm run lint:banned-words
+
   android:
     name: Android APK
     runs-on: ubuntu-latest

@@ -64,7 +64,13 @@
           "locationWhenInUsePermission": "Reovita uses your location to show your local environment briefing."
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
