@@ -8,12 +8,24 @@ export function isOfflineState(state: NetInfoState): boolean {
 }
 
 let bound = false;
+// The latest reading, read by the API client before each request so an offline phone makes no call.
+let offlineNow = false;
+
+// True while the phone is offline, as of the last reading. Requests are not sent while this is true.
+export function isPhoneOffline(): boolean {
+  return offlineNow;
+}
 
 // Tells React Query when the phone is online. Queries pause while offline and resume when the connection returns.
 export function bindOnlineManager(): void {
   if (bound) return;
   bound = true;
-  onlineManager.setEventListener((setOnline) => NetInfo.addEventListener((state) => setOnline(!isOfflineState(state))));
+  onlineManager.setEventListener((setOnline) =>
+    NetInfo.addEventListener((state) => {
+      offlineNow = isOfflineState(state);
+      setOnline(!offlineNow);
+    }),
+  );
 }
 
 // True while the phone is offline. Updates as the connection changes.

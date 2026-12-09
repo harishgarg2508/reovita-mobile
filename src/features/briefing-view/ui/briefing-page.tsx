@@ -17,6 +17,7 @@ import { useBriefingColors, type BriefingColors } from './briefing-theme';
 import { Type } from '@shared/ui/theme';
 import { MetricTile } from './metric-tile';
 import { useScrollToTopOnFocus } from '@shared/lib';
+import { useIsOffline } from '@shared/lib/network-status';
 
 // The six US AQI bands, for the "Learn more" list.
 const AQI_GUIDE: { range: string; label: string; color: string }[] = [
@@ -30,6 +31,7 @@ const AQI_GUIDE: { range: string; label: string; color: string }[] = [
 
 // The environmental briefing: where you are, the air quality dial, weather readings, and today's guidance.
 export function BriefingPage() {
+  const offline = useIsOffline();
   // Back at the top each time the screen is opened again.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
@@ -170,7 +172,7 @@ export function BriefingPage() {
       <ScrollView ref={scrollRef}
         style={styles.scroll}
         // Pulling down loads the briefing again.
-        refreshControl={<RefreshControl refreshing={today.isRefetching && !today.isPending} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
+        refreshControl={offline ? undefined : <RefreshControl refreshing={today.isRefetching && !today.isPending} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
         contentContainerStyle={[
           styles.container,
           { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 28 },

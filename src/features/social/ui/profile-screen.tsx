@@ -311,6 +311,8 @@ function ProfileHeader({
   const setCover = useSetPicture('cover');
   // Which photo is waiting for "Are you sure?" before it is removed. The edit drawer stays open under the question.
   const [removing, setRemoving] = useState<'avatar' | 'cover' | null>(null);
+  // Unfriend asks first; the removal is sent only when the person confirms.
+  const [confirmUnfriend, setConfirmUnfriend] = useState(false);
   const [pictureError, setPictureError] = useState<string | null>(null);
   // Tapping the round photo asks what to do: see it, or change it (my own). The viewer shows the whole picture.
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
@@ -479,6 +481,10 @@ function ProfileHeader({
               accessibilityRole="button"
               disabled={friend.isPending}
               onPress={() => {
+                if (profile.is_friend) {
+                  setConfirmUnfriend(true);
+                  return;
+                }
                 tapConfirm();
                 friend.mutate(friendTap({ handle: profile.handle, is_friend: profile.is_friend, requested: profile.request_sent }));
               }}
@@ -614,6 +620,20 @@ function ProfileHeader({
           busy={setAvatar.remove.isPending || setCover.remove.isPending}
           onConfirm={() => (removing === 'cover' ? setCover.remove : setAvatar.remove).mutate(profile.handle, { onSettled: () => setRemoving(null) })}
           onCancel={() => setRemoving(null)}
+        />
+
+        <ConfirmDialog
+          visible={confirmUnfriend}
+          title={`Unfriend @${profile.handle}?`}
+          message="They will be removed from your friends."
+          confirmLabel="Unfriend"
+          busy={friend.isPending}
+          onConfirm={() => {
+            tapConfirm();
+            friend.mutate(friendTap({ handle: profile.handle, is_friend: profile.is_friend, requested: profile.request_sent }));
+            setConfirmUnfriend(false);
+          }}
+          onCancel={() => setConfirmUnfriend(false)}
         />
       </BottomSheet>
 

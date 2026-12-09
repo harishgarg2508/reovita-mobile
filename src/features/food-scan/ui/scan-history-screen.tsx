@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@shared/ui';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { useDeleteFoodScan, useFoodScans, type FoodScanKind, type FoodScanView, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
+import { useIsOffline } from '@shared/lib/network-status';
 
 // How many past scans the history asks for.
 const HISTORY_LIMIT = 50;
@@ -31,6 +32,7 @@ const timeLabel = (iso: string): string => new Date(iso).toLocaleTimeString('en-
 // what was suggested. Tapping a row opens that scan; each row has a delete button with a question first. Pull down to read the list again. Only the
 // answers are kept: the photos were never saved.
 export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
+  const offline = useIsOffline();
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -69,7 +71,7 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
         ref={scrollRef}
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={history.isRefetching && !history.isPending} onRefresh={() => void history.refetch()} tintColor={p.accent} />}>
+        refreshControl={offline ? undefined : <RefreshControl refreshing={history.isRefetching && !history.isPending} onRefresh={() => void history.refetch()} tintColor={p.accent} />}>
         {history.isPending ? <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} /> : null}
         {history.isError ? (
           <View style={[styles.stateCard, { backgroundColor: p.card, borderColor: p.border }]}>

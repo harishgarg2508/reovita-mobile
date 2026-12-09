@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@shared/ui';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { useDeleteDietaryChart, useDietaryHistory, type DietaryChartListItem } from '@entities/dietary-chart';
+import { useIsOffline } from '@shared/lib/network-status';
 
 const GOAL_LABELS: Record<string, string> = { stay_healthy: 'Stay healthy', build_muscle: 'Build muscle and strength', lose_weight: 'Lose weight steadily' };
 const DIET_LABELS: Record<string, string> = { vegetarian: 'Vegetarian', eggetarian: 'Eggetarian', non_vegetarian: 'Non-vegetarian', vegan: 'Vegan', jain: 'Jain' };
@@ -20,6 +21,7 @@ const monthLabel = (iso: string): string => new Date(iso).toLocaleDateString('en
 // Every dietary chart the person has made (up to 50), newest first and grouped by month, so they can look back at an earlier plan. Tapping a row opens
 // the whole chart; each row has a delete button with a question first. Pull down to read the list again. The first row is marked "Latest".
 export function DietaryHistoryScreen() {
+  const offline = useIsOffline();
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -56,7 +58,7 @@ export function DietaryHistoryScreen() {
         ref={scrollRef}
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={history.isRefetching && !history.isPending} onRefresh={() => void history.refetch()} tintColor={p.accent} />}>
+        refreshControl={offline ? undefined : <RefreshControl refreshing={history.isRefetching && !history.isPending} onRefresh={() => void history.refetch()} tintColor={p.accent} />}>
         {history.isPending ? <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} /> : null}
         {history.isError ? (
           <View style={[styles.stateCard, { backgroundColor: p.card, borderColor: p.border }]}>

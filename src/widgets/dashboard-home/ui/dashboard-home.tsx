@@ -18,6 +18,7 @@ import { ScoreGauge } from './score-gauge';
 import { useNotificationStream, useUnreadCount } from '@entities/notification';
 import { useMyHandle, useSocialUnread } from '@entities/social';
 import { USE_NATIVE_DRIVER } from '@shared/lib';
+import { useIsOffline } from '@shared/lib/network-status';
 import { ProgressBar } from '@shared/ui/progress-bar';
 import { Skeleton } from '@shared/ui/skeleton';
 import { Gap, Rule, ThemeToggle, Type, useResolvedScheme } from '@shared/ui/theme';
@@ -258,6 +259,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
   const plan = useSubscription();
   const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
   const insets = useSafeAreaInsets();
+  const offline = useIsOffline();
   const home = useHome();
   const queryClient = useQueryClient();
   const profiles = useAccountProfiles();
@@ -349,10 +351,11 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
       ref={scrollRef}
       {...pullRefresh.listProps}
       {...pullRefresh.touch}
-      refreshControl={Platform.OS === 'web' ? undefined : <RefreshControl refreshing={nativeRefreshing} onRefresh={refreshFromPhone} />}
+      refreshControl={Platform.OS === 'web' || offline ? undefined : <RefreshControl refreshing={nativeRefreshing} onRefresh={refreshFromPhone} />}
       contentContainerStyle={[
         styles.container,
-        { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 110 },
+        // Offline, the banner above already sits below the status bar, so the header starts right under it.
+        { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 110 },
       ]}>
       <PullIndicator pull={pullRefresh.pull} busy={pullRefresh.busy} />
       {banner}
@@ -510,7 +513,7 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
             iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
             iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
             title="Fit me"
-            subtitle="A weekly timetable and daily exercise plans"
+            subtitle="Weekly exercise plan"
             onPress={() => router.push('/(app)/fit-me')}
           />
 

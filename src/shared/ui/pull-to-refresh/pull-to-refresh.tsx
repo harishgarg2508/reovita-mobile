@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { usePalette } from '@shared/ui/theme';
+import { useIsOffline } from '@shared/lib/network-status';
 
 const THRESHOLD = 80;
 const MAX_PULL = 130;
@@ -10,6 +11,8 @@ const MAX_PULL = 130;
 // preview) the refresh control does nothing, so this adds the same gesture there: pull down from the very top of the list, past the line,
 // and let go. Spread `listProps` onto the list, and render <PullIndicator pull={pull} busy={busy} /> above it.
 export function usePullToRefresh(onRefresh: () => unknown) {
+  // Offline there is nothing to load again, so the gesture is off and the stale list stays.
+  const offline = useIsOffline();
   const startY = useRef<number | null>(null);
   const atTop = useRef(true);
   const pulled = useRef(0);
@@ -23,7 +26,7 @@ export function usePullToRefresh(onRefresh: () => unknown) {
   }, []);
 
   const listProps =
-    Platform.OS === 'web'
+    Platform.OS === 'web' && !offline
       ? {
           scrollEventThrottle: 16,
           onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -33,7 +36,7 @@ export function usePullToRefresh(onRefresh: () => unknown) {
       : {};
 
   const touch =
-    Platform.OS === 'web'
+    Platform.OS === 'web' && !offline
       ? {
           onTouchStart: (event: { nativeEvent: { touches: ArrayLike<{ pageY: number }> } }) => {
             startY.current = atTop.current && !busy ? event.nativeEvent.touches[0].pageY : null;

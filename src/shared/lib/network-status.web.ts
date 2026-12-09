@@ -5,14 +5,27 @@ import { useEffect, useState } from 'react';
 // an uncaught AbortError there. The native build uses network-status.ts.
 
 let bound = false;
+let offlineNow = false;
+
+// True while the browser reports no connection, as of the last event.
+export function isPhoneOffline(): boolean {
+  return offlineNow;
+}
 
 // Tells React Query when the browser is online. Queries pause while offline and resume when the connection returns.
 export function bindOnlineManager(): void {
   if (bound || typeof window === 'undefined') return;
   bound = true;
+  offlineNow = !navigator.onLine;
   onlineManager.setEventListener((setOnline) => {
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
+    const handleOnline = () => {
+      offlineNow = false;
+      setOnline(true);
+    };
+    const handleOffline = () => {
+      offlineNow = true;
+      setOnline(false);
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {

@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type PropsWithChildren } from 'react';
 
 import { ApiError } from '@shared/api';
 import { keepQueryCacheOffline } from '@shared/lib/offline-cache';
-import { bindOnlineManager } from '@shared/lib/network-status';
+import { bindOnlineManager, isPhoneOffline } from '@shared/lib/network-status';
 
 export function QueryProvider({ children }: PropsWithChildren) {
   const [client] = useState(
@@ -18,7 +18,7 @@ export function QueryProvider({ children }: PropsWithChildren) {
             // A screen that opens always asks the server for its data again, even when the same data was loaded a moment ago.
             refetchOnMount: 'always',
             // Do not retry client errors (4xx); retry transient failures once.
-            retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
+            retry: (count, error) => !isPhoneOffline() && !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 1,
           },
         },
       }),
@@ -27,7 +27,15 @@ export function QueryProvider({ children }: PropsWithChildren) {
   // While offline, queries stop asking the server and show the data already kept on the phone.
   useEffect(() => {
     bindOnlineManager();
-    return keepQueryCacheOffline(client);
+    // When the connection comes back, every screen loads its data again. Screens that are open update now; the rest on their next open.
+    const unsubscribe = onlineManager.subscribe((online) => {
+      if (online) void client.invalidateQueries();
+    });
+    const stopKeeping = keepQueryCacheOffline(client);
+    return () => {
+      unsubscribe();
+      stopKeeping();
+    };
   }, [client]);
 
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;

@@ -106,7 +106,13 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
-  const actions = { onOpenProfile: visit, onReply: answer, onActions: setActing, onLike: toggleLike };
+  // The delete is sent when the scatter animation of the comment or reply that is leaving ends. Replies use the same path.
+  function scatterDone() {
+    if (scattering) remove.mutate({ id: scattering.id, removed: 1 + (scattering.parent_id ? 0 : scattering.replies_count) });
+    setScattering(null);
+  }
+
+  const actions = { onOpenProfile: visit, onReply: answer, onActions: setActing, onLike: toggleLike, scatteringId: scattering?.id ?? null, onScatterDone: scatterDone };
 
   return (
     <>
@@ -177,7 +183,7 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
               }}
               ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: p.border }]} />}
               renderItem={({ item }) => (
-                <ScatterOut active={scattering?.id === item.id} onDone={() => { if (scattering) remove.mutate({ id: scattering.id, removed: 1 + (scattering.parent_id ? 0 : scattering.replies_count) }); setScattering(null); }}>
+                <ScatterOut active={scattering?.id === item.id} onDone={scatterDone}>
                   <View>
                     <CommentRow comment={item} {...actions} />
                     {item.replies_count > 0 ? (
@@ -286,6 +292,9 @@ interface RowActions {
   // A long press on the comment: its actions (report or delete) open.
   onActions: (comment: SocialComment) => void;
   onLike: (comment: SocialComment) => void;
+  // The comment or reply that is scattering away, and the call that sends its delete when the animation ends.
+  scatteringId: string | null;
+  onScatterDone: () => void;
 }
 
 // One comment or reply: avatar, name and time, the text, then Like and Reply. Report and delete are not shown as buttons: a long press on the comment opens them. A reply is smaller and sits
@@ -335,7 +344,9 @@ function Replies({ commentId, ...actions }: RowActions & { commentId: string }) 
   return (
     <View style={styles.thread}>
       {items.map((reply) => (
-        <CommentRow key={reply.id} comment={reply} isReply {...actions} />
+        <ScatterOut key={reply.id} active={actions.scatteringId === reply.id} onDone={actions.onScatterDone}>
+          <CommentRow comment={reply} isReply {...actions} />
+        </ScatterOut>
       ))}
       {replies.isPending ? <ActivityIndicator color={p.accent} style={{ marginVertical: 10 }} /> : null}
       {replies.isError ? <Text style={[styles.threadHint, { color: p.muted }]}>Could not load the replies.</Text> : null}

@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { API_URL } from '../config/environment';
 import { getFirebaseAuth } from '../lib/firebase';
+import { isPhoneOffline } from '../lib/network-status';
 import { clearRefreshToken, getRefreshToken, saveRefreshToken } from '../lib/secure-store';
 import { getAccessToken, notifyUnauthorized, setAccessToken } from './auth-client';
 import { mapApiError } from './errors';
@@ -96,7 +97,9 @@ export function refreshSession(): Promise<SessionTokens | null> {
   return refreshing;
 }
 
+// Offline, no request leaves the phone: screens keep the data already kept on the phone.
 api.interceptors.request.use((config) => {
+  if (isPhoneOffline()) return Promise.reject(new Error('You are offline. Showing the data kept on this phone.'));
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
