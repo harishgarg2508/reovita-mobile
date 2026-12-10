@@ -313,6 +313,8 @@ function ProfileHeader({
   const [removing, setRemoving] = useState<'avatar' | 'cover' | null>(null);
   // Unfriend asks first; the removal is sent only when the person confirms.
   const [confirmUnfriend, setConfirmUnfriend] = useState(false);
+  // Block asks first too; it hides this person from you and you from them.
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const [pictureError, setPictureError] = useState<string | null>(null);
   // Tapping the round photo asks what to do: see it, or change it (my own). The viewer shows the whole picture.
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
@@ -522,7 +524,7 @@ function ProfileHeader({
             ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={() => block.mutate({ handle: profile.handle, block: true })}
+              onPress={() => setConfirmBlock(true)}
               style={[styles.actionPillBtn, { backgroundColor: p.redSoft }]}>
               <Text style={[styles.actionPillText, { color: p.red }]}>Block</Text>
             </Pressable>
@@ -622,20 +624,36 @@ function ProfileHeader({
           onCancel={() => setRemoving(null)}
         />
 
-        <ConfirmDialog
-          visible={confirmUnfriend}
-          title={`Unfriend @${profile.handle}?`}
-          message="They will be removed from your friends."
-          confirmLabel="Unfriend"
-          busy={friend.isPending}
-          onConfirm={() => {
-            tapConfirm();
-            friend.mutate(friendTap({ handle: profile.handle, is_friend: profile.is_friend, requested: profile.request_sent }));
-            setConfirmUnfriend(false);
-          }}
-          onCancel={() => setConfirmUnfriend(false)}
-        />
       </BottomSheet>
+
+      <ConfirmDialog
+        visible={confirmBlock}
+        title={`Block @${profile.handle}?`}
+        message="They will not be able to see your profile or contact you, and you will not see theirs."
+        confirmLabel="Block"
+        destructive
+        busy={block.isPending}
+        onConfirm={() => {
+          block.mutate({ handle: profile.handle, block: true });
+          setConfirmBlock(false);
+        }}
+        onCancel={() => setConfirmBlock(false)}
+      />
+
+      <ConfirmDialog
+        visible={confirmUnfriend}
+        title={`Unfriend @${profile.handle}?`}
+        message="They will be removed from your friends."
+        confirmLabel="Unfriend"
+        destructive
+        busy={friend.isPending}
+        onConfirm={() => {
+          tapConfirm();
+          friend.mutate(friendTap({ handle: profile.handle, is_friend: profile.is_friend, requested: profile.request_sent }));
+          setConfirmUnfriend(false);
+        }}
+        onCancel={() => setConfirmUnfriend(false)}
+      />
 
       <BottomSheet visible={avatarMenuOpen} onClose={() => setAvatarMenuOpen(false)}>
         <View style={styles.coverMenu}>
