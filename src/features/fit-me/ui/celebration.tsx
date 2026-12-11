@@ -1,7 +1,26 @@
+import { createAudioPlayer } from 'expo-audio';
 import { useEffect, useState } from 'react';
 import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
 
 import { USE_NATIVE_DRIVER } from '@shared/lib';
+
+const CONFETTI_SOUND = require('../../../../assets/confetti-sound/confetti-burst.mp3');
+const APPLAUSE_SOUND = require('../../../../assets/confetti-sound/applause.mp3');
+
+// The clap and applause for a finished day or workout: the confetti sound first; when it ends, the applause plays for one second.
+export function playCelebrationSound(): void {
+  const sound = createAudioPlayer(CONFETTI_SOUND);
+  sound.addListener('playbackStatusUpdate', (status) => {
+    if (!status.didJustFinish) return;
+    sound.remove();
+    const applause = createAudioPlayer(APPLAUSE_SOUND);
+    applause.play();
+    setTimeout(() => applause.remove(), 1000);
+  });
+  sound.play();
+  // A safety stop, in case the end of the clip is never reported.
+  setTimeout(() => sound.remove(), 8000);
+}
 
 const COLORS = ['#F54B64', '#16A34A', '#2563EB', '#F59E0B', '#7C3AED', '#14B8A6'];
 const PIECES = 42;
@@ -30,10 +49,15 @@ function makePieces() {
 }
 
 // A burst of confetti over the screen, for finishing every exercise of the day. A new burstId starts a new burst; it clears itself.
-export function Celebration({ burstId }: { burstId: number }) {
+export function Celebration({ burstId, withSound = false }: { burstId: number; withSound?: boolean }) {
   // Each burst is a fresh mount (the parent keys it by burstId), so it starts visible and clears itself.
   const [active, setActive] = useState(true);
   const [pieces] = useState(makePieces);
+
+  // The sound is started when the burst is mounted, only where the screen asks for it.
+  useEffect(() => {
+    if (withSound) playCelebrationSound();
+  }, [withSound]);
 
   useEffect(() => {
     const runs = pieces.map((piece) => {

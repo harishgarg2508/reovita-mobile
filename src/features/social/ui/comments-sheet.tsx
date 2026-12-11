@@ -6,9 +6,9 @@ import { ConfirmDialog } from '@shared/ui';
 import { ScatterOut } from '@shared/ui/scatter-out';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { usePalette } from '@shared/ui/theme';
-import { REPORT_REASONS, SocialAvatar, useSocialComments, useSocialReplies, type SocialComment, type SocialPost } from '@entities/social';
+import { SocialAvatar, useSocialComments, useSocialReplies, type SocialComment, type SocialPost } from '@entities/social';
 
-import { useAddComment, useDeleteComment, useReportComment, useToggleCommentLike } from '../model/use-social-actions';
+import { useAddComment, useDeleteComment, useToggleCommentLike } from '../model/use-social-actions';
 
 // The same as the server's limit for one comment.
 const MAX_CHARS = 300;
@@ -41,15 +41,12 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
   const list = useSocialComments(postId, post !== null);
   const add = useAddComment(postId);
   const remove = useDeleteComment(postId);
-  const report = useReportComment(postId);
   const toggleLike = useToggleCommentLike();
-  // The comment being reported: the drawer then asks for the reason, like the menu of a post.
-  const [reporting, setReporting] = useState<SocialComment | null>(null);
   // The comment waiting for "Are you sure?" before it is deleted.
   const [deleting, setDeleting] = useState<SocialComment | null>(null);
   // The comment that is scattering away: the delete is sent when its animation ends.
   const [scattering, setScattering] = useState<SocialComment | null>(null);
-  // The comment whose actions are open: a long press on it shows Report or Delete in the drawer.
+  // The comment whose actions are open: a long press on one I can delete shows Delete in the drawer.
   const [acting, setActing] = useState<SocialComment | null>(null);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   // The threads that are open (by the id of the comment at their top).
@@ -60,7 +57,6 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
   const clean = text.trim();
 
   function close() {
-    setReporting(null);
     setDeleting(null);
     setActing(null);
     setReplyTo(null);
@@ -217,17 +213,6 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
           {acting ? (
             <View>
               <Text style={[styles.title, { color: p.text }]}>Comment by @{acting.handle}</Text>
-              {acting.is_mine ? null : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setReporting(acting);
-                    setActing(null);
-                  }}
-                  style={styles.reasonRow}>
-                  <Text style={[styles.reasonText, { color: p.text }]}>Report comment</Text>
-                </Pressable>
-              )}
               {acting.can_delete ? (
                 <Pressable
                   accessibilityRole="button"
@@ -246,28 +231,6 @@ export function CommentsSheet({ post, onClose, onOpenProfile }: { post: SocialPo
           ) : null}
         </BottomSheet>
 
-        <BottomSheet visible={reporting !== null} onClose={() => setReporting(null)}>
-          {reporting ? (
-            <View>
-              <Text style={[styles.title, { color: p.text }]}>Why are you reporting this comment?</Text>
-              {REPORT_REASONS.map((reason) => (
-                <Pressable
-                  key={reason.value}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    report.mutate({ id: reporting.id, reason: reason.value });
-                    setReporting(null);
-                  }}
-                  style={styles.reasonRow}>
-                  <Text style={[styles.reasonText, { color: p.text }]}>{reason.label}</Text>
-                </Pressable>
-              ))}
-              <Pressable accessibilityRole="button" onPress={() => setReporting(null)} style={styles.reasonRow}>
-                <Text style={[styles.reasonText, { color: p.muted }]}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : null}
-        </BottomSheet>
 
         <ConfirmDialog
           visible={deleting !== null}
@@ -302,7 +265,7 @@ interface RowActions {
 function CommentRow({ comment, isReply = false, onOpenProfile, onReply, onActions, onLike }: RowActions & { comment: SocialComment; isReply?: boolean }) {
   const p = usePalette();
   return (
-    <Pressable accessible={false} onLongPress={() => (comment.is_mine && !comment.can_delete ? undefined : onActions(comment))} delayLongPress={350} style={[styles.row, isReply && styles.replyRow]}>
+    <Pressable accessible={false} onLongPress={() => (comment.can_delete ? onActions(comment) : undefined)} delayLongPress={350} style={[styles.row, isReply && styles.replyRow]}>
       <Pressable accessibilityRole="button" onPress={() => onOpenProfile(comment)}>
         <SocialAvatar handle={comment.handle} hasAvatar={comment.has_avatar} size={isReply ? 26 : 34} />
       </Pressable>

@@ -26,12 +26,12 @@ import {
   isFamilyLibraryLabel,
   isFamilyTypedLabel,
 } from '../model/family-conditions';
-import { libraryPickName, useConditionLibrary, type ConditionLibraryItem } from '../model/use-condition-library';
+import { useConditionLibrary, type ConditionLibraryItem } from '../model/use-condition-library';
 import { useDebouncedValue } from '@shared/lib/use-debounced-value';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
-import type { HistoryDraft } from '@entities/onboarding';
+import type { ConditionVerification } from '@entities/onboarding';
 import { MedicationsSection } from './medications-section';
 import { FamilyRelationCard } from './family-details-section';
 
@@ -50,7 +50,7 @@ const parseAge = (age: string): number | undefined => {
 // The chips match the server's condition tags one to one. 'Other' opens a field for conditions typed by the user.
 
 // Who confirmed the chosen conditions. The person's own answer; the app never decides it.
-const VERIFICATION_OPTIONS: { value: HistoryDraft['verification']; label: string }[] = [
+const VERIFICATION_OPTIONS: { value: ConditionVerification; label: string }[] = [
   { value: 'self_reported', label: 'Self-reported' },
   { value: 'clinician_confirmed', label: 'Confirmed by a doctor' },
   { value: 'suspected', label: 'Suspected, not confirmed' },
@@ -92,6 +92,9 @@ export function StepConditionsForm({
   const selectedConditions = draft.conditions;
   // Drafts saved before this field existed have no value; default to empty.
   const otherText = draft.otherText ?? '';
+  // Approved library conditions picked by the person, each saved as its own item. Drafts from before this had none.
+  const libraryPicks = draft.libraryPicks ?? [];
+  const verifications = draft.verifications ?? {};
   const selectedMeds = draft.medications;
   const fatherConditions = draft.father;
   const motherConditions = draft.mother;
@@ -140,14 +143,18 @@ export function StepConditionsForm({
       ...familyFor('sibling', siblingConditions),
       ...familyFor('wife', wifeConditions),
     ];
-    // Chips with a server tag are sent as that tag. The typed names go together in one 'other' item,
-    // and only while the Other chip is selected.
-    const conditionItems: { tag: string; free_text?: string; verification?: string }[] = selectedConditions
-      .map((label) => CONDITION_TAG[label])
-      .filter((tag): tag is (typeof CONDITION_TAG)[string] => Boolean(tag))
-      .map((tag) => ({ tag, verification: draft.verification }));
+    // Each condition is one item with its own confirmation: a coded chip by its tag, a library pick as lib:<code>.
+    // The typed names go together in one 'other' item, and only while the Other chip is selected.
+    const confirmedAs = (key: string) => verifications[key] ?? 'self_reported';
+    const conditionItems: { tag: string; free_text?: string; verification: ConditionVerification }[] = [
+      ...selectedConditions
+        .map((label) => CONDITION_TAG[label])
+        .filter((tag): tag is (typeof CONDITION_TAG)[string] => Boolean(tag))
+        .map((tag) => ({ tag, verification: confirmedAs(tag) })),
+      ...libraryPicks.map((pick) => ({ tag: `lib:${pick.code}`, verification: confirmedAs(`lib:${pick.code}`) })),
+    ];
     if (otherSelected && otherText.trim().length > 0) {
-      conditionItems.push({ tag: 'other', free_text: otherText.trim(), verification: draft.verification });
+      conditionItems.push({ tag: 'other', free_text: otherText.trim(), verification: confirmedAs('other') });
     }
 
     onChange({
@@ -177,7 +184,7 @@ export function StepConditionsForm({
     });
   }, [draft, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hasRealCondition = selectedConditions.some((c) => c !== 'None');
+  const hasRealCondition = selectedConditions.some((c) => c !== 'None') || libraryPicks.length > 0;
 
 
   const [conditionQuery, setConditionQuery] = useState('');
@@ -189,34 +196,41 @@ export function StepConditionsForm({
   const libraryList = useConditionLibrary(debouncedQuery);
   // Each condition picked from search is a chip. Other shows as its typed names, one chip each; removing one removes just that name.
   const otherItems = otherText.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
-  const selectedChips: { key: string; label: string; onRemove: () => void }[] = [
+  // One confirmation row per selected condition: each coded chip, each library pick, and the typed names together.
+  const confirmItems: { key: string; label: string }[] = [
     ...selectedConditions
-      .filter((label) => label !== OTHER_LABEL)
-      .map((label) => ({ key: label, label, onRemove: () => toggleCondition(label) })),
-    ...(otherSelected && otherItems.length > 0
-      ? otherItems.map((name, index) => ({
-          key: `other:${index}:${name}`,
-          label: name,
-          onRemove: () => patchDraft({ otherText: otherItems.filter((_, i) => i !== index).join(", ") }),
-        }))
-      : []),
+      .filter((label) => label !== OTHER_LABEL && label !== "None")
+      .flatMap((label) => (CONDITION_TAG[label] ? [{ key: CONDITION_TAG[label], label }] : [])),
+    ...libraryPicks.map((pick) => ({ key: `lib:${pick.code}`, label: pick.name })),
+    ...(otherSelected && otherItems.length > 0 ? [{ key: "other", label: otherItems.join(", ") }] : []),
   ];
   const libraryMatches: ConditionLibraryItem[] = libraryList.data ?? [];
   const librarySearching = debouncedQuery.trim() !== conditionQuery.trim() || libraryList.isFetching;
 
   // A picked entry is saved as an Other name. Picking it again removes it. The Other text is kept under its length limit.
+  // Whether a name was typed under Other, so a search result for it shows as selected.
+  const typedAsOther = (name: string) => otherItems.some((item) => item.toLowerCase() === name.toLowerCase());
+
   const pickLibraryEntry = (entry: ConditionLibraryItem) => {
     tapSelection();
-    const name = libraryPickName(entry);
-    if (otherItems.includes(name)) {
-      patchDraft({ otherText: otherItems.filter((part) => part !== name).join(', ') });
+    if (typedAsOther(entry.condition_name)) {
+      // Already selected by its typed name under Other: taking it back removes that name.
+      patchDraft({ otherText: otherItems.filter((item) => item.toLowerCase() !== entry.condition_name.toLowerCase()).join(", ") });
       return;
     }
-    const joined = otherItems.length > 0 ? `${otherItems.join(', ')}, ${name}` : name;
-    if (joined.length > OTHER_TEXT_MAX) return;
-    const withoutNone = selectedConditions.filter((c) => c !== 'None');
-    const nextConditions = withoutNone.includes(OTHER_LABEL) ? withoutNone : [...withoutNone, OTHER_LABEL];
-    patchDraft({ conditions: nextConditions, otherText: joined });
+    if (selectedConditions.includes(entry.condition_name)) {
+      patchDraft({ conditions: selectedConditions.filter((c) => c !== entry.condition_name) });
+      return;
+    }
+    if (libraryPicks.some((pick) => pick.code === entry.code || pick.name === entry.condition_name)) {
+      patchDraft({ libraryPicks: libraryPicks.filter((pick) => pick.code !== entry.code && pick.name !== entry.condition_name) });
+      return;
+    }
+    // Picking a library condition does not change the Other field: it is its own item.
+    patchDraft({
+      conditions: selectedConditions.filter((c) => c !== 'None'),
+      libraryPicks: [...libraryPicks, { code: entry.code, name: entry.condition_name }],
+    });
   };
 
   const toggleCondition = (item: string) => {
@@ -228,12 +242,12 @@ export function StepConditionsForm({
       const withoutNone = selectedConditions.filter((c) => c !== 'None');
       next = withoutNone.includes(item) ? withoutNone.filter((c) => c !== item) : [...withoutNone, item];
     }
-    // Turning Other off (or choosing None) also removes the typed conditions.
-    if (next.includes(OTHER_LABEL)) {
-      patchDraft({ conditions: next });
-    } else {
-      patchDraft({ conditions: next, otherText: '' });
-    }
+    // Turning Other off also removes the typed conditions. Choosing None removes the library picks too.
+    patchDraft({
+      conditions: next,
+      ...(next.includes(OTHER_LABEL) ? {} : { otherText: '' }),
+      ...(item === 'None' ? { libraryPicks: [] } : {}),
+    });
   };
 
   // The family sheet: the search finds the conditions from the library list. Each selected condition shows its optional
@@ -312,7 +326,7 @@ export function StepConditionsForm({
   return (
     <View style={styles.container}>
       {/* 1. Conditions Section */}
-      <View style={[styles.section, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
+      <View style={[styles.section, styles.conditionsSection, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
         <View style={styles.sectionLabelRow}>
           <Text style={styles.sectionLabel}>Conditions</Text>
           <Pressable
@@ -356,8 +370,8 @@ export function StepConditionsForm({
                   if (height < 264 && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
                 }}>
                 {libraryMatches.map((entry) => {
-                  const name = libraryPickName(entry);
-                  const picked = otherItems.includes(name);
+                  // Picked here, or already selected as a condition with the same name, so the result shows it as selected.
+                  const picked = libraryPicks.some((pick) => pick.code === entry.code || pick.name === entry.condition_name) || selectedConditions.includes(entry.condition_name) || typedAsOther(entry.condition_name);
                   return (
                     <Pressable
                       key={entry.code}
@@ -397,45 +411,36 @@ export function StepConditionsForm({
             </View>
           ) : null}
         </View>
-        {selectedChips.length > 0 ? (
-          <View style={styles.chipsWrap}>
-            {selectedChips.map((chip) => (
-              <Pressable
-                key={chip.key}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${chip.label}`}
-                onPress={chip.onRemove}
-                style={[styles.chip, styles.chipSelected]}>
-                <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
-                <Text style={[styles.chipText, styles.chipTextSelected]}>{chip.label}</Text>
-                <Ionicons name="close" size={13} color={colors.onSoft} style={styles.chipClose} />
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
       </View>
 
       {hasRealCondition ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Who confirmed this?</Text>
-          <View style={styles.chipsWrap}>
-            {VERIFICATION_OPTIONS.map((option) => {
-              const isSelected = draft.verification === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => {
-                    tapSelection();
-                    patchDraft({ verification: option.value });
-                  }}
-                  style={[styles.chip, isSelected && styles.chipSelected]}>
-                  <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{option.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        <View style={[styles.section, styles.confirmSection]}>
+          {confirmItems.map((item) => {
+            const current = verifications[item.key] ?? "self_reported";
+            return (
+              <View key={item.key} style={styles.confirmRow}>
+                <Text style={styles.confirmName}>{item.label}</Text>
+                <View style={styles.chipsWrap}>
+                  {VERIFICATION_OPTIONS.map((option) => {
+                    const isSelected = current === option.value;
+                    return (
+                      <Pressable
+                        key={option.value}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => {
+                          tapSelection();
+                          patchDraft({ verifications: { ...verifications, [item.key]: option.value } });
+                        }}
+                        style={[styles.chip, isSelected && styles.chipSelected]}>
+                        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{option.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
         </View>
       ) : null}
 
@@ -623,15 +628,20 @@ const createStyles = (colors: FormColors) =>
     fontSize: 14,
     color: colors.text,
   },
+  selectedList: { marginTop: 8 },
+  selectedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  selectedName: { fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.text },
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
+  // The Conditions section is above the sections below it, so the search results float over them.
+  conditionsSection: { position: 'relative', zIndex: 30, elevation: 30 },
   searchBox: { gap: 8, zIndex: 20 },
   familyStack: { gap: 12 },
   // The list sits in the flow under the search box, so the content below it moves down instead of being painted over.
-  popover: { marginTop: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
+  popover: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, zIndex: 50, elevation: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
   sectionLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   libraryInfoContent: { gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
   libraryInfoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 17 },
@@ -905,6 +915,21 @@ const createStyles = (colors: FormColors) =>
   },
   listLoading: {
     paddingVertical: 12,
+  },
+  // Pulls the confirmation list up under the search (the container gap is 28px; this leaves about 12px).
+  confirmSection: { marginTop: -16 },
+  // One block per selected condition: a divider, its name, then its answers, so each answer reads as belonging to the name above it.
+  confirmRow: {
+    gap: 10,
+    paddingTop: 14,
+    paddingBottom: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  confirmName: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 15,
+    color: colors.text,
   },
   drawerLabel: {
     fontFamily: 'Poppins_500Medium',

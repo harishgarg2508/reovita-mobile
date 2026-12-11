@@ -9,9 +9,11 @@ export interface WeekProgress {
   done: string[];
   // How many exercises each day has, remembered the first time the day is opened (so the day strip can show a tick without loading every day).
   totals?: Record<string, number>;
+  // The sets and reps the person entered for each done exercise, by the same key. Sent to the server with the done list.
+  logs?: Record<string, { sets_done: number | null; reps_done: number | null }>;
 }
 
-const EMPTY: WeekProgress = { added: [], done: [], totals: {} };
+const EMPTY: WeekProgress = { added: [], done: [], totals: {}, logs: {} };
 
 function toggle(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
@@ -39,7 +41,7 @@ export function useWeekProgress(weekKey: string) {
         if (raw) {
           try {
             const parsed = JSON.parse(raw) as Partial<WeekProgress>;
-            setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {} });
+            setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {}, logs: parsed.logs ?? {} });
           } catch {
             setState(EMPTY);
           }
@@ -70,7 +72,7 @@ export function useWeekProgress(weekKey: string) {
         .then((raw) => {
           if (!active || !raw) return;
           const parsed = JSON.parse(raw) as Partial<WeekProgress>;
-          setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {} });
+          setState({ added: parsed.added ?? [], done: parsed.done ?? [], totals: parsed.totals ?? {}, logs: parsed.logs ?? {} });
         })
         .catch(() => undefined);
       return () => {
@@ -94,6 +96,11 @@ export function useWeekProgress(weekKey: string) {
     setState((current) => ({ ...current, done: toggle(current.done, id) }));
   }, []);
 
+  // Remembers the sets and reps entered for an exercise.
+  const setLog = useCallback((key: string, values: { sets_done: number | null; reps_done: number | null }) => {
+    setState((current) => ({ ...current, logs: { ...(current.logs ?? {}), [key]: values } }));
+  }, []);
+
   // Remembers how many exercises a day has. Only changes when the number is different.
   const recordDayTotal = useCallback((dayName: string, total: number) => {
     setState((current) => {
@@ -102,5 +109,5 @@ export function useWeekProgress(weekKey: string) {
     });
   }, []);
 
-  return { added: state.added, done: state.done, totals: state.totals ?? {}, toggleAdded, toggleDone, recordDayTotal };
+  return { added: state.added, done: state.done, totals: state.totals ?? {}, logs: state.logs ?? {}, toggleAdded, toggleDone, setLog, recordDayTotal };
 }

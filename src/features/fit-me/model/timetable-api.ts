@@ -29,6 +29,8 @@ export interface TimetableDay {
   kind: DayKind;
   title: string;
   note: string;
+  // How many exercises the day has. A day is done when this many are ticked.
+  exercise_count?: number;
 }
 
 export interface TimetableWeek {
@@ -79,8 +81,15 @@ export function useTimetableWeek() {
 }
 
 // Keeps the exercises marked done for one day as the person's workout log on the server. The list replaces what was saved for that day.
-export async function saveDayCompletion(dayName: string, exerciseIds: string[]): Promise<void> {
-  await api.post(`/v1/timetable/days/${encodeURIComponent(dayName)}/complete`, { exercise_ids: exerciseIds });
+// What the person did for one exercise. Sent with the tick, so the sets and reps are kept with the day's record.
+export interface ExerciseLog {
+  exercise_id: string;
+  sets_done: number | null;
+  reps_done: number | null;
+}
+
+export async function saveDayCompletion(dayName: string, exerciseIds: string[], logs?: ExerciseLog[]): Promise<void> {
+  await api.post(`/v1/timetable/days/${encodeURIComponent(dayName)}/complete`, { exercise_ids: exerciseIds, ...(logs ? { logs } : {}) });
 }
 
 // One day with its exercises, fetched for a day name. Shared with useTimetableDay through the same cache key.

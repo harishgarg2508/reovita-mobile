@@ -49,7 +49,7 @@ export function basicsFromSaved(saved: Saved): Partial<BasicsDraft> {
 }
 
 export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
-  const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string }[] | undefined) ?? [];
+  const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string; library_name?: string | null }[] | undefined) ?? [];
   const family =
     (saved.family_history as
       | {
@@ -67,13 +67,21 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   // Every tag becomes its chip label. The free text of 'other' holds the typed conditions; when there are any,
   // the Other chip is selected too, so its field and chips are shown.
   const conditionLabels = conditions
-    .filter((c) => c.tag !== 'other')
+    .filter((c) => c.tag !== 'other' && !c.tag.startsWith('lib:'))
     .map((c) => TAG_LABEL[c.tag] ?? null)
     .filter((label): label is string => label !== null);
   const other = (conditions.find((c) => c.tag === 'other')?.free_text ?? '').trim();
   if (other) conditionLabels.push(OTHER_LABEL);
   // The block was saved with no conditions: the user answered "None".
-  if (conditionLabels.length === 0 && saved.conditions_answered === true) conditionLabels.push('None');
+  // A library condition comes back as lib:<code>, with its name, and is restored as its own pick.
+  const libraryPicks = conditions
+    .filter((c) => c.tag.startsWith('lib:'))
+    .map((c) => ({ code: c.tag.slice(4), name: c.library_name ?? c.tag.slice(4) }));
+  if (conditionLabels.length === 0 && libraryPicks.length === 0 && saved.conditions_answered === true) conditionLabels.push('None');
+  // Each item keeps the confirmation it was saved with, so every condition restores its own.
+  const verifications = Object.fromEntries(
+    conditions.map((c) => [c.tag, (c.verification ?? 'self_reported') as HistoryDraft['verifications'][string]]),
+  );
 
   // The server stores family conditions as tags (diabetes); the picker shows their labels (Diabetes).
   // A library pick comes back with its code and name, and is kept under 'lib:<code>' like the picks made on this device.
@@ -89,7 +97,8 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   return {
     conditions: conditionLabels,
     otherText: other,
-    verification: (conditions.find((c) => c.verification)?.verification as HistoryDraft['verification'] | undefined) ?? 'self_reported',
+    libraryPicks,
+    verifications,
     // Rows come back with the id and ingredients the server holds, so a save updates them instead of adding copies.
     // A row from an older response without an id gets a new one, and is saved as a new medicine.
     medications: medications

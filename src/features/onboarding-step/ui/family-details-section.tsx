@@ -21,10 +21,12 @@ const ANSWER_OPTIONS: { value: RelationAnswerStatus; label: string }[] = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ];
 
+// The same confirmation choices as the medical history's "Who confirmed this?".
 const CERTAINTY_OPTIONS: { value: FamilyCertainty; label: string }[] = [
-  { value: 'known', label: 'Known' },
-  { value: 'suspected', label: 'Suspected' },
-  { value: 'unsure', label: 'Not sure' },
+  { value: 'self_reported', label: 'Self-reported' },
+  { value: 'clinician_confirmed', label: 'Confirmed by a doctor' },
+  { value: 'suspected', label: 'Suspected, not confirmed' },
+  { value: 'historical', label: 'In the past' },
 ];
 
 // The optional answer for one condition of one relative: how sure the person is, and the age it started. Both are optional.
@@ -149,7 +151,7 @@ const createStyles = (colors: FormColors) =>
     header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 },
     relation: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.onSoft },
     detail: { gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    conditionName: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.onSoft },
+    conditionName: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text },
     answer: { gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     answerHint: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

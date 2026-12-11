@@ -14,6 +14,7 @@ import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
 import { useWeekProgress } from '../model/day-progress';
 import { saveDayCompletion, useExerciseDetail, useTimetableDay, useTimetableWeek, type TimetableExercise } from '../model/timetable-api';
+import { Celebration } from './celebration';
 import { datesFrom } from './fit-me-screen';
 import { getVoiceState, readAloud } from '../model/read-aloud';
 import { WORKOUT_TRACKS, getMusicChoice, loadMusicChoice, saveMusicChoice, trackSource, type MusicChoice } from '../model/workout-music';
@@ -30,6 +31,8 @@ type Step =
 const READY_SECONDS = 10;
 // The music volume while an exercise name is read aloud (1 is full).
 const MUSIC_DUCK_VOLUME = 0.2;
+// Seconds the complete screen waits for Finish before it finishes the workout by itself.
+const AUTO_FINISH_SECONDS = 3;
 const STRETCH_HOLD_SECONDS = 30;
 
 // The steps in order: 10 seconds to get ready, then each exercise not yet done, set by set, with a rest between the sets and between exercises.
@@ -92,6 +95,12 @@ export function WorkoutPlayerScreen() {
   const [remaining, setRemaining] = useState(READY_SECONDS);
   const [running, setRunning] = useState(true);
   const [infoOpen, setInfoOpen] = useState(false);
+  // Seconds left before the workout finishes by itself once it is complete.
+  const [autoFinishIn, setAutoFinishIn] = useState(AUTO_FINISH_SECONDS);
+  // The info sheet can read the exercise aloud with the downloaded voice.
+  const [reading, setReading] = useState(false);
+  const [readMessage, setReadMessage] = useState<string | null>(null);
+  const readCancelRef = useRef<(() => void) | null>(null);
   // The music drawer: the track in use, the on/off switch, and whether the person stopped the music.
   const [musicOpen, setMusicOpen] = useState(false);
   const [musicPaused, setMusicPaused] = useState(false);
@@ -245,6 +254,65 @@ export function WorkoutPlayerScreen() {
     });
   }, [firstSetKey, firstSetName]);
 
+  // Turns the music down while the voice speaks, and back up when it stops (the same as the exercise name).
+  const duckMusic = (ducked: boolean) => {
+    speakingRef.current = ducked;
+    if (musicRef.current) musicRef.current.volume = ducked ? MUSIC_DUCK_VOLUME : 1;
+  };
+
+  function stopReading() {
+    readCancelRef.current?.();
+    readCancelRef.current = null;
+    duckMusic(false);
+    setReading(false);
+  }
+
+  // The mic in the info sheet: reads the exercise name and its instructions with the downloaded voice.
+  function toggleReading() {
+    if (reading) {
+      stopReading();
+      return;
+    }
+    if (!shownExercise) return;
+    if (getVoiceState().status !== 'ready') {
+      setReadMessage('Download the voice in Settings to read the exercise aloud.');
+      return;
+    }
+    setReadMessage(null);
+    setReading(true);
+    readCancelRef.current = readAloud([shownExercise.name, ...(detail.data?.instructions ?? shownExercise.instructions ?? [])], {
+      onStep: () => duckMusic(true),
+      onDone: () => {
+        readCancelRef.current = null;
+        duckMusic(false);
+        setReading(false);
+      },
+      onError: (message) => {
+        readCancelRef.current = null;
+        duckMusic(false);
+        setReading(false);
+        setReadMessage(message);
+      },
+    });
+  }
+
+  // Once the workout is complete, the count goes down and Finish is pressed by itself when it reaches zero.
+  useEffect(() => {
+    if (!finished) return;
+    let left = AUTO_FINISH_SECONDS;
+    const id = setInterval(() => {
+      left -= 1;
+      setAutoFinishIn(left);
+      if (left <= 0) {
+        clearInterval(id);
+        finishWorkout();
+      }
+    }, 1000);
+    return () => clearInterval(id);
+    // finishWorkout reads the current day and progress only when the count ends, so the count is started once per completion.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
   // Moves to the next step, and starts its timer if it has one.
   function next() {
     const target = stepIndex + 1;
@@ -270,9 +338,17 @@ export function WorkoutPlayerScreen() {
   const nextExerciseStart = steps.findIndex((st, i) => i > stepIndex && st.kind === 'work' && st.setNo === 1 && st.index > currentExerciseIndex);
   const canSkipExercise = step?.kind === 'work';
 
-  // The forward button: marks the exercise on screen as completed on the phone, then goes to the next one (or ends the workout).
+  // The forward button: a set still pending for this exercise comes next (after its rest). When the last set is reached, the exercise
+  // is marked completed on the phone and the next exercise starts (or the workout ends).
   function skipExercise() {
-    if (day && step?.kind === 'work') {
+    if (step?.kind !== 'work') return;
+    const nextSet = steps.findIndex((st, i) => i > stepIndex && st.kind === 'work' && st.index === currentExerciseIndex);
+    if (nextSet !== -1) {
+      const restBeforeSet = steps[nextSet - 1];
+      jumpTo(restBeforeSet?.kind === 'rest' ? nextSet - 1 : nextSet);
+      return;
+    }
+    if (day) {
       const key = `${day}|${step.exercise.name}`;
       if (!progress.done.includes(key)) progress.toggleDone(key);
     }
@@ -379,11 +455,6 @@ export function WorkoutPlayerScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Workout music" hitSlop={8} onPress={() => setMusicOpen(true)} style={({ pressed }) => [s.round, pressed && s.pressed]}>
             <Ionicons name="musical-notes-outline" size={20} color={t.ink} />
           </Pressable>
-          {shownExercise ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Exercise information" hitSlop={8} onPress={() => setInfoOpen(true)} style={({ pressed }) => [s.round, pressed && s.pressed]}>
-              <Ionicons name="information-circle-outline" size={20} color={t.ink} />
-            </Pressable>
-          ) : null}
         </View>
       </View>
 
@@ -395,6 +466,7 @@ export function WorkoutPlayerScreen() {
             </View>
             <Text style={s.title}>Workout complete</Text>
             <Text style={s.caption}>Well done. Your progress is saved.</Text>
+            <Text style={s.caption}>{`Finishing in ${autoFinishIn} s`}</Text>
           </View>
         ) : step?.kind === 'ready' && hasSteps ? (
           <ReadyPanel exercise={firstPending}seconds={remaining} total={READY_SECONDS} />
@@ -407,7 +479,12 @@ export function WorkoutPlayerScreen() {
         ) : step?.kind === 'work' ? (
           <View style={s.center}>
             <ExercisePreview exercise={shownExercise} style={s.pictureWrap} />
-            <Text style={s.title}>{step.exercise.name}</Text>
+            <View style={s.titleRow}>
+              <Text style={[s.title, s.titleText]}>{step.exercise.name}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Exercise information" hitSlop={10} onPress={() => { setReadMessage(null); setInfoOpen(true); }} style={({ pressed }) => [s.infoIcon, pressed && s.pressed]}>
+                <Ionicons name="information-circle-outline" size={22} color={t.ink} />
+              </Pressable>
+            </View>
             {step.seconds !== null ? (
               <Countdown label={clock} seconds={remaining} total={stepTotal} />
             ) : (
@@ -444,7 +521,7 @@ export function WorkoutPlayerScreen() {
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Mark this exercise completed and go to the next"
+              accessibilityLabel="Go to the next set, or the next exercise when this one is finished"
               disabled={!canSkipExercise}
               onPress={skipExercise}
               style={({ pressed }) => [s.sideBtn, !canSkipExercise && s.off, pressed && s.pressed]}>
@@ -472,10 +549,23 @@ export function WorkoutPlayerScreen() {
         ) : null}
       </View>
 
-      <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
+      {finished ? <Celebration burstId={1} withSound /> : null}
+
+      <BottomSheet visible={infoOpen} onClose={() => { stopReading(); setInfoOpen(false); }}>
         {shownExercise ? (
           <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={s.info}>
-            <Text style={s.infoTitle}>{shownExercise.name}</Text>
+            <View style={s.infoHead}>
+              <Text style={[s.infoTitle, s.titleText]}>{shownExercise.name}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={reading ? 'Stop reading the exercise' : 'Read the exercise aloud'}
+                hitSlop={10}
+                onPress={toggleReading}
+                style={({ pressed }) => [s.infoIcon, pressed && s.pressed]}>
+                <Ionicons name={reading ? 'stop-circle-outline' : 'mic-outline'} size={22} color={reading ? t.accent : t.ink} />
+              </Pressable>
+            </View>
+            {readMessage ? <Text style={s.infoBody}>{readMessage}</Text> : null}
             {detail.data?.description ? <Text style={s.infoBody}>{detail.data.description}</Text> : null}
             <Text style={s.infoLabel}>Instructions</Text>
             {(detail.data?.instructions ?? shownExercise.instructions ?? []).map((line, i) => (
@@ -651,6 +741,10 @@ function makeStyles(t: FitMeTokens) {
       backgroundColor: t.surfaceCard,
     },
     title: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: t.ink, textAlign: 'center' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+    titleText: { flexShrink: 1 },
+    infoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    infoIcon: { padding: 2 },
     big: { fontFamily: Font.bold, fontSize: 48, lineHeight: 54, color: t.ink, marginVertical: 24 },
     countNum: { position: 'absolute', fontFamily: Font.bold, fontSize: 36, lineHeight: 42, color: t.ink },
     caption: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: t.inkMuted, textAlign: 'center' },

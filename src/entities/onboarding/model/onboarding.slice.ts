@@ -25,7 +25,7 @@ export interface MedicationDraft {
   purpose: string;
 }
 
-export type FamilyCertainty = 'known' | 'suspected' | 'unsure';
+export type FamilyCertainty = 'self_reported' | 'clinician_confirmed' | 'suspected' | 'historical' | 'known' | 'unsure';
 // For a relative with no condition to list. The person's own answer.
 export type RelationAnswerStatus = 'no_known_history' | 'unknown' | 'prefer_not_to_say';
 
@@ -37,11 +37,21 @@ export interface FamilyDetailDraft {
   name?: string;
 }
 
+// Who confirmed a condition. The person's own answer.
+export type ConditionVerification = 'self_reported' | 'clinician_confirmed' | 'suspected' | 'historical';
+
+// An approved library condition the person picked. It is saved as its own item, named by its code.
+export interface LibraryPick {
+  code: string;
+  name: string;
+}
+
 export interface HistoryDraft {
   conditions: string[];
   otherText: string;
-  // Who confirmed the chosen conditions. Applies to all of them.
-  verification: 'self_reported' | 'clinician_confirmed' | 'suspected' | 'historical';
+  libraryPicks: LibraryPick[];
+  // Who confirmed each condition, keyed by its item key: a coded tag (diabetes), 'other' or 'lib:<code>'. A key with no value is self-reported.
+  verifications: Partial<Record<string, ConditionVerification>>;
   medications: MedicationDraft[];
   // "I don't take any medicines": the person said the list is empty on purpose. Kept in memory with the list, never written to the device.
   noMedications: boolean;
@@ -80,7 +90,8 @@ const initialState: OnboardingState = {
   history: {
     conditions: [],
     otherText: '',
-    verification: 'self_reported',
+    libraryPicks: [],
+    verifications: {},
     medications: [],
     noMedications: false,
     father: [],
