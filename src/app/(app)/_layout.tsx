@@ -95,6 +95,7 @@ export default function AppLayout() {
       {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
       <Drawer.Screen name="fit-me/week" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/voice-settings" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="fit-me/history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/notifications" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/workout" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="medication-interactions" options={{ drawerLabel: 'Medication check', headerShown: false }} />
