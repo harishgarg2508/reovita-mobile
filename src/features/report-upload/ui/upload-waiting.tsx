@@ -1,86 +1,60 @@
+import { ReportProcessingPanel } from '@shared/ui/processing-panel';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isReportReady, useReportStatus } from '@entities/report';
 import { Skeleton } from '@shared/ui/skeleton';
+import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
 // Shown right after an upload. The report is read in the background; the app learns about each
 // status change over the server's event stream, and opens the report once the observations are ready.
-export function UploadWaiting({ reportId, onLater }: { reportId: string; onLater: () => void }) {
+// readsAsDocument is true for a prescription, a scan or another document: it has no review step, so it opens on its summary when done.
+export function UploadWaiting({ reportId, onLater, readsAsDocument = false }: { reportId: string; onLater: () => void; readsAsDocument?: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const status = useReportStatus(reportId);
 
   useEffect(() => {
-    if (isReportReady(status)) {
+    if (readsAsDocument) {
+      if (status === 'DONE') router.replace({ pathname: '/(app)/reports/interpretation/[id]', params: { id: reportId } });
+      else if (status === 'FAILED') router.replace({ pathname: '/(app)/reports/[id]', params: { id: reportId } });
+      return;
+    }
+    // Ready, or needing action (a retake or a failure): the report screen shows the right panel for each.
+    if (isReportReady(status) || status === 'NEEDS_RETAKE' || status === 'FAILED') {
       router.replace({ pathname: '/(app)/reports/[id]', params: { id: reportId } });
     }
-  }, [status, reportId, router]);
+  }, [status, reportId, router, readsAsDocument]);
 
-  const needsAction = status === 'NEEDS_RETAKE' || status === 'FAILED';
-
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          paddingTop: Math.max(insets.top, 20) + 8,
-          paddingBottom: Math.max(insets.bottom, 20) + 16,
-        },
-      ]}>
-      <Text style={styles.title}>Your report is being read</Text>
-
-      {needsAction ? (
-        <Text style={styles.error}>
-          {status === 'NEEDS_RETAKE'
-            ? 'This photo is too blurry to read. Upload a clearer copy.'
-            : 'We could not read this report. Please upload it again.'}
-        </Text>
-      ) : (
-        <>
-          <Text style={styles.subtitle}>
-            We&apos;ll notify you when your observations are ready. You can wait here or come back later.
-          </Text>
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-        </>
-      )}
-
-      <View style={styles.spacer} />
-
-      <Pressable accessibilityRole="button" onPress={onLater} style={styles.laterBtn}>
-        <Text style={styles.laterText}>Come back later</Text>
-      </Pressable>
-    </View>
-  );
+  return <ReportProcessingPanel onLater={onLater} />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: FormColors) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 24,
     gap: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
   },
   title: {
     fontFamily: 'Poppins_700Bold',
     fontSize: 26,
-    color: '#171717',
+    color: colors.text,
   },
   subtitle: {
     fontFamily: 'Poppins_400Regular',
     fontSize: 14,
     lineHeight: 20,
-    color: '#60646C',
+    color: colors.muted,
   },
   error: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 14,
     lineHeight: 20,
-    color: '#C22F43',
+    color: colors.error,
   },
   spacer: {
     flex: 1,
@@ -90,11 +64,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F1EDF7',
+    backgroundColor: colors.surfaceAlt,
   },
   laterText: {
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 15,
-    color: '#1F6F3F',
+    color: colors.accent,
   },
 });

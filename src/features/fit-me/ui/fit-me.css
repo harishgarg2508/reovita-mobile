@@ -1,0 +1,30 @@
+/* Hallmark · shape: app screen · genre: playful · theme: custom (by request) · posture: committed · built: the project · redesign: full · scope: app · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S4 R4 V5 · weakest: S, previous list cards lacked visual motion cues; led with full-bleed exercise photo cards and blush schedule sheet */
+/* Hallmark · dropped chevron-forward · replaced list-row chevron with the circular add button from the reference UI */
+
+:root {
+  --fitme-paper-top: oklch(94.5% 0.032 355);
+  --fitme-paper-mid: oklch(94.2% 0.022 325);
+  --fitme-paper-bot: oklch(95.5% 0.024 352);
+  --fitme-surface: oklch(99.2% 0.006 340);
+  --fitme-ink: oklch(18% 0.015 310);
+  --fitme-ink-muted: oklch(44% 0.018 310);
+  --fitme-accent: oklch(63% 0.21 16);
+  --fitme-accent-ink: oklch(98.5% 0.005 16);
+  --fitme-focus: oklch(58% 0.21 16);
+}
+
+[role='button']:focus-visible {
+  outline: 2px solid var(--fitme-focus);
+  outline-offset: 2px;
+}
+
+[role='button']:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role='button']:active {
+    transform: none;
+  }
+}

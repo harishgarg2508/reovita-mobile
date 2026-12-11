@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "file": "src/features/access-scan/ui/scan-screen.tsx",
+      "contains": "It is not a diagnosis.",
+      "reason": "Disclaimer that says the score is not a diagnosis. The word is negated and it is the required safety wording. Needs clinical reviewer sign-off."
+    },
+    {
+      "file": "src/widgets/dashboard-home/ui/dashboard-home.tsx",
+      "contains": "It is not a diagnosis.",
+      "reason": "Same disclaimer on the dashboard score card. The word is negated. Needs clinical reviewer sign-off."
+    }
+  ]
+}

@@ -1,6 +1,9 @@
+import { useRef } from 'react';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { usePalette } from '@shared/ui/theme';
 
 import {
   useMarkAllNotificationsRead,
@@ -10,6 +13,7 @@ import {
   type NotificationItem,
 } from '@entities/notification';
 import { Skeleton } from '@shared/ui/skeleton';
+import { useScrollToTopOnFocus } from '@shared/lib';
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -21,6 +25,9 @@ function formatWhen(iso: string): string {
 // Inbox: newest first. The header stays fixed; only the list scrolls. The next page (10 items)
 // loads when the user reaches the end of the list.
 export function NotificationCenter() {
+  // Back at the top each time the screen is opened again.
+  const scrollRef = useRef<FlatList>(null);
+  useScrollToTopOnFocus(scrollRef);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const list = useNotifications();
@@ -40,6 +47,13 @@ export function NotificationCenter() {
       const route = item.type === 'REPORT_DONE' ? '/(app)/reports/interpretation/[id]' : '/(app)/reports/[id]';
       router.push({ pathname: route, params: { id: item.report_id } });
     }
+    // A finished timetable opens the week.
+    if (item.type === 'TIMETABLE_READY') {
+      router.push('/(app)/fit-me/week' as never);
+    }
+    if (item.food_scan_id) {
+      router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.food_scan_id } });
+    }
   }
 
   function loadMore() {
@@ -48,17 +62,25 @@ export function NotificationCenter() {
     }
   }
 
+  const p = usePalette();
   return (
-    <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       {/* Fixed header: does not scroll with the list. */}
       <View style={styles.headerBar}>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={[styles.headerTitle, { color: p.text }]}>Notifications</Text>
         <Pressable
           accessibilityRole="button"
           disabled={!hasUnread || markAll.isPending}
           onPress={() => markAll.mutate()}
           style={styles.allReadBtn}>
-          <Text style={[styles.markAll, !hasUnread && styles.disabled]}>All read</Text>
+          {markAll.isPending ? (
+            <View style={styles.inlineRow}>
+              <ActivityIndicator size="small" color={p.accent} />
+              <Text style={[styles.markAll, { color: p.accent }]}>Marking...</Text>
+            </View>
+          ) : (
+            <Text style={[styles.markAll, { color: p.accent }, !hasUnread && styles.disabled]}>All read</Text>
+          )}
         </Pressable>
       </View>
 
@@ -72,14 +94,14 @@ export function NotificationCenter() {
 
       {list.isError ? <Text style={[styles.error, styles.gutter]}>We could not load your notifications.</Text> : null}
 
-      <FlatList
+      <FlatList ref={scrollRef}
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 20) + 16 }]}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
-          list.isPending || list.isError ? undefined : <Text style={styles.empty}>No notifications yet.</Text>
+          list.isPending || list.isError ? undefined : <Text style={[styles.empty, { color: p.muted }]}>No notifications yet.</Text>
         }
         ListFooterComponent={
           list.isFetchingNextPage ? <ActivityIndicator color="#1F6F3F" style={styles.footer} /> : undefined
@@ -90,13 +112,13 @@ export function NotificationCenter() {
           <Pressable
             accessibilityRole="button"
             onPress={() => open(item)}
-            style={[styles.card, item.read_at === null && styles.cardUnread]}>
+            style={[styles.card, { borderBottomColor: p.border }]}>
             <View style={styles.cardTop}>
-              {item.read_at === null ? <View style={styles.dot} /> : null}
-              <Text style={styles.title}>{item.title}</Text>
+              {item.read_at === null ? <View style={[styles.dot, { backgroundColor: p.accent }]} /> : null}
+              <Text style={[styles.title, { color: p.text }]}>{item.title}</Text>
             </View>
-            {item.body ? <Text style={styles.body}>{item.body}</Text> : null}
-            <Text style={styles.when}>{formatWhen(item.created_at)}</Text>
+            {item.body ? <Text style={[styles.body, { color: p.muted }]}>{item.body}</Text> : null}
+            <Text style={[styles.when, { color: p.muted }]}>{formatWhen(item.created_at)}</Text>
           </Pressable>
         )}
       />
@@ -106,26 +128,28 @@ export function NotificationCenter() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  gutter: { paddingHorizontal: 24, gap: 12 },
+  gutter: { paddingHorizontal: 16, gap: 12 },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 44,
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingBottom: 12,
   },
   allReadBtn: { minWidth: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: '#171717' },
-  markAll: { fontSize: 13, fontWeight: '600', color: '#1F6F3F' },
+  headerTitle: { fontSize: 18, fontFamily: 'Poppins_600SemiBold', color: '#171717' },
+  markAll: { fontSize: 13, fontFamily: 'Poppins_600SemiBold', color: '#1F6F3F' },
+  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   disabled: { color: '#B8B3C7' },
-  list: { paddingHorizontal: 24, paddingTop: 4 },
-  separator: { height: 12 },
-  card: { padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#ECEAEF', gap: 6 },
+  list: { paddingHorizontal: 16, paddingTop: 4 },
+  separator: { height: 0 },
+  // A notification is a row on a thin rule. Unread ones carry a green dot.
+  card: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
   cardUnread: { backgroundColor: '#F8F5FF', borderColor: '#DCD3F5' },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1F6F3F' },
-  title: { fontSize: 15, fontWeight: '700', color: '#171717', flexShrink: 1 },
+  title: { fontSize: 15, fontFamily: 'Poppins_600SemiBold', color: '#171717', flexShrink: 1 },
   body: { fontSize: 14, color: '#3C3A46' },
   when: { fontSize: 12, color: '#8A8694' },
   empty: { fontSize: 14, color: '#8A8694', textAlign: 'center', marginTop: 32 },
