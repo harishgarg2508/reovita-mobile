@@ -2,9 +2,9 @@ import './fit-me.css';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter, type Href } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,7 @@ import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
 
 import { checkVoiceInstalled, getVoiceState, readAloud, subscribeVoice } from '../model/read-aloud';
-import { fetchTimetableDay, saveDayCompletion, useClearTimetable, useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseLog, type ExerciseSuggestion, type TimetableDay, type TimetableExercise } from '../model/timetable-api';
+import { saveDayCompletion, useClearTimetable, useExerciseDetail, useExerciseSuggestions, useTimetableDay, useTimetableWeek, type ExerciseSuggestion, type TimetableDay, type TimetableDayDetail, type TimetableExercise } from '../model/timetable-api';
 import { ExercisePicture } from './exercise-picture';
 import { FIT_ME_RADIUS, FIT_ME_SPACE, FIT_ME_TOKENS, type FitMeTokens } from './fit-me.tokens';
 import { Celebration, playCelebrationSound } from './celebration';
@@ -102,6 +102,7 @@ export function FitMeScreen() {
   const t = FIT_ME_TOKENS[scheme];
   const styles = useMemo(() => makeStyles(t), [t]);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -120,8 +121,8 @@ export function FitMeScreen() {
   const [showSheetSafety, setShowSheetSafety] = useState(false);
   const [burst, setBurst] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // The state of the day's Sync to cloud button.
-  const [cloudState, setCloudState] = useState<'idle' | 'saving' | 'saved' | 'nothing' | 'missing' | 'failed'>('idle');
+  // The exercise whose + is saving to the server; its button shows a spinner until the save ends.
+  const [savingName, setSavingName] = useState<string | null>(null);
   // The sets and reps asked for when an exercise is ticked, before it is marked done.
   const [logging, setLogging] = useState<{ name: string; dayName: string | undefined; sets: string; reps: string; done?: boolean } | null>(null);
   const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
@@ -169,7 +170,8 @@ export function FitMeScreen() {
   useEffect(() => {
     if (dayDetail.data && day && dayDetail.data.day === day.day) progress.recordDayTotal(day.day, dayDetail.data.exercises.length);
   }, [dayDetail.data, day, progress]);
-  const dayDone = dayExercises.filter((e) => progress.done.includes(keyFor(e.name, day?.day))).length;
+  // The done count comes from the server: an exercise counts once the server holds it.
+  const dayDone = dayExercises.filter((e) => !!e.saved_to_cloud).length;
   // Once every exercise of the day is done, the ticks lock: nothing can be taken back.
   const dayComplete = dayTotal > 0 && dayDone === dayTotal;
   const activeDate = weekDates[dayIndex] ?? new Date();
@@ -177,122 +179,38 @@ export function FitMeScreen() {
 
   // An exercise on a day is keyed by the day and its name, so the same exercise on two days is two entries.
   // Marks an exercise done. When it is the last one of the day, the day is celebrated.
-  // Sends the day's done exercises to the server after a tick changes, so the record is kept. A failure keeps the tick on the phone.
-  // The sets and reps saved on this phone for the given exercise ids of a day. The ticked exercise uses the values just entered.
-  const logsFor = (dayName: string, ids: string[], ticked?: { exercise_id: string; sets_done: number | null; reps_done: number | null }): ExerciseLog[] => {
-    const out: ExerciseLog[] = [];
-    for (const id of ids) {
-      const exercise = dayExercises.find((e) => e.exercise_id === id);
-      const saved = exercise ? progress.logs[keyFor(exercise.name, dayName)] : undefined;
-      const values = ticked && ticked.exercise_id === id ? ticked : saved;
-      if (values) out.push({ exercise_id: id, sets_done: values.sets_done, reps_done: values.reps_done });
-    }
-    return out;
-  };
-  const syncDay = (name: string, dayName: string | undefined, nowDone: boolean, values?: { sets_done: number | null; reps_done: number | null }) => {
-    if (!dayName) return;
-    const ids = dayExercises
-      .filter((e) => (e.name === name ? nowDone : progress.done.includes(keyFor(e.name, dayName))))
-      .map((e) => e.exercise_id)
-      .filter((id): id is string => !!id);
-    const exerciseId = dayExercises.find((e) => e.name === name)?.exercise_id ?? null;
-    const logs = logsFor(dayName, ids, nowDone && values && exerciseId ? { exercise_id: exerciseId, ...values } : undefined);
-    void saveDayCompletion(dayName, ids, logs).then(() => setSaveError(null)).catch(() => setSaveError(SAVE_ERROR_MESSAGE));
-  };
-
-  // Each time the screen is shown, every day of the week that has ticks on this phone is sent to the server, with the sets and reps saved for it.
-  // The record is read from the phone, so days that were never opened are synced too. A day with no ticks is not sent, so an empty phone
-  // never clears the record on the server. A failure shows the message above.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      const weekKey = weekDates[0].toISOString().slice(0, 10);
-      AsyncStorage.getItem(`fit-me.progress.${weekKey}`)
-        .then(async (raw) => {
-          if (!raw || !active) return;
-          const saved = JSON.parse(raw) as { done?: string[]; logs?: Record<string, { sets_done: number | null; reps_done: number | null }> };
-          const done = saved.done ?? [];
-          const dayNames = [...new Set(done.map((key) => key.split('|')[0]))];
-          for (const dayName of dayNames) {
-            const detail = await fetchTimetableDay(dayName);
-            if (!active) return;
-            const ids: string[] = [];
-            const logs: ExerciseLog[] = [];
-            for (const exercise of detail.exercises) {
-              const key = `${dayName}|${exercise.name}`;
-              if (!exercise.exercise_id || !done.includes(key)) continue;
-              ids.push(exercise.exercise_id);
-              const values = saved.logs?.[key];
-              if (values) logs.push({ exercise_id: exercise.exercise_id, sets_done: values.sets_done, reps_done: values.reps_done });
-            }
-            if (ids.length > 0) await saveDayCompletion(dayName, ids, logs);
-          }
-          if (active) setSaveError(null);
-        })
-        .catch(() => {
-          if (active) setSaveError(SAVE_ERROR_MESSAGE);
-        });
-      return () => {
-        active = false;
-      };
-    }, [weekDates]),
-  );
-  // Sends the day's done exercises, with the sets and reps saved on this phone, when the person taps Sync to cloud.
-  const cloudSync = async (dayName: string) => {
-    setCloudState('saving');
-    try {
-      const detail = dayDetail.data?.day === dayName ? dayDetail.data : await fetchTimetableDay(dayName);
-      const ids: string[] = [];
-      const logs: ExerciseLog[] = [];
-      for (const exercise of detail.exercises) {
-        const key = keyFor(exercise.name, dayName);
-        if (!exercise.exercise_id || !progress.done.includes(key)) continue;
-        ids.push(exercise.exercise_id);
-        const values = progress.logs[key];
-        if (values) logs.push({ exercise_id: exercise.exercise_id, sets_done: values.sets_done, reps_done: values.reps_done });
-      }
-      // A done exercise with no sets and reps yet asks for them first, so the cloud never gets an empty entry for it.
-      const missing = detail.exercises.filter((e) => !!e.exercise_id && progress.done.includes(keyFor(e.name, dayName)) && !progress.logs[keyFor(e.name, dayName)]);
-      if (missing.length > 0) {
-        const first = missing[0];
-        setCloudState('missing');
-        setLogging({ name: first.name, dayName, sets: first.sets ? String(first.sets) : '', reps: firstNumber(first.reps), done: true });
-        return;
-      }
-      if (ids.length === 0) {
-        setCloudState('nothing');
-        return;
-      }
-      await saveDayCompletion(dayName, ids, logs);
-      setSaveError(null);
-      setCloudState('saved');
-    } catch {
-      setCloudState('failed');
-      setSaveError(SAVE_ERROR_MESSAGE);
-    }
-  };
-
+  // Every exercise is on the server: the Start exercise button is hidden. A day with any exercise left keeps it.
+  const daySynced = dayTotal > 0 && dayDone === dayTotal;
   const markDone = (name: string, dayName: string | undefined) => {
     const key = keyFor(name, dayName);
-    if (progress.done.includes(key)) {
-      // A done exercise opens its sets and reps, so they can be changed, or the tick taken back. This works on a complete day too.
-      tapSelection();
-      const exercise = dayExercises.find((e) => e.name === name);
-      const saved = progress.logs[key];
-      setLogging({
-        name,
-        dayName,
-        sets: saved ? String(saved.sets_done ?? '') : exercise?.sets ? String(exercise.sets) : '',
-        reps: saved ? String(saved.reps_done ?? '') : firstNumber(exercise?.reps ?? null),
-        done: true,
-      });
-      return;
-    }
+    // The + on a done exercise does nothing; the card opens its sets and reps to edit.
+    if (progress.done.includes(key)) return;
     if (dayComplete) return;
-    // A tick first asks how many sets and reps were done; the exercise is marked once that is confirmed.
+    // The + marks the exercise done with its planned sets and reps, and saves the day to the server. No sheet.
     const exercise = dayExercises.find((e) => e.name === name);
     setOpen(null);
-    setLogging({ name, dayName, sets: exercise?.sets ? String(exercise.sets) : '', reps: firstNumber(exercise?.reps ?? null) });
+    const values = { sets_done: exercise?.sets ?? null, reps_done: toCount(firstNumber(exercise?.reps ?? null)) };
+    completeTick(name, dayName, values);
+    const doneNames = dayExercises.filter((e) => e.name === name || progress.done.includes(keyFor(e.name, dayName))).map((e) => e.name);
+    const ids = dayExercises.filter((e) => doneNames.includes(e.name) && e.exercise_id).map((e) => e.exercise_id as string);
+    const logs = dayExercises
+      .filter((e) => e.name === name ? !!e.exercise_id : !!e.exercise_id && progress.done.includes(keyFor(e.name, dayName)))
+      .map((e) => {
+        const key = keyFor(e.name, dayName);
+        const values2 = e.name === name ? values : progress.logs[key];
+        return { exercise_id: e.exercise_id as string, sets_done: values2?.sets_done ?? null, reps_done: values2?.reps_done ?? null };
+      });
+    setSavingName(name);
+    void saveDayCompletion(dayName ?? '', ids, logs)
+      .then((savedIds) => {
+        // The cards update from the server's answer: the exercises it now holds show the double tick.
+        queryClient.setQueryData<TimetableDayDetail>(['timetable', 'day', dayName], (old) =>
+          old ? { ...old, exercises: old.exercises.map((e) => ({ ...e, saved_to_cloud: !!e.saved_to_cloud || (!!e.exercise_id && savedIds.includes(e.exercise_id)) })) } : old,
+        );
+        setSaveError(null);
+      })
+      .catch(() => setSaveError(SAVE_ERROR_MESSAGE))
+      .finally(() => setSavingName(null));
   };
 
   // Marks an exercise done with its sets and reps, and celebrates when it is the last one of the day.
@@ -301,12 +219,34 @@ export function FitMeScreen() {
     tapConfirm();
     progress.setLog(keyFor(name, dayName), values);
     progress.toggleDone(keyFor(name, dayName));
-    syncDay(name, dayName, true, values);
     if (othersDone && dayExercises.length > 0) {
       setBurst((count) => count + 1);
       playCelebrationSound();
     }
   };
+
+  // Whether the sheet has an exercise before or after the one it shows, in the same day.
+  const logIndex = logging ? dayExercises.findIndex((e) => e.name === logging.name) : -1;
+  const hasPrevLogging = logIndex > 0;
+  const hasNextLogging = logIndex >= 0 && logIndex < dayExercises.length - 1;
+
+  // Moves the sheet to the previous (-1) or next (1) exercise of the same day. Its saved sets and reps are shown.
+  function moveLogging(step: number) {
+    if (!logging) return;
+    const index = dayExercises.findIndex((e) => e.name === logging.name);
+    const next = index >= 0 ? dayExercises[index + step] : undefined;
+    if (!next) return;
+    tapSelection();
+    const key = keyFor(next.name, logging.dayName);
+    const saved = progress.logs[key];
+    setLogging({
+      name: next.name,
+      dayName: logging.dayName,
+      sets: saved ? String(saved.sets_done ?? '') : next.sets ? String(next.sets) : '',
+      reps: saved ? String(saved.reps_done ?? '') : firstNumber(next.reps ?? null),
+      done: progress.done.includes(key),
+    });
+  }
 
   function confirmLogging() {
     if (!logging) return;
@@ -316,7 +256,6 @@ export function FitMeScreen() {
     if (done) {
       // Already done: only the sets and reps change.
       progress.setLog(keyFor(name, dayName), values);
-      syncDay(name, dayName, true, values);
       return;
     }
     completeTick(name, dayName, values);
@@ -329,7 +268,6 @@ export function FitMeScreen() {
     setLogging(null);
     tapSelection();
     progress.toggleDone(keyFor(name, dayName));
-    syncDay(name, dayName, false);
   }
 
   const openExercise = (exercise: TimetableExercise, targetDay: TimetableDay) => {
@@ -431,6 +369,17 @@ export function FitMeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Voice model settings"
+            hitSlop={8}
+            onPress={() => {
+              tapSelection();
+              router.push('/(app)/fit-me/history' as Href);
+            }}
+            style={({ pressed }) => [styles.roundBtn, pressed && styles.pressed]}>
+            <Ionicons name="time-outline" size={19} color={t.ink} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voice settings"
             hitSlop={8}
             onPress={() => {
               tapSelection();
@@ -584,18 +533,10 @@ export function FitMeScreen() {
                 <View style={styles.progressTrack}>
                   <View style={[styles.progressFill, { width: `${Math.round((dayDone / dayTotal) * 100)}%` }]} />
                 </View>
-                <Text style={styles.progressText}>{dayDone} of {dayTotal} done</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={cloudState === 'saving'}
-                  onPress={() => void cloudSync(day?.day ?? '')}
-                  style={styles.cloudButton}
-                >
-                  <Text style={styles.cloudButtonText}>{cloudState === 'saving' ? 'Syncing…' : 'Sync to cloud'}</Text>
-                </Pressable>
-                {cloudState === 'saved' ? <Text style={styles.cloudStatus}>Saved to cloud</Text> : null}
-                {cloudState === 'nothing' ? <Text style={styles.cloudStatus}>Nothing ticked to save yet</Text> : null}
-                {cloudState === 'missing' ? <Text style={styles.cloudStatus}>Add sets and reps for each done exercise, then sync</Text> : null}
+                <View style={styles.progressRow}>
+                  <Text style={styles.progressText}>{dayDone} of {dayTotal} done</Text>
+                </View>
+                {dayDetail.data?.sync ? <Text style={styles.cloudStatus}>{dayDetail.data.sync.message}</Text> : null}
               </View>
             ) : null}
 
@@ -646,6 +587,8 @@ export function FitMeScreen() {
               {shown.map((exercise) => {
                 const cardKey = keyFor(exercise.name, day?.day);
                 const isDone = progress.done.includes(cardKey);
+                // The card shows what the server holds, not the phone.
+                const serverDone = !!exercise.saved_to_cloud;
                 const isStretch = exercise.source === 'repdb';
                 const secondaryTag = exercise.primary_muscles[0] ? formatMuscle(exercise.primary_muscles[0]) : null;
                 return (
@@ -670,14 +613,14 @@ export function FitMeScreen() {
                     />
 
                     <View style={styles.photoCardTop}>
-                      <View style={[styles.categoryPill, isDone && styles.categoryPillAdded]}>
+                      <View style={[styles.categoryPill, serverDone && styles.categoryPillAdded]}>
                         <Ionicons
-                          name={isDone ? 'checkmark-done-circle' : isStretch ? 'body' : 'barbell'}
+                          name={serverDone ? 'checkmark-done-circle' : isStretch ? 'body' : 'barbell'}
                           size={12}
                           color={t.onAccent}
                         />
                         <Text style={styles.categoryPillText}>
-                          {isDone ? 'Done' : isStretch ? 'Stretch' : 'Strength'}
+                          {serverDone ? 'Done' : isStretch ? 'Stretch' : 'Strength'}
                         </Text>
                       </View>
                     </View>
@@ -699,18 +642,23 @@ export function FitMeScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={isDone ? `Mark ${exercise.name} as not done` : `Mark ${exercise.name} as done`}
                         hitSlop={8}
-                        disabled={dayComplete}
+                        disabled={dayComplete || savingName === exercise.name}
                         onPress={(e) => {
                           e.stopPropagation();
                           markDone(exercise.name, day?.day);
                         }}
                         style={({ pressed }) => [
                           styles.fabAdd,
-                          isDone && styles.fabAdded,
+                          exercise.saved_to_cloud && { backgroundColor: '#171717' },
                           dayComplete && styles.locked,
                           pressed && styles.pressed,
                         ]}>
-                        <Ionicons name={isDone ? 'checkmark-done' : 'checkmark'} size={22} color={t.onAccent} />
+                        {/* Double tick: the server has this exercise. Otherwise the plus shows. */}
+                        {savingName === exercise.name ? (
+                          <ActivityIndicator size="small" color={t.onAccent} />
+                        ) : (
+                          <Ionicons name={exercise.saved_to_cloud ? 'checkmark-done' : 'add'} size={22} color={exercise.saved_to_cloud ? '#FFFFFF' : t.onAccent} />
+                        )}
                       </Pressable>
                     </View>
                   </View>
@@ -718,7 +666,7 @@ export function FitMeScreen() {
               })}
               </>
             )}
-            {shown.length > 0 && day ? (
+            {shown.length > 0 && day && !daySynced ? (
               // Once every exercise of the day is done, the button shows as completed and cannot be started again.
               <Pressable
                 accessibilityRole="button"
@@ -747,8 +695,18 @@ export function FitMeScreen() {
       <BottomSheet visible={logging !== null} onClose={() => setLogging(null)} handleColor={t.handle}>
         {logging ? (
           <View style={styles.logSheet}>
-            <Text style={styles.logTitle}>How did it go?</Text>
-            <Text style={styles.logName}>{logging.name}</Text>
+            <View style={styles.logHead}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous exercise" accessibilityState={{ disabled: !hasPrevLogging }} disabled={!hasPrevLogging} hitSlop={8} onPress={() => moveLogging(-1)} style={!hasPrevLogging && styles.arrowOff}>
+                <Ionicons name="chevron-back" size={24} color={hasPrevLogging ? t.ink : t.inkMuted} />
+              </Pressable>
+              <View style={styles.logHeadText}>
+                <Text style={styles.logTitle}>How did it go?</Text>
+                <Text style={styles.logName}>{logging.name}</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next exercise" accessibilityState={{ disabled: !hasNextLogging }} disabled={!hasNextLogging} hitSlop={8} onPress={() => moveLogging(1)} style={!hasNextLogging && styles.arrowOff}>
+                <Ionicons name="chevron-forward" size={24} color={hasNextLogging ? t.ink : t.inkMuted} />
+              </Pressable>
+            </View>
             <View style={styles.logRow}>
               <Text style={styles.logLabel}>Sets done</Text>
               <TextInput
@@ -982,9 +940,10 @@ export function FitMeScreen() {
 }
 
 // Shown when a tick could not be saved. The tick stays on the phone and is sent again the next time the day opens.
-const SAVE_ERROR_MESSAGE = 'Your progress is kept on this phone, but it could not be saved. Sign in again, or check your connection.';
 
 // The first number in a planned reps range such as "8-12", so the reps field starts with the planned count.
+const SAVE_ERROR_MESSAGE = 'Your progress is kept on this phone, but it could not be saved. Sign in again, or check your connection.';
+
 function firstNumber(text: string | null): string {
   const match = (text ?? '').match(/\d+/);
   return match ? match[0] : '';
@@ -1001,9 +960,13 @@ function makeStyles(t: FitMeTokens) {
     logSheet: { gap: 14, paddingHorizontal: 20, paddingVertical: 8 },
     saveError: { marginHorizontal: 16, marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: t.accent, backgroundColor: '#FDE7EE' },
     saveErrorText: { color: t.ink, fontSize: 13 },
-    cloudButton: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
-    cloudButtonText: { color: t.onAccent, fontSize: 14, fontWeight: '700' },
+    progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    cloudIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
+    cloudIconDone: { backgroundColor: t.surfaceButton },
     cloudStatus: { marginTop: 6, fontSize: 13, color: t.inkMuted },
+    logHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    arrowOff: { opacity: 0.35 },
+    logHeadText: { flex: 1, alignItems: 'center', gap: 4 },
     logTitle: { fontSize: 18, fontWeight: '700', color: t.ink },
     logName: { fontSize: 14, color: t.inkMuted },
     logRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

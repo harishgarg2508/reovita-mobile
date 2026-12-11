@@ -41,7 +41,8 @@ function buildSteps(exercises: TimetableExercise[], doneKeys: Set<string>, day: 
   const steps: Step[] = [{ kind: 'ready', seconds: READY_SECONDS }];
   const pending = exercises
     .map((exercise, index) => ({ exercise, index }))
-    .filter(({ exercise }) => !doneKeys.has(`${day}|${exercise.name}`));
+    // Only exercises not done on this phone and not yet saved on the server.
+    .filter(({ exercise }) => !doneKeys.has(`${day}|${exercise.name}`) && !exercise.saved_to_cloud);
   pending.forEach(({ exercise, index }, position) => {
     const setsTotal = exercise.sets && exercise.sets > 0 ? exercise.sets : 3;
     const rest = exercise.rest_seconds && exercise.rest_seconds > 0 ? exercise.rest_seconds : 30;
@@ -84,6 +85,18 @@ export function WorkoutPlayerScreen() {
   const exercises = useMemo(() => dayDetail.data?.exercises ?? [], [dayDetail.data]);
   // The week's progress is the same record the week screen shows, so finishing here ticks the day there too.
   const week = useTimetableWeek();
+  // Marks one exercise done on the phone and sends the day's done exercises to the server, so the completion is kept.
+  const completeExercise = (exercise: TimetableExercise) => {
+    if (!day) return;
+    const key = `${day}|${exercise.name}`;
+    if (!progress.done.includes(key)) progress.toggleDone(key);
+    // Exercises the server already holds stay in the list, so a save never removes them.
+    const ids = exercises
+      .filter((e) => e.name === exercise.name || e.saved_to_cloud || progress.done.includes(`${day}|${e.name}`))
+      .map((e) => e.exercise_id)
+      .filter((id): id is string => !!id);
+    void saveDayCompletion(day, ids).catch(() => undefined);
+  };
   const weekKey = datesFrom(week.data?.starts_on ?? null)[0].toISOString().slice(0, 10);
   const progress = useWeekProgress(weekKey);
   // The keys ("day|name") of the exercises already done when this session started. Set once per session, so the steps do not shift
@@ -348,10 +361,7 @@ export function WorkoutPlayerScreen() {
       jumpTo(restBeforeSet?.kind === 'rest' ? nextSet - 1 : nextSet);
       return;
     }
-    if (day) {
-      const key = `${day}|${step.exercise.name}`;
-      if (!progress.done.includes(key)) progress.toggleDone(key);
-    }
+    completeExercise(step.exercise);
     if (nextExerciseStart === -1) {
       setStepIndex(steps.length);
       return;
@@ -415,8 +425,7 @@ export function WorkoutPlayerScreen() {
     const finishedStep = steps[prev];
     if (!day || stepIndex !== prev + 1 || stepIndex >= steps.length) return;
     if (!finishedStep || finishedStep.kind !== 'work' || finishedStep.setNo !== finishedStep.setsTotal) return;
-    const key = `${day}|${finishedStep.exercise.name}`;
-    if (!progress.done.includes(key)) progress.toggleDone(key);
+    completeExercise(finishedStep.exercise);
     // Runs only when the step index changes, so the progress hook is read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepIndex]);
@@ -436,7 +445,7 @@ export function WorkoutPlayerScreen() {
   }
 
   // The first exercise still to do, shown on the get-ready step.
-  const firstPending = sessionDone ? exercises.find((e) => !sessionDone.has(`${day}|${e.name}`)) ?? null : exercises[0] ?? null;
+  const firstPending = sessionDone ? exercises.find((e) => !sessionDone.has(`${day}|${e.name}`) && !e.saved_to_cloud) ?? null : exercises.find((e) => !e.saved_to_cloud) ?? null;
 
   const minutes = Math.floor(remaining / 60);
   const seconds = String(remaining % 60).padStart(2, '0');
@@ -471,27 +480,43 @@ export function WorkoutPlayerScreen() {
         ) : step?.kind === 'ready' && hasSteps ? (
           <ReadyPanel exercise={firstPending}seconds={remaining} total={READY_SECONDS} />
         ) : step?.kind === 'rest' ? (
-          <View style={s.center}>
-            <Text style={s.kicker}>Rest</Text>
-            <Countdown label={clock} seconds={remaining} total={stepTotal} />
-            <Text style={s.caption}>Next: {step.next}</Text>
+          <View style={s.workBlock}>
+            <Text style={s.exerciseLabel}>Rest</Text>
+            <View style={s.center}>
+              <Countdown label={clock} seconds={remaining} total={stepTotal} />
+            </View>
+            <View style={s.nextCard}>
+              <Text style={s.statLabel}>Next up</Text>
+              <Text style={s.nextName}>{step.next}</Text>
+            </View>
           </View>
         ) : step?.kind === 'work' ? (
-          <View style={s.center}>
-            <ExercisePreview exercise={shownExercise} style={s.pictureWrap} />
-            <View style={s.titleRow}>
-              <Text style={[s.title, s.titleText]}>{step.exercise.name}</Text>
+          <View style={s.workBlock}>
+            <ExercisePreview exercise={shownExercise} style={s.workPicture} />
+            <View style={s.nameRow}>
+              <View style={s.nameBlock}>
+                <Text style={s.exerciseLabel}>{`Exercise ${step.index + 1} of ${step.total}`}</Text>
+                <Text style={s.exerciseName}>{step.exercise.name}</Text>
+              </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Exercise information" hitSlop={10} onPress={() => { setReadMessage(null); setInfoOpen(true); }} style={({ pressed }) => [s.infoIcon, pressed && s.pressed]}>
                 <Ionicons name="information-circle-outline" size={22} color={t.ink} />
               </Pressable>
             </View>
+            <View style={s.statRow}>
+              <View style={s.stat}>
+                <Text style={s.statLabel}>Set</Text>
+                <Text style={s.statValue}>{`${step.setNo} of ${step.setsTotal}`}</Text>
+              </View>
+              <View style={s.stat}>
+                <Text style={s.statLabel}>{step.seconds !== null ? 'Hold' : 'Reps'}</Text>
+                <Text style={s.statValue}>{step.seconds !== null ? `${step.seconds} s` : step.exercise.reps ?? 'Do the reps'}</Text>
+              </View>
+            </View>
             {step.seconds !== null ? (
-              <Countdown label={clock} seconds={remaining} total={stepTotal} />
-            ) : (
-              <Text style={s.big}>{step.exercise.reps ? `${step.exercise.reps} reps` : 'Do the reps'}</Text>
-            )}
-            <Text style={s.setLine}>{`Set ${step.setNo} of ${step.setsTotal}`}</Text>
-            <Text style={s.caption}>{`Exercise ${step.index + 1} of ${step.total}`}</Text>
+              <View style={s.center}>
+                <Countdown label={clock} seconds={remaining} total={stepTotal} />
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -748,6 +773,18 @@ function makeStyles(t: FitMeTokens) {
     big: { fontFamily: Font.bold, fontSize: 48, lineHeight: 54, color: t.ink, marginVertical: 24 },
     countNum: { position: 'absolute', fontFamily: Font.bold, fontSize: 36, lineHeight: 42, color: t.ink },
     caption: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: t.inkMuted, textAlign: 'center' },
+    workBlock: { width: '100%', gap: FIT_ME_SPACE.md },
+    workPicture: { width: '100%', height: 200, borderRadius: FIT_ME_RADIUS.card, borderWidth: 1, borderColor: t.borderSoft, backgroundColor: t.surfaceCard },
+    exerciseLabel: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18, color: t.inkMuted },
+    exerciseName: { fontFamily: Font.bold, fontSize: 26, lineHeight: 32, color: t.ink },
+    nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    nameBlock: { flex: 1, gap: 4 },
+    statRow: { flexDirection: 'row', gap: 12 },
+    stat: { flex: 1, gap: 4, padding: 14, borderRadius: FIT_ME_RADIUS.card, borderWidth: 1, borderColor: t.borderSoft, backgroundColor: t.surfaceCard },
+    statLabel: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18, color: t.inkMuted },
+    statValue: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: t.ink },
+    nextCard: { width: '100%', gap: 4, padding: 14, borderRadius: FIT_ME_RADIUS.card, borderWidth: 1, borderColor: t.borderSoft, backgroundColor: t.surfaceCard },
+    nextName: { fontFamily: Font.semibold, fontSize: 17, lineHeight: 22, color: t.ink },
     setLine: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: t.ink, textAlign: 'center', marginTop: 8 },
     doneMark: {
       width: 120,

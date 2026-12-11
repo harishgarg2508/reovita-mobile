@@ -11,6 +11,8 @@ export type FitnessGoal = 'general_fitness' | 'mobility' | 'gentle_conditioning'
 
 export interface TimetableExercise {
   exercise_id: string | null;
+  // True when the server holds this exercise as done for the day.
+  saved_to_cloud?: boolean;
   name: string;
   source: 'free-exercise-db' | 'repdb' | string;
   primary_muscles: string[];
@@ -52,6 +54,8 @@ export interface TimetableWeek {
 export interface TimetableDayDetail extends TimetableDay {
   exercises: TimetableExercise[];
   disclaimer: string;
+  // What the sync line says for this day (the server decides the text).
+  sync?: { status: 'empty' | 'needs_values' | 'saved'; saved_count: number; missing_values_count: number; message: string };
 }
 
 export interface FitnessCategory {
@@ -88,14 +92,32 @@ export interface ExerciseLog {
   reps_done: number | null;
 }
 
-export async function saveDayCompletion(dayName: string, exerciseIds: string[], logs?: ExerciseLog[]): Promise<void> {
-  await api.post(`/v1/timetable/days/${encodeURIComponent(dayName)}/complete`, { exercise_ids: exerciseIds, ...(logs ? { logs } : {}) });
+// Returns the exercise ids the server now holds for the day.
+export async function saveDayCompletion(dayName: string, exerciseIds: string[], logs?: ExerciseLog[]): Promise<string[]> {
+  const { data } = await api.post<{ saved_exercise_ids: string[] }>(`/v1/timetable/days/${encodeURIComponent(dayName)}/complete`, { exercise_ids: exerciseIds, ...(logs ? { logs } : {}) });
+  return data.saved_exercise_ids;
 }
 
 // One day with its exercises, fetched for a day name. Shared with useTimetableDay through the same cache key.
 export async function fetchTimetableDay(dayName: string): Promise<TimetableDayDetail> {
   const { data } = await api.get<TimetableDayDetail>(`/v1/timetable/days/${encodeURIComponent(dayName)}`);
   return data;
+}
+
+export interface TimetableHistory {
+  days: { date: string; exercises: { name: string; sets_done: number | null; reps_done: number | null }[] }[];
+}
+
+// The exercise logs the server holds, by day, newest first.
+export function useTimetableHistory() {
+  return useQuery({
+    queryKey: ['timetable', 'history'] as const,
+    queryFn: async (): Promise<TimetableHistory> => {
+      const { data } = await api.get<TimetableHistory>('/v1/timetable/history');
+      return data;
+    },
+    staleTime: 0,
+  });
 }
 
 // The exercises of one day, fetched when the day is chosen. Nothing is fetched until a day name is given.

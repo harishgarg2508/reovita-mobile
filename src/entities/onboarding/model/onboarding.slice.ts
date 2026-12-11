@@ -52,6 +52,8 @@ export interface HistoryDraft {
   libraryPicks: LibraryPick[];
   // Who confirmed each condition, keyed by its item key: a coded tag (diabetes), 'other' or 'lib:<code>'. A key with no value is self-reported.
   verifications: Partial<Record<string, ConditionVerification>>;
+  // Age when each condition started, keyed like verifications. A key with no value is not given.
+  ages?: Partial<Record<string, number | null>>;
   medications: MedicationDraft[];
   // "I don't take any medicines": the person said the list is empty on purpose. Kept in memory with the list, never written to the device.
   noMedications: boolean;

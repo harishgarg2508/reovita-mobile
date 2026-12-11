@@ -49,7 +49,7 @@ export function basicsFromSaved(saved: Saved): Partial<BasicsDraft> {
 }
 
 export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
-  const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string; library_name?: string | null }[] | undefined) ?? [];
+  const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string; age_at_onset?: number | null; library_name?: string | null }[] | undefined) ?? [];
   const family =
     (saved.family_history as
       | {
@@ -99,6 +99,7 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
     otherText: other,
     libraryPicks,
     verifications,
+    ages: Object.fromEntries(conditions.map((c) => [c.tag, c.age_at_onset ?? null])),
     // Rows come back with the id and ingredients the server holds, so a save updates them instead of adding copies.
     // A row from an older response without an id gets a new one, and is saved as a new medicine.
     medications: medications

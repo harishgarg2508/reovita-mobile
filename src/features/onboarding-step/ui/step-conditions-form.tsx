@@ -95,6 +95,7 @@ export function StepConditionsForm({
   // Approved library conditions picked by the person, each saved as its own item. Drafts from before this had none.
   const libraryPicks = draft.libraryPicks ?? [];
   const verifications = draft.verifications ?? {};
+  const ages = draft.ages ?? {};
   const selectedMeds = draft.medications;
   const fatherConditions = draft.father;
   const motherConditions = draft.mother;
@@ -146,15 +147,15 @@ export function StepConditionsForm({
     // Each condition is one item with its own confirmation: a coded chip by its tag, a library pick as lib:<code>.
     // The typed names go together in one 'other' item, and only while the Other chip is selected.
     const confirmedAs = (key: string) => verifications[key] ?? 'self_reported';
-    const conditionItems: { tag: string; free_text?: string; verification: ConditionVerification }[] = [
+    const conditionItems: { tag: string; free_text?: string; verification: ConditionVerification; age_at_onset: number | null }[] = [
       ...selectedConditions
         .map((label) => CONDITION_TAG[label])
         .filter((tag): tag is (typeof CONDITION_TAG)[string] => Boolean(tag))
-        .map((tag) => ({ tag, verification: confirmedAs(tag) })),
-      ...libraryPicks.map((pick) => ({ tag: `lib:${pick.code}`, verification: confirmedAs(`lib:${pick.code}`) })),
+        .map((tag) => ({ tag, verification: confirmedAs(tag), age_at_onset: ages[tag] ?? null })),
+      ...libraryPicks.map((pick) => ({ tag: `lib:${pick.code}`, verification: confirmedAs(`lib:${pick.code}`), age_at_onset: ages[`lib:${pick.code}`] ?? null })),
     ];
     if (otherSelected && otherText.trim().length > 0) {
-      conditionItems.push({ tag: 'other', free_text: otherText.trim(), verification: confirmedAs('other') });
+      conditionItems.push({ tag: 'other', free_text: otherText.trim(), verification: confirmedAs('other'), age_at_onset: ages['other'] ?? null });
     }
 
     onChange({
@@ -438,6 +439,18 @@ export function StepConditionsForm({
                     );
                   })}
                 </View>
+                <TextInput
+                  value={ages[item.key] == null ? '' : String(ages[item.key])}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/[^0-9]/g, '').slice(0, 3);
+                    patchDraft({ ages: { ...ages, [item.key]: digits === '' ? null : Math.min(Number(digits), 120) } });
+                  }}
+                  keyboardType="number-pad"
+                  placeholder="Age when it started (optional)"
+                  placeholderTextColor={colors.placeholder}
+                  accessibilityLabel={`Age when ${item.label} started`}
+                  style={styles.ageInput}
+                />
               </View>
             );
           })}
@@ -926,6 +939,7 @@ const createStyles = (colors: FormColors) =>
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
+  ageInput: { height: 42, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   confirmName: {
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 15,
