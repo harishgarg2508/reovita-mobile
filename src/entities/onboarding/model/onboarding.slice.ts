@@ -33,6 +33,8 @@ export type RelationAnswerStatus = 'no_known_history' | 'unknown' | 'prefer_not_
 export interface FamilyDetailDraft {
   certainty: FamilyCertainty | null;
   age: string;
+  // Only for a condition picked from the library: its name, shown on the card.
+  name?: string;
 }
 
 export interface HistoryDraft {

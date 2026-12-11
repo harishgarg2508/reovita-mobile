@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  Linking,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -12,9 +16,17 @@ import { tapSelection } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
-import { FAMILY_CONDITION_LABELS, FAMILY_CONDITION_OPTIONS, FAMILY_TAG_BY_LABEL } from '../model/family-conditions';
-import { matchConditionLabels } from '../model/condition-search';
-import { useConditionSearch } from '../model/use-condition-search';
+import {
+  FAMILY_CONDITION_LABELS,
+  FAMILY_TAG_BY_LABEL,
+  familyLibraryCode,
+  familyLibraryLabel,
+  familyTypedLabel,
+  familyTypedText,
+  isFamilyLibraryLabel,
+  isFamilyTypedLabel,
+} from '../model/family-conditions';
+import { libraryPickName, useConditionLibrary, type ConditionLibraryItem } from '../model/use-condition-library';
 import { useDebouncedValue } from '@shared/lib/use-debounced-value';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
@@ -92,21 +104,36 @@ export function StepConditionsForm({
   // The Other field and its chips are shown only while the Other chip is selected.
   const otherSelected = selectedConditions.includes(OTHER_LABEL);
   const [activeFamilyRelation, setActiveFamilyRelation] = useState<'father' | 'mother' | 'sibling' | 'wife' | null>(null);
+  const [familySearch, setFamilySearch] = useState('');
+  // The list of conditions opens when the search is tapped, and closes when the drawer closes.
+  const [familyListOpen, setFamilyListOpen] = useState(false);
+  // The info sheet lists every approved entry in the library, with the family question asked for it, paged as the person scrolls.
+  const [libraryInfoOpen, setLibraryInfoOpen] = useState(false);
+  const libraryAll = useConditionLibrary('');
+  const { height: windowHeight } = useWindowDimensions();
 
   // Emit the payload whenever the saved draft changes (also on mount, to restore the step).
   useEffect(() => {
     // Only the server's family conditions are sent; 'None' and anything untracked are dropped.
     // Certainty and age are sent only when the person gave them; they are kept with the condition they describe.
+    // A library pick is sent as its approved code; the server keeps its name with it.
+    // A typed name is sent as free text under 'other'. The server keeps it as typed.
     const familyFor = (relation: string, labels: string[]) =>
-      labels
-        .map((label) => FAMILY_TAG_BY_LABEL[label])
-        .filter((tag): tag is string => Boolean(tag))
-        .map((condition) => {
-          const detail = familyDetails[`${relation}:${condition}`];
-          const certainty = detail?.certainty ?? undefined;
-          const age_at_onset = parseAge(detail?.age ?? '');
-          return { relation, condition, ...(certainty ? { certainty } : {}), ...(age_at_onset !== undefined ? { age_at_onset } : {}) };
-        });
+      labels.flatMap((label) => {
+        const isLibrary = isFamilyLibraryLabel(label);
+        const isTyped = isFamilyTypedLabel(label);
+        if (!isLibrary && !isTyped && !FAMILY_TAG_BY_LABEL[label]) return [];
+        const key = `${relation}:${isLibrary || isTyped ? label : FAMILY_TAG_BY_LABEL[label]}`;
+        const detail = familyDetails[key];
+        const certainty = detail?.certainty ?? undefined;
+        const age_at_onset = parseAge(detail?.age ?? '');
+        const target = isLibrary
+          ? { library_code: familyLibraryCode(label) }
+          : isTyped
+          ? { condition: 'other', free_text: familyTypedText(label) }
+          : { condition: FAMILY_TAG_BY_LABEL[label] };
+        return [{ relation, ...target, ...(certainty ? { certainty } : {}), ...(age_at_onset !== undefined ? { age_at_onset } : {}) }];
+      });
     const familyItems = [
       ...familyFor('father', fatherConditions),
       ...familyFor('mother', motherConditions),
@@ -158,8 +185,8 @@ export function StepConditionsForm({
   const [searchOpen, setSearchOpen] = useState(false);
   // The search waits for typing to pause, then asks the server. The local words stand in while it loads or if it fails.
   const debouncedQuery = useDebouncedValue(conditionQuery, 300);
-  const conditionSearch = useConditionSearch(debouncedQuery);
-  const extraMatches = ['None'].filter((label) => label.toLowerCase().startsWith(debouncedQuery.trim().toLowerCase()) && debouncedQuery.trim().length >= 2);
+  // The list is the server's condition library: all entries when the box is empty, otherwise the entries whose name matches.
+  const libraryList = useConditionLibrary(debouncedQuery);
   // Each condition picked from search is a chip. Other shows as its typed names, one chip each; removing one removes just that name.
   const otherItems = otherText.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
   const selectedChips: { key: string; label: string; onRemove: () => void }[] = [
@@ -174,11 +201,23 @@ export function StepConditionsForm({
         }))
       : []),
   ];
-  const conditionMatches = [
-    ...(conditionSearch.data ? conditionSearch.data.map((item) => item.label) : matchConditionLabels(debouncedQuery)),
-    ...extraMatches,
-  ];
-  const conditionSearching = conditionQuery.trim().length >= 2 && (debouncedQuery.trim() !== conditionQuery.trim() || conditionSearch.isFetching);
+  const libraryMatches: ConditionLibraryItem[] = libraryList.data ?? [];
+  const librarySearching = debouncedQuery.trim() !== conditionQuery.trim() || libraryList.isFetching;
+
+  // A picked entry is saved as an Other name. Picking it again removes it. The Other text is kept under its length limit.
+  const pickLibraryEntry = (entry: ConditionLibraryItem) => {
+    tapSelection();
+    const name = libraryPickName(entry);
+    if (otherItems.includes(name)) {
+      patchDraft({ otherText: otherItems.filter((part) => part !== name).join(', ') });
+      return;
+    }
+    const joined = otherItems.length > 0 ? `${otherItems.join(', ')}, ${name}` : name;
+    if (joined.length > OTHER_TEXT_MAX) return;
+    const withoutNone = selectedConditions.filter((c) => c !== 'None');
+    const nextConditions = withoutNone.includes(OTHER_LABEL) ? withoutNone : [...withoutNone, OTHER_LABEL];
+    patchDraft({ conditions: nextConditions, otherText: joined });
+  };
 
   const toggleCondition = (item: string) => {
     tapSelection();
@@ -197,15 +236,43 @@ export function StepConditionsForm({
     }
   };
 
-  const toggleFamilyCondition = (cond: string) => {
+  // The family sheet: the search finds the conditions from the library list. Each selected condition shows its optional
+  // answer (how sure, and the age it started) below the results. "No history" is set on the relative's card instead.
+  const familyQuery = familySearch.trim().toLowerCase();
+  const familyListVisible = familyListOpen || familyQuery.length >= 2;
+  // One row per condition a relative has: a coded condition by its label, a library pick by its name.
+  const relationRows = (relationKey: string, labels: string[]) =>
+    labels.flatMap((label) => {
+      if (isFamilyLibraryLabel(label)) {
+        const key = `${relationKey}:${label}`;
+        return [{ key, label: familyDetails[key]?.name ?? familyLibraryCode(label) }];
+      }
+      if (isFamilyTypedLabel(label)) {
+        const key = `${relationKey}:${label}`;
+        return [{ key, label: familyDetails[key]?.name ?? familyTypedText(label) }];
+      }
+      const tag = FAMILY_TAG_BY_LABEL[label];
+      return tag ? [{ key: `${relationKey}:${tag}`, label: FAMILY_CONDITION_LABELS[tag] ?? tag }] : [];
+    });
+  // The library search in the family sheet: the same approved list as Conditions, used once the person types two letters.
+  const debouncedFamilySearch = useDebouncedValue(familySearch, 300);
+  const familyLibrary = useConditionLibrary(debouncedFamilySearch);
+  // Closing the drawer also closes the list, so it opens closed the next time.
+  const closeFamilyDrawer = () => {
+    setActiveFamilyRelation(null);
+    setFamilyListOpen(false);
+  };
+  const familyLibraryMatches: ConditionLibraryItem[] = familyListVisible ? (familyLibrary.data ?? []) : [];
+  // Picking a library entry adds it to the relative as 'lib:<code>', with its name kept beside its answer. Picking it again removes it.
+  // Adds the name the person typed for the relative, saved as their own condition ('other' with that text).
+  const addFamilyTyped = (text: string) => {
+    if (activeFamilyRelation === null || text.length === 0) return;
     tapSelection();
-    if (activeFamilyRelation === null) return;
+    const label = familyTypedLabel(text);
     const current = draft[activeFamilyRelation];
-    const next = current.includes(cond)
-      ? current.filter((c) => c !== cond)
-      : cond === 'None'
-      ? ['None']
-      : [...current.filter((c) => c !== 'None'), cond];
+    if (current.includes(label)) return;
+    const next = [...current.filter((c) => c !== 'None'), label];
+    const key = `${activeFamilyRelation}:${label}`;
     const patch: Partial<typeof draft> =
       activeFamilyRelation === 'father'
         ? { father: next }
@@ -214,14 +281,48 @@ export function StepConditionsForm({
         : activeFamilyRelation === 'sibling'
         ? { sibling: next }
         : { wife: next };
-    patchDraft(patch);
+    patchDraft({
+      ...patch,
+      family_details: { ...familyDetails, [key]: { certainty: null, age: '', name: text } },
+    });
+    setFamilySearch('');
+  };
+
+  const pickFamilyLibrary = (entry: ConditionLibraryItem) => {
+    if (activeFamilyRelation === null) return;
+    tapSelection();
+    const label = familyLibraryLabel(entry.code);
+    const current = draft[activeFamilyRelation];
+    const next = current.includes(label) ? current.filter((c) => c !== label) : [...current.filter((c) => c !== 'None'), label];
+    const key = `${activeFamilyRelation}:${label}`;
+    const patch: Partial<typeof draft> =
+      activeFamilyRelation === 'father'
+        ? { father: next }
+        : activeFamilyRelation === 'mother'
+        ? { mother: next }
+        : activeFamilyRelation === 'sibling'
+        ? { sibling: next }
+        : { wife: next };
+    patchDraft({
+      ...patch,
+      family_details: { ...familyDetails, [key]: { certainty: familyDetails[key]?.certainty ?? null, age: familyDetails[key]?.age ?? '', name: entry.condition_name } },
+    });
   };
 
   return (
     <View style={styles.container}>
       {/* 1. Conditions Section */}
       <View style={[styles.section, missing.includes('conditions') && styles.blockError]} onLayout={(e) => onFieldLayout?.('conditions', e.nativeEvent.layout.y)}>
-        <Text style={styles.sectionLabel}>Conditions</Text>
+        <View style={styles.sectionLabelRow}>
+          <Text style={styles.sectionLabel}>Conditions</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="About the conditions list"
+            hitSlop={8}
+            onPress={() => setLibraryInfoOpen(true)}>
+            <Ionicons name="information-circle-outline" size={20} color={colors.muted} />
+          </Pressable>
+        </View>
         {/* Search: pick a match from the list; picked conditions appear below the search and can be tapped to remove. A phrase with no match can be kept as Other, in the person's own words. */}
         <View style={styles.searchBox}>
           <TextInput
@@ -232,32 +333,54 @@ export function StepConditionsForm({
             }}
             onFocus={() => setSearchOpen(true)}
             onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
-            placeholder="Search a condition, e.g. sugar or BP"
+            placeholder="Search a condition"
             placeholderTextColor={colors.placeholder}
             accessibilityLabel="Search a condition"
             style={styles.searchInput}
           />
-          {searchOpen && conditionQuery.trim().length >= 2 ? (
+          {searchOpen ? (
             <View style={styles.popover} accessibilityRole="menu">
-              {conditionMatches.map((label) => (
-                <Pressable
-                  key={label}
-                  accessibilityRole="menuitem"
-                  onPress={() => {
-                    toggleCondition(label);
-                    setConditionQuery('');
-                  }}
-                  style={styles.popoverRow}>
-                  <Text style={styles.popoverText}>{label}</Text>
-                  {selectedConditions.includes(label) ? <Ionicons name="checkmark" size={14} color={colors.accent} /> : null}
-                </Pressable>
-              ))}
-              {conditionSearching && conditionMatches.length === 0 ? (
+              <ScrollView
+                style={styles.popoverScroll}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                persistentScrollbar
+                scrollEventThrottle={100}
+                onScroll={({ nativeEvent }) => {
+                  const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
+                  const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+                  if (nearEnd && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
+                }}
+                // A short first page cannot be scrolled, so the next page is asked for straight away.
+                onContentSizeChange={(_, height) => {
+                  if (height < 264 && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
+                }}>
+                {libraryMatches.map((entry) => {
+                  const name = libraryPickName(entry);
+                  const picked = otherItems.includes(name);
+                  return (
+                    <Pressable
+                      key={entry.code}
+                      accessibilityRole="menuitem"
+                      accessibilityState={{ selected: picked }}
+                      onPress={() => {
+                        pickLibraryEntry(entry);
+                        setConditionQuery('');
+                      }}
+                      style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
+                      <Text style={[styles.popoverText, picked && styles.popoverTextPicked]}>{entry.condition_name}</Text>
+                      {picked ? <Ionicons name="checkmark" size={16} color={colors.onSoft} /> : null}
+                    </Pressable>
+                  );
+                })}
+                {libraryList.isFetchingNextPage ? <ActivityIndicator style={styles.listLoading} color={colors.accent} /> : null}
+              </ScrollView>
+              {librarySearching && libraryMatches.length === 0 ? (
                 <View style={styles.popoverRow}>
                   <Text style={styles.popoverText}>Searching…</Text>
                 </View>
               ) : null}
-              {conditionMatches.length === 0 && !conditionSearching ? (
+              {libraryMatches.length === 0 && !librarySearching && conditionQuery.trim().length >= 2 ? (
                 <Pressable
                   accessibilityRole="menuitem"
                   onPress={() => {
@@ -328,6 +451,44 @@ export function StepConditionsForm({
         />
       </View>
 
+      <BottomSheet visible={libraryInfoOpen} onClose={() => setLibraryInfoOpen(false)}>
+        <ScrollView
+          style={{ maxHeight: windowHeight * 0.7 }}
+          contentContainerStyle={styles.libraryInfoContent}
+          showsVerticalScrollIndicator
+          nestedScrollEnabled
+          onScroll={({ nativeEvent }) => {
+            const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
+            const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+            if (nearEnd && libraryAll.hasNextPage && !libraryAll.isFetchingNextPage) void libraryAll.fetchNextPage();
+          }}
+          // A first page shorter than the sheet cannot be scrolled, so the next page is asked for straight away.
+          onContentSizeChange={(_, height) => {
+            if (height < windowHeight * 0.7 && libraryAll.hasNextPage && !libraryAll.isFetchingNextPage) void libraryAll.fetchNextPage();
+          }}
+          scrollEventThrottle={100}>
+          {libraryAll.isError ? <Text style={[styles.libraryInfoText, { color: colors.muted }]}>The list could not be loaded. Try again later.</Text> : null}
+          {libraryAll.data === undefined && !libraryAll.isError ? <Text style={[styles.libraryInfoText, { color: colors.muted }]}>Loading…</Text> : null}
+          {libraryAll.data?.map((entry) => (
+            <View key={entry.code} style={styles.libraryInfoRow}>
+              <Text style={[styles.libraryInfoName, { color: colors.text }]}>{entry.condition_name}</Text>
+              <Text style={[styles.libraryInfoText, { color: colors.muted }]}>
+                {entry.description ?? 'No summary yet.'}
+              </Text>
+              {entry.description_source ? (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Read more about ${entry.condition_name} on the source page`}
+                  onPress={() => void Linking.openURL(entry.description_source as string)}>
+                  <Text style={[styles.libraryInfoSource, { color: colors.accent }]}>Read more on the source page</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          {libraryAll.isFetchingNextPage ? <ActivityIndicator style={styles.listLoading} color={colors.accent} /> : null}
+        </ScrollView>
+      </BottomSheet>
+
       {/* 4. Family Section: one card per relative, with its conditions, its answer and the details of each condition */}
       <View style={styles.section} onLayout={(e) => onFieldLayout?.('family', e.nativeEvent.layout.y)}>
         <Text style={styles.sectionLabel}>Family medical history</Text>
@@ -336,10 +497,7 @@ export function StepConditionsForm({
         </Text>
         <View style={styles.familyStack}>
           {RELATIONS.map((r) => {
-            const conditions = draft[r.key]
-              .map((label) => FAMILY_TAG_BY_LABEL[label])
-              .filter((tag): tag is string => Boolean(tag))
-              .map((tag) => ({ key: `${r.key}:${tag}`, label: FAMILY_CONDITION_LABELS[tag] ?? tag }));
+            const conditions = relationRows(r.key, draft[r.key]);
             return (
               <FamilyRelationCard
                 key={r.key}
@@ -347,7 +505,10 @@ export function StepConditionsForm({
                 conditions={conditions}
                 details={familyDetails}
                 answer={relationAnswers[r.key] ?? null}
-                onOpen={() => setActiveFamilyRelation(r.key)}
+                onOpen={() => {
+                  setFamilySearch('');
+                  setActiveFamilyRelation(r.key);
+                }}
                 onAnswer={(status) => patchDraft({ relation_answers: { ...relationAnswers, [r.key]: status } })}
                 onDetail={(key, patch) =>
                   patchDraft({
@@ -360,59 +521,87 @@ export function StepConditionsForm({
         </View>
       </View>
 
-      <BottomSheet visible={activeFamilyRelation !== null} onClose={() => setActiveFamilyRelation(null)}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {activeFamilyRelation === 'father'
-                  ? 'Father\'s Health'
-                  : activeFamilyRelation === 'mother'
-                  ? 'Mother\'s Health'
-                  : activeFamilyRelation === 'wife'
-                  ? "Wife's Health"
-                  : 'Sibling(s) Health'}
-              </Text>
-              <Pressable
-                onPress={() => setActiveFamilyRelation(null)}
-                hitSlop={8}
-                style={styles.modalCloseBtn}>
-                <Ionicons name="close" size={20} color={colors.text} />
-              </Pressable>
-            </View>
-
-            <View style={styles.modalChipsWrap}>
-              {FAMILY_CONDITION_OPTIONS.map((cond) => {
-                const currentList =
-                  activeFamilyRelation === 'father'
-                    ? fatherConditions
-                    : activeFamilyRelation === 'mother'
-                    ? motherConditions
-                    : activeFamilyRelation === 'wife'
-                    ? wifeConditions
-                    : siblingConditions;
-                const isSelected = currentList.includes(cond);
-                return (
-                  <Pressable
-                    key={cond}
-                    onPress={() => toggleFamilyCondition(cond)}
-                    style={[styles.modalChip, isSelected && styles.modalChipSelected]}>
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={13} color={colors.onSoft} style={styles.chipCheck} />
-                    )}
-                    <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                      {cond}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Pressable
-              onPress={() => setActiveFamilyRelation(null)}
-              style={styles.modalDoneBtn}>
-              <Text style={styles.modalDoneBtnText}>Done</Text>
+      <BottomSheet visible={activeFamilyRelation !== null} onClose={() => closeFamilyDrawer()} swipeToClose={false}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>
+              {activeFamilyRelation === 'father'
+                ? "Father's Health"
+                : activeFamilyRelation === 'mother'
+                ? "Mother's Health"
+                : activeFamilyRelation === 'wife'
+                ? "Wife's Health"
+                : 'Sibling(s) Health'}
+            </Text>
+            <Pressable onPress={() => closeFamilyDrawer()} hitSlop={8} style={styles.modalCloseBtn}>
+              <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
+
+          <TextInput
+            value={familySearch}
+            onChangeText={setFamilySearch}
+            onFocus={() => setFamilyListOpen(true)}
+            placeholder="Search a condition"
+            placeholderTextColor={colors.placeholder}
+            accessibilityLabel="Search family conditions"
+            style={styles.searchInput}
+          />
+
+          <ScrollView
+            style={{ maxHeight: windowHeight * 0.52 }}
+            contentContainerStyle={styles.sheetBody}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator>
+            {familyListVisible ? (
+              <View style={styles.resultsBox}>
+                <ScrollView
+                  style={{ maxHeight: 220 }}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  scrollEventThrottle={100}
+                  onScroll={({ nativeEvent }) => {
+                    const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
+                    const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+                    if (nearEnd && familyLibrary.hasNextPage && !familyLibrary.isFetchingNextPage) void familyLibrary.fetchNextPage();
+                  }}
+                  onContentSizeChange={(_, height) => {
+                    if (height < 220 && familyLibrary.hasNextPage && !familyLibrary.isFetchingNextPage) void familyLibrary.fetchNextPage();
+                  }}>
+                  {familyLibraryMatches.map((entry) => {
+                    const picked = activeFamilyRelation !== null && draft[activeFamilyRelation].includes(familyLibraryLabel(entry.code));
+                    return (
+                      <Pressable
+                        key={entry.code}
+                        accessibilityRole="menuitem"
+                        accessibilityState={{ selected: picked }}
+                        onPress={() => pickFamilyLibrary(entry)}
+                        style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
+                        <Text style={[styles.popoverText, picked && styles.popoverTextPicked]}>{entry.condition_name}</Text>
+                        {picked ? <Ionicons name="checkmark" size={16} color={colors.onSoft} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                  {familyLibraryMatches.length === 0 && !familyLibrary.isFetching && familyQuery.length > 0 ? (
+                    <Pressable
+                      accessibilityRole="menuitem"
+                      onPress={() => addFamilyTyped(familySearch.trim().slice(0, 200))}
+                      style={styles.popoverRow}>
+                      <Text style={styles.popoverText}>Add &quot;{familySearch.trim()}&quot; as Other</Text>
+                    </Pressable>
+                  ) : null}
+                  {familyLibrary.isFetchingNextPage ? <ActivityIndicator style={styles.listLoading} color={colors.accent} /> : null}
+                </ScrollView>
+              </View>
+            ) : null}
+
+          </ScrollView>
+
+          <Pressable onPress={() => closeFamilyDrawer()} style={styles.modalDoneBtn}>
+            <Text style={styles.modalDoneBtnText}>Done</Text>
+          </Pressable>
+        </View>
       </BottomSheet>
     </View>
   );
@@ -441,9 +630,21 @@ const createStyles = (colors: FormColors) =>
   },
   searchBox: { gap: 8, zIndex: 20 },
   familyStack: { gap: 12 },
-  popover: { position: 'absolute', top: 48, left: 0, right: 0, zIndex: 30, elevation: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 8 },
-  popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
+  // The list sits in the flow under the search box, so the content below it moves down instead of being painted over.
+  popover: { marginTop: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
+  sectionLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  libraryInfoContent: { gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
+  libraryInfoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 17 },
+  libraryInfoText: { fontFamily: 'Poppins_400Regular', fontSize: 14, lineHeight: 21 },
+  libraryInfoRow: { gap: 4, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  libraryInfoName: { fontFamily: 'Poppins_500Medium', fontSize: 15 },
+  libraryInfoSource: { fontFamily: 'Poppins_500Medium', fontSize: 13, paddingVertical: 6 },
+  popoverScroll: { maxHeight: 264 },
+  popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 8 },
+  popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 16, color: colors.text },
+  // A picked entry fills its whole row, not just a tick at the end.
+  popoverRowPicked: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
+  popoverTextPicked: { fontFamily: 'Poppins_500Medium', color: colors.onSoft },
   searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   chip: {
     flexDirection: 'row',
@@ -690,6 +891,30 @@ const createStyles = (colors: FormColors) =>
   },
   modalContent: {
     gap: 16,
+  },
+  sheetBody: {
+    gap: 16,
+    paddingBottom: 4,
+  },
+  resultsBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    overflow: 'hidden',
+  },
+  listLoading: {
+    paddingVertical: 12,
+  },
+  drawerLabel: {
+    fontFamily: 'Poppins_500Medium',
+    fontSize: 13,
+    color: colors.onSoft,
+  },
+  sectionHint: {
+    fontFamily: 'Poppins_400Regular',
+    fontSize: 13,
+    color: colors.muted,
   },
   modalChipsWrap: {
     flexDirection: 'row',

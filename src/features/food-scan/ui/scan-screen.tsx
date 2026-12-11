@@ -3,11 +3,12 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
+import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { useActiveConsent, useGrantConsentType } from '@entities/consent';
@@ -69,6 +70,8 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   const [error, setError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [deleting, setDeleting] = useState<FoodScanView | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const { height: windowHeight } = useWindowDimensions();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
@@ -156,15 +159,19 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
         <Text style={[styles.title, { color: p.text }]}>{copy.title}</Text>
-        {/* The clock opens every earlier scan of this kind, the same button as on Dietary guidance. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={kind === 'fridge' ? 'My earlier fridge scans' : 'My earlier meal scans'}
-          hitSlop={8}
-          onPress={() => router.push((kind === 'fridge' ? '/(app)/fridge-history' : '/(app)/meal-history') as Href)}
-          style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-          <Ionicons name="time-outline" size={19} color={p.text} />
-        </Pressable>
+        {/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}
+        {kind === 'meal' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="How this estimate is made"
+            hitSlop={8}
+            onPress={() => setInfoOpen(true)}
+            style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Ionicons name="information-circle-outline" size={20} color={p.text} />
+          </Pressable>
+        ) : (
+          <View style={styles.spacer} />
+        )}
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
@@ -256,6 +263,34 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
         ))}
       </ScrollView>
 
+      <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
+        <ScrollView
+          style={{ maxHeight: windowHeight * 0.7 }}
+          contentContainerStyle={styles.infoContent}
+          showsVerticalScrollIndicator
+          nestedScrollEnabled>
+          <Text style={[styles.infoTitle, { color: p.text }]}>How this estimate is made</Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            An AI model looks at your photo once and estimates what is on the plate. It does not weigh the food, and the photo does not tell it how much rice, oil or ghee you used.
+          </Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            Portions are judged from the size of the plate and bowl, compared with usual home servings in India. Hidden oil, ghee and sugar are assumed to be a normal home amount.
+          </Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            Calories, protein, carbohydrate and fat are given for each food it sees, and the app adds them up for the meal.
+          </Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            "How it sits in your day" compares the meal with about a quarter to a third of your daily calories, using your goal and diet type. Light, balanced or heavy is a rough guide. If your daily range is not known, it is shown as balanced unless the meal is very small or very large.
+          </Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            The confidence shows how sure the model is. Low means the portion was hard to judge, so check it yourself.
+          </Text>
+          <Text style={[styles.infoText, { color: p.muted }]}>
+            Use the numbers as a guide, not a measurement. For an exact count, weigh the food or use the label.
+          </Text>
+        </ScrollView>
+      </BottomSheet>
+
       <ConfirmDialog
         visible={deleting !== null}
         title="Delete this scan?"
@@ -306,4 +341,7 @@ const styles = StyleSheet.create({
   cameraAskText: { color: '#FFFFFF', fontSize: 15, textAlign: 'center' },
   shutter: { alignSelf: 'center', width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFFFF' },
+  infoContent: { gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
+  infoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 17 },
+  infoText: { fontSize: 14, lineHeight: 21 },
 });

@@ -16,6 +16,7 @@ export function BottomSheet({
   onClose,
   children,
   dragHandleOnly = false,
+  swipeToClose = true,
   flush = false,
   backgroundSlot,
   handleColor,
@@ -25,6 +26,8 @@ export function BottomSheet({
   children: ReactNode;
   // true: only the handle at the top drags the sheet closed, so a scrolling list inside it can be scrolled freely.
   dragHandleOnly?: boolean;
+  // false: the sheet can not be dragged closed. It closes with its own close control, the Done button or a tap outside. Use it when the sheet scrolls.
+  swipeToClose?: boolean;
   // true: no side or bottom padding and no gap, for content that draws its own edges (a post shown whole).
   flush?: boolean;
   // Optional background node rendered edge-to-edge behind the sheet (e.g. a soft gradient wash).
@@ -77,9 +80,9 @@ export function BottomSheet({
             { paddingBottom: bottom, maxHeight: SCREEN_HEIGHT * 0.92 },
             { transform: [{ translateY }] },
           ]}
-          {...(dragHandleOnly ? {} : panResponder.panHandlers)}>
+          {...(swipeToClose && !dragHandleOnly ? panResponder.panHandlers : {})}>
           {backgroundSlot}
-          <View style={styles.handleArea} {...(dragHandleOnly ? panResponder.panHandlers : {})}>
+          <View style={styles.handleArea} {...(swipeToClose && dragHandleOnly ? panResponder.panHandlers : {})}>
             <View style={[styles.handle, handleColor ? { backgroundColor: handleColor } : null]} />
           </View>
           {children}

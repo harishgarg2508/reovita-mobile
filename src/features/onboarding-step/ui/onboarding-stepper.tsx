@@ -151,6 +151,8 @@ export function OnboardingStepper({ step }: { step: number }) {
       <ScrollView
         ref={scrollRef}
         nestedScrollEnabled={true}
+        // A tap on a row in an open list must select it, not only close the keyboard.
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.container,

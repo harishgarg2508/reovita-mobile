@@ -2,11 +2,10 @@ import { useMutation } from '@tanstack/react-query';
 
 import { api, setAccessToken } from '@shared/api';
 import { getGoogleFirebaseIdToken } from '@shared/lib/google-firebase-token';
-import { saveRefreshToken } from '@shared/lib/secure-store';
 
 interface LoginResponse {
   success: boolean;
-  data: { codename: string; access_token: string; refresh_token: string };
+  data: { codename: string; access_token: string };
 }
 
 // The message shown on the login screen. Raw Firebase and network errors are never shown; they are mapped to a short line.
@@ -32,7 +31,6 @@ export function useGoogleSignIn() {
         reactivate: options?.reactivate === true,
       });
       setAccessToken(data.data.access_token);
-      await saveRefreshToken(data.data.refresh_token);
       return { codename: data.data.codename };
     },
   });

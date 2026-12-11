@@ -1,6 +1,6 @@
 import { newId } from '@shared/lib';
 import type { BasicsDraft, FamilyCertainty, HistoryDraft, LifestyleDraft, MedicationDraft, OnboardingSex, RelationAnswerStatus } from '@entities/onboarding';
-import { FAMILY_CONDITION_LABELS } from './family-conditions';
+import { FAMILY_CONDITION_LABELS, familyLibraryLabel, familyTypedLabel } from './family-conditions';
 import { OTHER_LABEL } from './other-conditions';
 
 // Turns the values the server saved for a step (GET /v1/onboarding/steps/{step}) into the shape the step
@@ -50,7 +50,18 @@ export function basicsFromSaved(saved: Saved): Partial<BasicsDraft> {
 
 export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   const conditions = (saved.conditions as { tag: string; free_text: string | null; verification?: string }[] | undefined) ?? [];
-  const family = (saved.family_history as { relation: string; condition: string; certainty?: string | null; age_at_onset?: number | null }[] | undefined) ?? [];
+  const family =
+    (saved.family_history as
+      | {
+          relation: string;
+          condition: string;
+          library_code?: string | null;
+          library_name?: string | null;
+          free_text?: string | null;
+          certainty?: string | null;
+          age_at_onset?: number | null;
+        }[]
+      | undefined) ?? [];
   const medications = (saved.medications as SavedMedication[] | undefined) ?? [];
 
   // Every tag becomes its chip label. The free text of 'other' holds the typed conditions; when there are any,
@@ -65,10 +76,14 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   if (conditionLabels.length === 0 && saved.conditions_answered === true) conditionLabels.push('None');
 
   // The server stores family conditions as tags (diabetes); the picker shows their labels (Diabetes).
+  // A library pick comes back with its code and name, and is kept under 'lib:<code>' like the picks made on this device.
+  // A typed name comes back as 'typed:<text>', kept the same way.
+  const familyKey = (f: { condition: string; library_code?: string | null; free_text?: string | null }) =>
+    f.library_code ? familyLibraryLabel(f.library_code) : f.free_text ? familyTypedLabel(f.free_text) : f.condition;
   const byRelation = (relation: string) =>
     family
       .filter((f) => f.relation === relation)
-      .map((f) => FAMILY_CONDITION_LABELS[f.condition])
+      .map((f) => (f.library_code ? familyLibraryLabel(f.library_code) : f.free_text ? familyTypedLabel(f.free_text) : FAMILY_CONDITION_LABELS[f.condition]))
       .filter((label): label is string => Boolean(label));
 
   return {
@@ -97,10 +112,11 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
     ),
     family_details: Object.fromEntries(
       family.map((f) => [
-        `${f.relation}:${f.condition}`,
+        `${f.relation}:${familyKey(f)}`,
         {
           certainty: (f.certainty as FamilyCertainty | null | undefined) ?? null,
           age: f.age_at_onset === null || f.age_at_onset === undefined ? '' : String(f.age_at_onset),
+          ...(f.library_code ? { name: f.library_name ?? f.library_code } : f.free_text ? { name: f.free_text } : {}),
         },
       ]),
     ),

@@ -4,14 +4,12 @@ import { Platform } from 'react-native';
 import { API_URL } from '../config/environment';
 import { getFirebaseAuth } from '../lib/firebase';
 import { isPhoneOffline } from '../lib/network-status';
-import { clearRefreshToken, getRefreshToken, saveRefreshToken } from '../lib/secure-store';
 import { getAccessToken, notifyUnauthorized, setAccessToken } from './auth-client';
 import { mapApiError } from './errors';
 
 interface SessionTokens {
   codename: string;
   access_token: string;
-  refresh_token: string;
 }
 
 // The only axios instance in the app. Import `api` from '@shared/api'.
@@ -52,7 +50,6 @@ async function signInFromFirebase(): Promise<SessionTokens | null> {
   try {
     const { data } = await plain.post<{ data: SessionTokens }>('/v1/auth/login', { id_token: idToken });
     setAccessToken(data.data.access_token);
-    if (Platform.OS !== 'web') await saveRefreshToken(data.data.refresh_token);
     return data.data;
   } catch (error) {
     const status = (error as AxiosError).response?.status;
@@ -61,36 +58,12 @@ async function signInFromFirebase(): Promise<SessionTokens | null> {
   }
 }
 
-// Exchanges the refresh token for a new access token (POST /v1/auth/refresh). Concurrent callers share one request.
-// Resolves to the new session, or to null when the user really has to sign in again.
-// It REJECTS when the server could not be asked (no network, a timeout, a server error): that is not a sign-out, the refresh
-// token is kept, and the next request tries again.
-//   - A phone sends the refresh token it keeps in secure storage.
-//   - The browser has no storage of its own for it: its refresh token is an HttpOnly cookie that goes with the request.
-// When the refresh token is missing or refused, the Firebase sign-in on the device is tried before giving up (signInFromFirebase).
-// The exception is a token the server saw used twice: that sign-in was ended on purpose, so it is not silently reopened.
+// Gives a new access token for the session that is still open. Access tokens do not expire and there is no refresh token: the
+// Firebase sign-in on the device is used to sign in again (signInFromFirebase). Concurrent callers share one request.
+// Resolves to the new session, or to null when the user really has to sign in again. It REJECTS when the server could not be asked.
 export function refreshSession(): Promise<SessionTokens | null> {
   if (!refreshing) {
-    refreshing = (async () => {
-      const stored = await getRefreshToken();
-      let reasonToStop = false;
-      if (stored || Platform.OS === 'web') {
-        try {
-          const { data } = await plain.post<{ data: SessionTokens }>('/v1/auth/refresh', stored ? { refresh_token: stored } : {});
-          setAccessToken(data.data.access_token);
-          if (stored || Platform.OS !== 'web') await saveRefreshToken(data.data.refresh_token);
-          return data.data;
-        } catch (error) {
-          const response = (error as AxiosError).response;
-          const status = response?.status;
-          // Only the server saying the token is no good ends this sign-in.
-          if (status !== 400 && status !== 401 && status !== 403) throw new Error('refresh_unavailable');
-          await clearRefreshToken();
-          reasonToStop = (response?.data as { error?: string } | undefined)?.error === 'refresh_token_reused';
-        }
-      }
-      return reasonToStop ? null : signInFromFirebase();
-    })().finally(() => {
+    refreshing = signInFromFirebase().finally(() => {
       refreshing = null;
     });
   }
