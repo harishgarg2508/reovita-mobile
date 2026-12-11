@@ -10,6 +10,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type ViewStyle,
 } from 'react-native';
 
 import { tapSelection } from '@shared/lib';
@@ -80,10 +81,13 @@ export function StepConditionsForm({
   onChange,
   missing = [],
   onFieldLayout,
+  onSearchOpenChange,
 }: {
   onChange: (value: HistoryInput | null) => void;
   missing?: string[];
   onFieldLayout?: (name: string, y: number) => void;
+  // Tells the screen when the search list is open, so the page can stop scrolling and the list keeps the scroll.
+  onSearchOpenChange?: (open: boolean) => void;
 }) {
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -191,6 +195,11 @@ export function StepConditionsForm({
   const [conditionQuery, setConditionQuery] = useState('');
   // The suggestion list is open only while the search box has focus. Blur closes it after a short delay, so a tap on a suggestion still lands.
   const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    onSearchOpenChange?.(searchOpen);
+    // Only the open state is reported; the callback is the screen's own setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen]);
   // The search waits for typing to pause, then asks the server. The local words stand in while it loads or if it fails.
   const debouncedQuery = useDebouncedValue(conditionQuery, 300);
   // The list is the server's condition library: all entries when the box is empty, otherwise the entries whose name matches.
@@ -575,7 +584,7 @@ export function StepConditionsForm({
             {familyListVisible ? (
               <View style={styles.resultsBox}>
                 <ScrollView
-                  style={{ maxHeight: 220 }}
+                  style={{ maxHeight: 220, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle}
                   nestedScrollEnabled
                   keyboardShouldPersistTaps="handled"
                   scrollEventThrottle={100}
@@ -662,7 +671,8 @@ const createStyles = (colors: FormColors) =>
   libraryInfoRow: { gap: 4, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   libraryInfoName: { fontFamily: 'Poppins_500Medium', fontSize: 15 },
   libraryInfoSource: { fontFamily: 'Poppins_500Medium', fontSize: 13, paddingVertical: 6 },
-  popoverScroll: { maxHeight: 264 },
+  // overscrollBehavior keeps a scroll inside the list on web and mobile browsers, so the page does not move with it.
+  popoverScroll: { maxHeight: 264, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle,
   popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 8 },
   popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 16, color: colors.text },
   // A picked entry fills its whole row, not just a tick at the end.

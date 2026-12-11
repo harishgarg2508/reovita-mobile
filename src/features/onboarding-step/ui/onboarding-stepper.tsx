@@ -44,6 +44,8 @@ export function OnboardingStepper({ step }: { step: number }) {
 
   const [basics, setBasics] = useState<BasicsInput | null>(null);
   const [history, setHistory] = useState<HistoryInput | null>(null);
+  // True while a condition search list is open: the page then stops scrolling, so the list gets the scroll.
+  const [listOpen, setListOpen] = useState(false);
   const [lifestyle, setLifestyle] = useState<LifestyleInput | null>(null);
   // Set on the first Continue press that finds missing fields, so they can be highlighted.
   const [attempted, setAttempted] = useState(false);
@@ -150,6 +152,7 @@ export function OnboardingStepper({ step }: { step: number }) {
     <View style={styles.screen}>
       <ScrollView
         ref={scrollRef}
+        scrollEnabled={!listOpen}
         nestedScrollEnabled={true}
         // A tap on a row in an open list must select it, not only close the keyboard.
         keyboardShouldPersistTaps="handled"
@@ -200,7 +203,7 @@ export function OnboardingStepper({ step }: { step: number }) {
         {/* Step Content */}
         <View style={styles.stepBody} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
           {step === 1 ? <StepIdentityForm onChange={setBasics} missing={shownMissing} onFieldLayout={onFieldLayout} /> : null}
-          {step === 2 ? <StepConditionsForm onChange={setHistory} missing={shownMissing} onFieldLayout={onFieldLayout} /> : null}
+          {step === 2 ? <StepConditionsForm onChange={setHistory} missing={shownMissing} onFieldLayout={onFieldLayout} onSearchOpenChange={setListOpen} /> : null}
           {step === 3 ? <StepLifestyleForm onChange={setLifestyle} missing={shownMissing} onFieldLayout={onFieldLayout} /> : null}
           {step === 4 ? (
             <StepReportPrompt
