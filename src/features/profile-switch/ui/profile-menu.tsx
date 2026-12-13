@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Alert } from 'react-native';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +8,7 @@ import {
   View,
 } from 'react-native';
 
+import { ConfirmDialog } from '@shared/ui';
 import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
 import { PremiumBadge, useSubscription } from '@entities/subscription';
 
@@ -37,19 +37,15 @@ export function ProfileMenu({
   const switchTo = useSwitchProfile();
   const unlink = useUnlinkProfile();
   const remove = useDeleteProfile();
-  // Asks before a family profile and all of its data are deleted. Only the account holder can do this, after signing in again.
-  function confirmDelete(subject_id: string, label: string) {
-    Alert.alert('Delete this profile?', `${label} and all of their data will be deleted. This cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(subject_id) },
-    ]);
-  }
-  // Asks before a linked account is taken off this account. Its own sign-in and data stay.
-  function confirmUnlink(subject_id: string, label: string) {
-    Alert.alert('Stop managing this account?', `${label} will no longer open from here. Their own sign-in, profile and data stay as they are.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Stop managing', style: 'destructive', onPress: () => unlink.mutate(subject_id) },
-    ]);
+  // The confirmation is the app's own dialog (ConfirmDialog), not the native alert, which does not show on the web.
+  // The action waits here until the person taps the confirm button.
+  const [pending, setPending] = useState<{ kind: 'unlink' | 'delete'; subject_id: string; label: string } | null>(null);
+  function confirmPending() {
+    if (!pending) return;
+    const { kind, subject_id } = pending;
+    setPending(null);
+    if (kind === 'unlink') unlink.mutate(subject_id);
+    else remove.mutate(subject_id);
   }
 
   return (
@@ -99,7 +95,7 @@ export function ProfileMenu({
             accessibilityRole="button"
             accessibilityLabel={`Stop managing ${profile.nickname ?? profile.codename}`}
             hitSlop={10}
-            onPress={() => confirmUnlink(profile.subject_id, profile.nickname ?? profile.codename)}
+            onPress={() => setPending({ kind: 'unlink', subject_id: profile.subject_id, label: profile.nickname ?? profile.codename })}
           >
             <Ionicons name="unlink-outline" size={18} color={p.muted} />
           </Pressable>
@@ -111,7 +107,7 @@ export function ProfileMenu({
             accessibilityLabel={`Delete ${profile.nickname ?? 'family member'}`}
             hitSlop={10}
             disabled={remove.isPending}
-            onPress={() => confirmDelete(profile.subject_id, profile.nickname ?? 'This family member')}
+            onPress={() => setPending({ kind: 'delete', subject_id: profile.subject_id, label: profile.nickname ?? 'This family member' })}
           >
             <Ionicons name="trash-outline" size={18} color={p.muted} />
           </Pressable>
@@ -131,6 +127,20 @@ export function ProfileMenu({
         <Text style={styles.addText}>Add profile</Text>
         {plan.locked ? <PremiumBadge /> : null}
       </Pressable>
+      <ConfirmDialog
+        visible={pending !== null}
+        title={pending?.kind === 'delete' ? 'Delete this profile?' : 'Stop managing this account?'}
+        message={
+          pending?.kind === 'delete'
+            ? `${pending.label} and all of their data will be deleted. This cannot be undone.`
+            : `${pending?.label ?? 'This profile'} will no longer open from here. Their own sign-in, profile and data stay as they are.`
+        }
+        confirmLabel={pending?.kind === 'delete' ? 'Delete' : 'Stop managing'}
+        destructive
+        busy={unlink.isPending || remove.isPending}
+        onConfirm={confirmPending}
+        onCancel={() => setPending(null)}
+      />
     </View>
   );
 }
