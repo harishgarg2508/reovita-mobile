@@ -33,9 +33,9 @@ let refreshing: Promise<SessionTokens | null> | null = null;
 async function signInFromFirebase(): Promise<SessionTokens | null> {
   const auth = getFirebaseAuth();
   if (!auth) return null;
-  // Firebase restores its saved sign-in a moment after start-up, so wait for that (not for long).
+  // Firebase restores its saved sign-in from the phone a moment after start-up. Wait for that, so a slow phone is not taken for signed out (which would show login).
   const ready = (auth as { authStateReady?: () => Promise<void> }).authStateReady?.();
-  if (ready) await Promise.race([ready, new Promise<void>((resolve) => setTimeout(resolve, 3000))]);
+  if (ready) await Promise.race([ready, new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
   const user = auth.currentUser;
   if (!user) return null;
 
@@ -61,6 +61,18 @@ async function signInFromFirebase(): Promise<SessionTokens | null> {
 // Gives a new access token for the session that is still open. Access tokens do not expire and there is no refresh token: the
 // Firebase sign-in on the device is used to sign in again (signInFromFirebase). Concurrent callers share one request.
 // Resolves to the new session, or to null when the user really has to sign in again. It REJECTS when the server could not be asked.
+// Web only: the HttpOnly cookie set at login still carries the session across a page reload. This asks the server with it, and never signs in
+// from Firebase. Null when the cookie is missing or refused. The plain client has no interceptors, so a refusal does not start a sign-in.
+export async function sessionFromCookie(): Promise<{ codename: string } | null> {
+  try {
+    const { data } = await plain.get<{ codename?: string; data?: { codename?: string } }>('/v1/auth/me');
+    const codename = data.data?.codename ?? data.codename;
+    return codename ? { codename } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function refreshSession(): Promise<SessionTokens | null> {
   if (!refreshing) {
     refreshing = signInFromFirebase().finally(() => {
