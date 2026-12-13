@@ -19,7 +19,7 @@ export const queryKeys = {
   },
   calendar: {
     root: ['calendar'] as const,
-    range: (from: string, to: string) => [...queryKeys.calendar.root, from, to] as const,
+    range: (from: string, to: string, filters?: object) => [...queryKeys.calendar.root, from, to, filters ?? null] as const,
   },
   report: {
     root: ['report'] as const,
