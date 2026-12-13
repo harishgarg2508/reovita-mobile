@@ -12,6 +12,7 @@ import { getGoogleIdTokenForLink, lastGoogleSignInErrorCode } from '@shared/lib/
 
 import {
   activateAccountProfile,
+  deleteAccountProfile,
   fetchAccountProfiles,
   fetchHolderEmail,
   linkAccountProfile,
@@ -145,6 +146,21 @@ export function useUnlinkProfile() {
     mutationFn: async (subject_id: string): Promise<boolean> => {
       if (!(await reauthenticateAccountHolder())) return false;
       await unlinkAccountProfile(subject_id);
+      return true;
+    },
+    onSuccess: (done) => {
+      if (done) void queryClient.invalidateQueries({ queryKey: ACCOUNT_PROFILES_KEY });
+    },
+  });
+}
+
+// Deletes a family profile and its data. The account holder signs in again first, as for adding one. Returns false when they close the chooser.
+export function useDeleteProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (subject_id: string): Promise<boolean> => {
+      if (!(await reauthenticateAccountHolder())) return false;
+      await deleteAccountProfile(subject_id);
       return true;
     },
     onSuccess: (done) => {

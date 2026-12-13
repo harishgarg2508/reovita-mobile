@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useCalendar, type CalendarItem, type CalendarKind } from '@entities/calendar';
+import { ALL_CALENDAR_FILTERS, useCalendar, type CalendarFilters, type CalendarItem, type CalendarKind } from '@entities/calendar';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
@@ -21,6 +21,16 @@ const KINDS: { kind: CalendarKind; label: string }[] = [
   { kind: 'fridge_scan', label: 'Fridge' },
   { kind: 'workout', label: 'Workout' },
   { kind: 'plan', label: 'Timetable' },
+];
+
+// The filter chips: each one shows or hides one kind on the calendar. The server does the filtering.
+const FILTER_CHIPS: { key: keyof CalendarFilters; kind: CalendarKind; label: string }[] = [
+  { key: 'report', kind: 'report', label: 'Reports' },
+  { key: 'measurement', kind: 'measurement', label: 'Readings' },
+  { key: 'meal', kind: 'meal_scan', label: 'Meals' },
+  { key: 'fridge', kind: 'fridge_scan', label: 'Fridge' },
+  { key: 'workout', kind: 'workout', label: 'Workouts' },
+  { key: 'timetable', kind: 'plan', label: 'Timetable' },
 ];
 
 function kindLabel(kind: CalendarKind): string {
@@ -57,9 +67,11 @@ export function CalendarScreen() {
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState(toDay(today));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [filters, setFilters] = useState<CalendarFilters>(ALL_CALENDAR_FILTERS);
+  const toggleFilter = (key: keyof CalendarFilters) => setFilters((current) => ({ ...current, [key]: !current[key] }));
 
   const range = monthRange(cursor.year, cursor.month);
-  const calendar = useCalendar(range.from, range.to);
+  const calendar = useCalendar(range.from, range.to, filters);
   const weeks = monthWeeks(cursor.year, cursor.month);
 
   const byDay = useMemo(() => {
@@ -126,6 +138,24 @@ export function CalendarScreen() {
             </Pressable>
           </View>
         </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {FILTER_CHIPS.map((chip) => {
+            const on = filters[chip.key];
+            return (
+              <Pressable
+                key={chip.key}
+                accessibilityRole="checkbox"
+                accessibilityLabel={chip.label}
+                accessibilityState={{ checked: on }}
+                onPress={() => toggleFilter(chip.key)}
+                style={[styles.chip, on && styles.chipOn]}>
+                <View style={[styles.dot, { backgroundColor: kindColor(chip.kind, colors) }, !on && styles.dotOff]} />
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>{chip.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         <View style={styles.card}>
           <View style={styles.weekRow}>
@@ -254,6 +284,12 @@ const createStyles = (colors: FormColors) =>
     monthTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 20, color: colors.text },
     monthCount: { fontFamily: 'Poppins_400Regular', fontSize: 13, color: colors.muted },
     monthNav: { flexDirection: 'row', gap: 8 },
+    chips: { gap: 8, paddingHorizontal: 2 },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+    chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    chipText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.muted },
+    chipTextOn: { color: colors.accent },
+    dotOff: { opacity: 0.35 },
     card: { borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 10 },
     weekRow: { flexDirection: 'row' },
     weekday: { flex: 1, textAlign: 'center', fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.muted, paddingBottom: 8 },

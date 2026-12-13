@@ -7,7 +7,7 @@ import { persistor, store, useAppDispatch } from '@app-root/store';
 import { consentFlowReset } from '@entities/consent';
 import { onboardingDraftsReset } from '@entities/onboarding';
 import { sessionCleared, sessionReady } from '@entities/session';
-import { api, isApiError, refreshSession, setUnauthorizedHandler } from '@shared/api';
+import { api, isApiError, refreshSession, sessionFromCookie, setUnauthorizedHandler } from '@shared/api';
 import { clearOfflineCache } from '@shared/lib/offline-cache';
 import { getFirebaseAuth } from '@shared/lib/firebase';
 
@@ -47,12 +47,15 @@ export function SessionProvider({ children }: PropsWithChildren) {
       }
       // Gives a new Bearer token from the Firebase sign-in on the device.
       // If the server cannot be reached the user is not signed out for it: a phone that holds a refresh token goes on as signed in.
-      let session: Awaited<ReturnType<typeof refreshSession>> = null;
+      // On the web the login cookie is asked first: a reload keeps the session without a new sign-in from Firebase.
+      let session: { codename: string } | null = Platform.OS === 'web' ? await sessionFromCookie() : null;
       let reachable = true;
-      try {
-        session = await refreshSession();
-      } catch {
-        reachable = false;
+      if (session === null) {
+        try {
+          session = await refreshSession();
+        } catch {
+          reachable = false;
+        }
       }
       // Nobody is signed in (no Firebase sign-in on the device and the server gave no session): there is nothing to check.
       if (reachable && session === null) {
