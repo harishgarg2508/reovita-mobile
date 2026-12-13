@@ -14,6 +14,7 @@ import { PremiumBadge, useSubscription } from '@entities/subscription';
 
 import {
   useAccountProfiles,
+  useDeleteProfile,
   useSwitchProfile,
   useUnlinkProfile,
 } from '../model/use-profile-switch';
@@ -35,6 +36,14 @@ export function ProfileMenu({
   const profiles = useAccountProfiles();
   const switchTo = useSwitchProfile();
   const unlink = useUnlinkProfile();
+  const remove = useDeleteProfile();
+  // Asks before a family profile and all of its data are deleted. Only the account holder can do this, after signing in again.
+  function confirmDelete(subject_id: string, label: string) {
+    Alert.alert('Delete this profile?', `${label} and all of their data will be deleted. This cannot be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(subject_id) },
+    ]);
+  }
   // Asks before a linked account is taken off this account. Its own sign-in and data stay.
   function confirmUnlink(subject_id: string, label: string) {
     Alert.alert('Stop managing this account?', `${label} will no longer open from here. Their own sign-in, profile and data stay as they are.`, [
@@ -93,6 +102,18 @@ export function ProfileMenu({
             onPress={() => confirmUnlink(profile.subject_id, profile.nickname ?? profile.codename)}
           >
             <Ionicons name="unlink-outline" size={18} color={p.muted} />
+          </Pressable>
+        ) : null}
+        {/* A family profile of this account (not a linked one, not the one in use) can be deleted from here. */}
+        {profile.role === 'member' && !profile.linked && !profile.view_only && !profile.is_active ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${profile.nickname ?? 'family member'}`}
+            hitSlop={10}
+            disabled={remove.isPending}
+            onPress={() => confirmDelete(profile.subject_id, profile.nickname ?? 'This family member')}
+          >
+            <Ionicons name="trash-outline" size={18} color={p.muted} />
           </Pressable>
         ) : null}
         </View>
