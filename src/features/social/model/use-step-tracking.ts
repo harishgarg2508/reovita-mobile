@@ -127,9 +127,9 @@ export function useStepTracker() {
   // Check the permission when the app opens and each time it comes to the front.
   useEffect(() => {
     if (!ready) return;
-    void refreshStepPermission(true);
+    void refreshStepPermission(false);
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void refreshStepPermission(true);
+      if (next === 'active') void refreshStepPermission(false);
     });
     return () => sub.remove();
   }, [ready]);

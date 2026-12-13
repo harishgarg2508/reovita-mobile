@@ -21,7 +21,7 @@ import { USE_NATIVE_DRIVER } from '@shared/lib';
 import { useIsOffline } from '@shared/lib/network-status';
 import { ProgressBar } from '@shared/ui/progress-bar';
 import { Skeleton } from '@shared/ui/skeleton';
-import { Gap, Rule, ThemeToggle, Type, useResolvedScheme } from '@shared/ui/theme';
+import { Gap, Rule, Type, useResolvedScheme } from '@shared/ui/theme';
 import { PremiumBadge, useSubscription } from '@entities/subscription';
 
 // Colours for the two themes, taken from the dashboard designs.
@@ -253,7 +253,7 @@ function heroSubtitle(score: number): string {
 
 // Dashboard: header, the most urgent card first, then the health score, briefing and reports.
 // `greeting` is drawn at the left of the header. It is passed in from the route, so the name of the person is read in one place only (the app-shell widget).
-export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleTheme: (origin?: { x: number; y: number }) => void; greeting?: React.ReactNode; banner?: React.ReactNode }) {
+export function DashboardHome({ greeting, banner }: { greeting?: React.ReactNode; banner?: React.ReactNode }) {
   const router = useRouter();
   // A free account sees a lock on each Premium card, and tapping it opens the plan screen. While the plan is still loading nothing shows locked.
   const plan = useSubscription();
@@ -362,8 +362,16 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
       <View style={styles.header}>
         {greeting}
         <View style={styles.headerActions}>
-          <ThemeToggle scheme={scheme} onToggle={onToggleTheme} />
-          {/* Notifications are Social and the account's own; a family view does not show them. */}
+          {/* The calendar and notifications belong to the account's own data; a family view does not show them. */}
+          {familyView ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Calendar"
+              onPress={() => router.push('/(app)/calendar')}
+              style={[styles.bellBtn, { backgroundColor: p.card, borderColor: p.border }]}>
+              <Ionicons name="calendar-outline" size={20} color={p.text} />
+            </Pressable>
+          )}
           {familyView ? null : (
             <Pressable
               accessibilityRole="button"
@@ -536,6 +544,12 @@ export function DashboardHome({ onToggleTheme, greeting, banner }: { onToggleThe
               }
               onPress={() => router.push(SOCIAL_HOME)}
             />
+          )}
+
+          {/* Move is a tool of its own. Hidden in a family view and offline, like Social. Journeys and Quests are reached from inside Move. */}
+          {familyView || offline ? null : (
+            <ToolCard p={p} icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'} iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+              title="Move" subtitle="Your steps and daily habits" onPress={() => router.push('/(app)/move' as never)} />
           )}
 
 

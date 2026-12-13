@@ -1,3 +1,4 @@
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ElementRef, useEffect, useMemo, useRef, useState } from 'react';
@@ -141,7 +142,8 @@ export function OnboardingStepper({ step }: { step: number }) {
       return;
     }
     if (editing) {
-      router.back();
+      // Opened straight on an edit link there is no screen behind it, so go to the dashboard instead.
+      goBackOr(router, '/dashboard');
       return;
     }
     next();

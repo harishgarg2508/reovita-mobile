@@ -19,7 +19,7 @@ function iconFor(name: keyof typeof Ionicons.glyphMap, filled: keyof typeof Ioni
 export const SOCIAL_DOCK_SPACE = 96;
 
 // The names of the tab screens, in the order of the dock: two left of the centre button, two right of it.
-const TABS = ['index', 'search', 'move', 'me'] as const;
+const TABS = ['index', 'search', 'me'] as const;
 
 // The one bottom dock of Social: Home, Search, [Post], Move, Profile. It is the tab bar of the Social tabs (app/(app)/social/(tabs)), so it is drawn once, by
 // the layout, and stays in place while the screens change under it. It is the same shared dock as the main tabs (the same look, crest, sliding indicator and
@@ -46,10 +46,13 @@ export function SocialTabBar({ state, emitter, navigateToTab }: BottomTabBarProp
     { key: 'search', label: 'Search', renderIcon: iconFor('search-outline', 'search'), focused: activeName === 'search', onPress: () => go('search') },
   ];
   const right: DockItem[] = [
-    { key: 'move', label: 'Move', renderIcon: iconFor('walk-outline', 'walk'), focused: activeName === 'move', onPress: () => go('move') },
+    // The alerts of Social (kudos, comments, requests) open the Social activity screen, not a tab.
+    { key: 'alerts', label: 'Alerts', renderIcon: iconFor('notifications-outline', 'notifications'), focused: false, onPress: () => router.push(socialRoute('/social/activity')) },
     { key: 'profile', label: 'Profile', renderIcon: iconFor('person-outline', 'person'), focused: activeName === 'me', onPress: () => go('me') },
   ];
-  const activeIndex = TABS.indexOf(activeName as (typeof TABS)[number]);
+  // The dock's slots: Home 0, Search 1, Alerts 2, Profile 3. Alerts is not a tab, so it is never the active one.
+  const SLOT: Record<string, number> = { index: 0, search: 1, me: 3 };
+  const activeIndex = SLOT[activeName] ?? -1;
 
   return (
     <AnimatedDock

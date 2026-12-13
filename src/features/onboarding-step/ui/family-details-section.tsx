@@ -88,6 +88,7 @@ export function FamilyRelationCard({
   onOpen,
   onAnswer,
   onDetail,
+  onRemove,
 }: {
   relation: string;
   conditions: FamilyCardCondition[];
@@ -96,6 +97,8 @@ export function FamilyRelationCard({
   onOpen: () => void;
   onAnswer: (status: RelationAnswerStatus | null) => void;
   onDetail: (key: string, patch: Partial<FamilyDetailDraft>) => void;
+  // Only for a relative the person added: removes them with their conditions.
+  onRemove?: () => void;
 }) {
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -141,6 +144,11 @@ export function FamilyRelationCard({
           </View>
         </View>
       )}
+      {onRemove ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${relation}`} onPress={onRemove} style={styles.remove}>
+          <Text style={styles.removeText}>Remove this relative</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -153,6 +161,8 @@ const createStyles = (colors: FormColors) =>
     detail: { gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     conditionName: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text },
     answer: { gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    remove: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 10 },
+    removeText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.muted },
     answerHint: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     option: { minHeight: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },

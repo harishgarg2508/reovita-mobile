@@ -9,14 +9,14 @@ import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { NumberWheel } from '@shared/ui/number-wheel';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useJourneyInvites, useJourneyMaps, useJourneys, useMyHandle, type SocialJourneyMember } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useJourneyInvites, useJourneyMaps, useJourneys, type SocialJourneyMember } from '@entities/social';
 
 import { THEMES, type JourneyTheme } from '../model/journey-maps';
-import { SOCIAL_HOME, socialJourneyHref } from '../model/routes';
+import { MOVE_HOME, socialJourneyHref } from '../model/routes';
 import { useAnswerJourneyInvite, useStartJourney } from '../model/use-social-actions';
-import { JoinPanel } from './join-panel';
+import { MoveJoinPanel } from './move-join-panel';
+import { useMoveAccess } from '../model/use-move';
 import { JourneyMap } from './journey-map';
-import { StepsPermissionOverlay } from './steps-permission-overlay';
 import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 import { FeatureHelpButton } from './feature-help';
@@ -37,7 +37,7 @@ export function JourneysScreen() {
   const insets = useSafeAreaInsets();
   // The preview fills the drawer: the screen width (the drawer is at most 560 wide) less the drawer's side padding.
   const previewWidth = Math.min(useWindowDimensions().width, 560) - 48;
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const journeys = useJourneys(me.joined);
   const invites = useJourneyInvites(me.joined);
   const maps = useJourneyMaps(me.joined);
@@ -57,7 +57,7 @@ export function JourneysScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, SOCIAL_HOME)} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={24} color={p.text} />
         </Pressable>
         <View style={styles.iconBtn} />
@@ -71,7 +71,7 @@ export function JourneysScreen() {
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          {me.data ? <MoveJoinPanel me={me.data} /> : null}
         </View>
       ) : (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
@@ -162,7 +162,6 @@ export function JourneysScreen() {
         </ScrollView>
       )}
 
-      <StepsPermissionOverlay />
 
       <BottomSheet visible={choosing} onClose={closeSheet}>
         <View style={styles.sheet}>
@@ -283,9 +282,16 @@ function CustomMapForm({ previewWidth, onBack, onClose }: { previewWidth: number
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
-    // After the drawer has opened and drawn once.
-    const timer = setTimeout(() => setMapReady(true), 80);
-    return () => clearTimeout(timer);
+    // The map is heavy to draw. It starts after the form has been painted, so the form opens at once and the spinner shows until the map is ready.
+    // Two frames: the first paints the form and spinner, the second starts the map.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setMapReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, []);
 
   const trimmed = name.trim();

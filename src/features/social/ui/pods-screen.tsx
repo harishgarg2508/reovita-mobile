@@ -8,12 +8,12 @@ import { tapConfirm, tapSelection, useScrollToTopOnFocus } from '@shared/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useMyHandle, useSocialPodInvites, useSocialPods } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useSocialPodInvites, useSocialPods } from '@entities/social';
 
-import { SOCIAL_HOME, socialPodHref } from '../model/routes';
+import { MOVE_HOME, socialPodHref } from '../model/routes';
 import { useAnswerPodInvite, useCreatePod } from '../model/use-social-actions';
-import { JoinPanel } from './join-panel';
-import { StepsPermissionOverlay } from './steps-permission-overlay';
+import { MoveJoinPanel } from './move-join-panel';
+import { useMoveAccess } from '../model/use-move';
 import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 import { FeatureHelpButton } from './feature-help';
@@ -27,7 +27,7 @@ export function PodsScreen() {
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const pods = useSocialPods(me.joined);
   const invites = useSocialPodInvites(me.joined);
   const answer = useAnswerPodInvite();
@@ -55,7 +55,7 @@ export function PodsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, SOCIAL_HOME)} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={24} color={p.text} />
         </Pressable>
         <View style={styles.iconBtn} />
@@ -69,7 +69,7 @@ export function PodsScreen() {
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          {me.data ? <MoveJoinPanel me={me.data} /> : null}
         </View>
       ) : (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -225,7 +225,6 @@ export function PodsScreen() {
         </ScrollView>
       )}
 
-      <StepsPermissionOverlay />
 
       <BottomSheet visible={creating} onClose={() => setCreating(false)}>
         <View style={styles.sheetForm}>

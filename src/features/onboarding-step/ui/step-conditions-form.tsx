@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { tapSelection } from '@shared/lib';
+import { newId, tapSelection } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 
@@ -32,10 +32,18 @@ import { useDebouncedValue } from '@shared/lib/use-debounced-value';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
 import type { HistoryInput } from '../model/onboarding.types';
-import type { ConditionVerification } from '@entities/onboarding';
+import type { ConditionVerification, HistoryDraft } from '@entities/onboarding';
 import { MedicationsSection } from './medications-section';
 import { FamilyRelationCard } from './family-details-section';
 
+// A relative the person names (relation other). Up to this many; each is keyed custom:<id> in the form.
+const MAX_CUSTOM_RELATIONS = 3;
+// The server's relation for a form key: a fixed relative as it is, a named one as other with its name.
+const relationFieldsOf = (key: string, customs: { id: string; name: string }[]) => {
+  if (!key.startsWith('custom:')) return { relation: key };
+  const found = customs.find((c) => c.id === key.slice(7));
+  return { relation: 'other', relation_label: found?.name ?? '' };
+};
 const RELATIONS = [
   { key: 'father', label: 'Father' },
   { key: 'mother', label: 'Mother' },
@@ -101,17 +109,29 @@ export function StepConditionsForm({
   const verifications = draft.verifications ?? {};
   const ages = draft.ages ?? {};
   const selectedMeds = draft.medications;
-  const fatherConditions = draft.father;
-  const motherConditions = draft.mother;
-  const siblingConditions = draft.sibling;
-  const wifeConditions = draft.wife;
+  // Every relative in one list: the four fixed ones, then the ones the person named.
+  const customRelations = draft.custom_relations ?? [];
+  const customFamily = draft.custom_family ?? {};
+  const allRelations: { key: string; label: string }[] = [
+    ...RELATIONS.map((r) => ({ key: r.key as string, label: r.label as string })),
+    ...customRelations.map((c) => ({ key: `custom:${c.id}`, label: c.name })),
+  ];
+  // The conditions a relative has, whichever list holds them.
+  const listFor = (key: string): string[] => (key.startsWith('custom:') ? (customFamily[key.slice(7)] ?? []) : ((draft[key as 'father' | 'mother' | 'sibling' | 'wife'] ?? []) as string[]));
+  // The patch that stores a relative's conditions.
+  const listPatch = (key: string, next: string[]): Partial<HistoryDraft> =>
+    key.startsWith('custom:') ? { custom_family: { ...customFamily, [key.slice(7)]: next } } : ({ [key]: next } as Partial<HistoryDraft>);
   // Drafts saved before these fields existed have no value for them; default to empty so older drafts still open.
   const familyDetails = draft.family_details ?? {};
   const relationAnswers = draft.relation_answers ?? {};
 
   // The Other field and its chips are shown only while the Other chip is selected.
   const otherSelected = selectedConditions.includes(OTHER_LABEL);
-  const [activeFamilyRelation, setActiveFamilyRelation] = useState<'father' | 'mother' | 'sibling' | 'wife' | null>(null);
+  const [activeFamilyRelation, setActiveFamilyRelation] = useState<string | null>(null);
+  // The name box for a relative the person adds with Other relation.
+  const [addingRelation, setAddingRelation] = useState(false);
+  const [relationName, setRelationName] = useState('');
+  const [relationError, setRelationError] = useState<string | null>(null);
   const [familySearch, setFamilySearch] = useState('');
   // The list of conditions opens when the search is tapped, and closes when the drawer closes.
   const [familyListOpen, setFamilyListOpen] = useState(false);
@@ -126,12 +146,12 @@ export function StepConditionsForm({
     // Certainty and age are sent only when the person gave them; they are kept with the condition they describe.
     // A library pick is sent as its approved code; the server keeps its name with it.
     // A typed name is sent as free text under 'other'. The server keeps it as typed.
-    const familyFor = (relation: string, labels: string[]) =>
+    const familyFor = (relationKey: string, labels: string[]) =>
       labels.flatMap((label) => {
         const isLibrary = isFamilyLibraryLabel(label);
         const isTyped = isFamilyTypedLabel(label);
         if (!isLibrary && !isTyped && !FAMILY_TAG_BY_LABEL[label]) return [];
-        const key = `${relation}:${isLibrary || isTyped ? label : FAMILY_TAG_BY_LABEL[label]}`;
+        const key = `${relationKey}:${isLibrary || isTyped ? label : FAMILY_TAG_BY_LABEL[label]}`;
         const detail = familyDetails[key];
         const certainty = detail?.certainty ?? undefined;
         const age_at_onset = parseAge(detail?.age ?? '');
@@ -140,14 +160,9 @@ export function StepConditionsForm({
           : isTyped
           ? { condition: 'other', free_text: familyTypedText(label) }
           : { condition: FAMILY_TAG_BY_LABEL[label] };
-        return [{ relation, ...target, ...(certainty ? { certainty } : {}), ...(age_at_onset !== undefined ? { age_at_onset } : {}) }];
+        return [{ ...relationFieldsOf(relationKey, customRelations), ...target, ...(certainty ? { certainty } : {}), ...(age_at_onset !== undefined ? { age_at_onset } : {}) }];
       });
-    const familyItems = [
-      ...familyFor('father', fatherConditions),
-      ...familyFor('mother', motherConditions),
-      ...familyFor('sibling', siblingConditions),
-      ...familyFor('wife', wifeConditions),
-    ];
+    const familyItems = allRelations.flatMap((r) => familyFor(r.key, listFor(r.key)));
     // Each condition is one item with its own confirmation: a coded chip by its tag, a library pick as lib:<code>.
     // The typed names go together in one 'other' item, and only while the Other chip is selected.
     const confirmedAs = (key: string) => verifications[key] ?? 'self_reported';
@@ -181,10 +196,9 @@ export function StepConditionsForm({
       // The answers only count for relatives with no condition listed; a relative with conditions sends none.
       family_history: {
         items: familyItems,
-        relation_answers: RELATIONS.filter((r) => draft[r.key].length === 0 && relationAnswers[r.key]).map((r) => ({
-          relation: r.key,
-          status: relationAnswers[r.key] as string,
-        })),
+        relation_answers: allRelations
+          .filter((r) => listFor(r.key).length === 0 && relationAnswers[r.key])
+          .map((r) => ({ ...relationFieldsOf(r.key, customRelations), status: relationAnswers[r.key] as string })),
       },
     });
   }, [draft, onChange]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -281,6 +295,45 @@ export function StepConditionsForm({
   // The library search in the family sheet: the same approved list as Conditions, used once the person types two letters.
   const debouncedFamilySearch = useDebouncedValue(familySearch, 300);
   const familyLibrary = useConditionLibrary(debouncedFamilySearch);
+  // Adds a relative the person named. The name must be new, and at most 40 characters.
+  const cancelAddRelation = () => {
+    setAddingRelation(false);
+    setRelationName('');
+    setRelationError(null);
+  };
+  const addCustomRelation = () => {
+    const name = relationName.trim().replace(/\s+/g, ' ');
+    if (name.length === 0) {
+      setRelationError('Type a name first');
+      return;
+    }
+    if (allRelations.some((r) => r.label.toLowerCase() === name.toLowerCase())) {
+      setRelationError('This relative is already listed');
+      return;
+    }
+    tapSelection();
+    const id = newId();
+    patchDraft({
+      custom_relations: [...customRelations, { id, name }],
+      custom_family: { ...customFamily, [id]: [] },
+    });
+    cancelAddRelation();
+  };
+  // Removes a named relative with their conditions and answers.
+  const removeRelation = (id: string) => {
+    const key = `custom:${id}`;
+    const nextFamily = { ...customFamily };
+    delete nextFamily[id];
+    const nextAnswers = { ...relationAnswers };
+    delete nextAnswers[key];
+    patchDraft({
+      custom_relations: customRelations.filter((c) => c.id !== id),
+      custom_family: nextFamily,
+      relation_answers: nextAnswers,
+      family_details: Object.fromEntries(Object.entries(familyDetails).filter(([k]) => !k.startsWith(`${key}:`))),
+    });
+  };
+
   // Closing the drawer also closes the list, so it opens closed the next time.
   const closeFamilyDrawer = () => {
     setActiveFamilyRelation(null);
@@ -293,18 +346,11 @@ export function StepConditionsForm({
     if (activeFamilyRelation === null || text.length === 0) return;
     tapSelection();
     const label = familyTypedLabel(text);
-    const current = draft[activeFamilyRelation];
+    const current = listFor(activeFamilyRelation);
     if (current.includes(label)) return;
     const next = [...current.filter((c) => c !== 'None'), label];
     const key = `${activeFamilyRelation}:${label}`;
-    const patch: Partial<typeof draft> =
-      activeFamilyRelation === 'father'
-        ? { father: next }
-        : activeFamilyRelation === 'mother'
-        ? { mother: next }
-        : activeFamilyRelation === 'sibling'
-        ? { sibling: next }
-        : { wife: next };
+    const patch = listPatch(activeFamilyRelation, next);
     patchDraft({
       ...patch,
       family_details: { ...familyDetails, [key]: { certainty: null, age: '', name: text } },
@@ -316,17 +362,10 @@ export function StepConditionsForm({
     if (activeFamilyRelation === null) return;
     tapSelection();
     const label = familyLibraryLabel(entry.code);
-    const current = draft[activeFamilyRelation];
+    const current = listFor(activeFamilyRelation);
     const next = current.includes(label) ? current.filter((c) => c !== label) : [...current.filter((c) => c !== 'None'), label];
     const key = `${activeFamilyRelation}:${label}`;
-    const patch: Partial<typeof draft> =
-      activeFamilyRelation === 'father'
-        ? { father: next }
-        : activeFamilyRelation === 'mother'
-        ? { mother: next }
-        : activeFamilyRelation === 'sibling'
-        ? { sibling: next }
-        : { wife: next };
+    const patch = listPatch(activeFamilyRelation, next);
     patchDraft({
       ...patch,
       family_details: { ...familyDetails, [key]: { certainty: familyDetails[key]?.certainty ?? null, age: familyDetails[key]?.age ?? '', name: entry.condition_name } },
@@ -393,7 +432,7 @@ export function StepConditionsForm({
                       }}
                       style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
                       <Text style={[styles.popoverText, picked && styles.popoverTextPicked]}>{entry.condition_name}</Text>
-                      {picked ? <Ionicons name="checkmark" size={16} color={colors.onSoft} /> : null}
+                      {picked ? <Ionicons name="checkmark" size={18} color={colors.accent} /> : null}
                     </Pressable>
                   );
                 })}
@@ -523,12 +562,13 @@ export function StepConditionsForm({
           Health conditions that run in your close family, such as diabetes, heart disease or high blood pressure. Tap a row and choose what they had, if anything.
         </Text>
         <View style={styles.familyStack}>
-          {RELATIONS.map((r) => {
-            const conditions = relationRows(r.key, draft[r.key]);
+          {allRelations.map((r) => {
+            const conditions = relationRows(r.key, listFor(r.key));
             return (
               <FamilyRelationCard
                 key={r.key}
                 relation={r.label}
+                onRemove={r.key.startsWith('custom:') ? () => removeRelation(r.key.slice(7)) : undefined}
                 conditions={conditions}
                 details={familyDetails}
                 answer={relationAnswers[r.key] ?? null}
@@ -546,6 +586,38 @@ export function StepConditionsForm({
             );
           })}
         </View>
+        {customRelations.length < MAX_CUSTOM_RELATIONS ? (
+          addingRelation ? (
+            <View style={styles.addRelation}>
+              <TextInput
+                value={relationName}
+                onChangeText={(text) => {
+                  setRelationName(text.slice(0, 40));
+                  setRelationError(null);
+                }}
+                placeholder="Who is it? For example Uncle"
+                placeholderTextColor={colors.placeholder}
+                accessibilityLabel="Name of the relative"
+                style={styles.searchInput}
+                autoFocus
+              />
+              {relationError ? <Text style={styles.relationError}>{relationError}</Text> : null}
+              <View style={styles.addRelationActions}>
+                <Pressable accessibilityRole="button" onPress={cancelAddRelation} style={styles.popoverRow}>
+                  <Text style={styles.popoverText}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={addCustomRelation} style={styles.popoverRow}>
+                  <Text style={[styles.popoverText, { color: colors.accent }]}>Add</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Add another relative" onPress={() => setAddingRelation(true)} style={styles.addRelationButton}>
+              <Ionicons name="add" size={18} color={colors.accent} />
+              <Text style={styles.addRelationText}>Other relation</Text>
+            </Pressable>
+          )
+        ) : null}
       </View>
 
       <BottomSheet visible={activeFamilyRelation !== null} onClose={() => closeFamilyDrawer()} swipeToClose={false}>
@@ -558,7 +630,9 @@ export function StepConditionsForm({
                 ? "Mother's Health"
                 : activeFamilyRelation === 'wife'
                 ? "Wife's Health"
-                : 'Sibling(s) Health'}
+                : activeFamilyRelation === 'sibling'
+                ? 'Sibling(s) Health'
+                : `${allRelations.find((r) => r.key === activeFamilyRelation)?.label ?? 'Other relative'}'s Health`}
             </Text>
             <Pressable onPress={() => closeFamilyDrawer()} hitSlop={8} style={styles.modalCloseBtn}>
               <Ionicons name="close" size={20} color={colors.text} />
@@ -597,7 +671,7 @@ export function StepConditionsForm({
                     if (height < 220 && familyLibrary.hasNextPage && !familyLibrary.isFetchingNextPage) void familyLibrary.fetchNextPage();
                   }}>
                   {familyLibraryMatches.map((entry) => {
-                    const picked = activeFamilyRelation !== null && draft[activeFamilyRelation].includes(familyLibraryLabel(entry.code));
+                    const picked = activeFamilyRelation !== null && listFor(activeFamilyRelation).includes(familyLibraryLabel(entry.code));
                     return (
                       <Pressable
                         key={entry.code}
@@ -606,7 +680,7 @@ export function StepConditionsForm({
                         onPress={() => pickFamilyLibrary(entry)}
                         style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
                         <Text style={[styles.popoverText, picked && styles.popoverTextPicked]}>{entry.condition_name}</Text>
-                        {picked ? <Ionicons name="checkmark" size={16} color={colors.onSoft} /> : null}
+                        {picked ? <Ionicons name="checkmark" size={18} color={colors.accent} /> : null}
                       </Pressable>
                     );
                   })}
@@ -663,7 +737,12 @@ const createStyles = (colors: FormColors) =>
   searchBox: { gap: 8, zIndex: 20 },
   familyStack: { gap: 12 },
   // The list sits in the flow under the search box, so the content below it moves down instead of being painted over.
-  popover: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, zIndex: 50, elevation: 8, padding: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
+  addRelationButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
+  addRelationText: { fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.accent },
+  addRelation: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  addRelationActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  relationError: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.error },
+  popover: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, zIndex: 50, elevation: 6, padding: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
   sectionLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   libraryInfoContent: { gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
   libraryInfoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 17 },
@@ -673,10 +752,10 @@ const createStyles = (colors: FormColors) =>
   libraryInfoSource: { fontFamily: 'Poppins_500Medium', fontSize: 13, paddingVertical: 6 },
   // overscrollBehavior keeps a scroll inside the list on web and mobile browsers, so the page does not move with it.
   popoverScroll: { maxHeight: 264, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle,
-  popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 8 },
-  popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 16, color: colors.text },
+  popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 52, paddingHorizontal: 14, borderRadius: 10 },
+  popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 15, lineHeight: 21, color: colors.text },
   // A picked entry fills its whole row, not just a tick at the end.
-  popoverRowPicked: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
+  popoverRowPicked: { backgroundColor: colors.accentSoft },
   popoverTextPicked: { fontFamily: 'Poppins_500Medium', color: colors.onSoft },
   searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   chip: {

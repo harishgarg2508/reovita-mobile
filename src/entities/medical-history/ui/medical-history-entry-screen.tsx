@@ -1,3 +1,4 @@
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -12,7 +13,7 @@ export function MedicalHistoryEntryScreen({ entryId, initialDate }: { entryId?: 
   const router = useRouter();
   const p = usePalette();
   const { list } = useMedicalHistories();
-  const back = () => router.back();
+  const back = () => goBackOr(router, '/dashboard');
 
   if (!entryId) {
     // The key changes with the date, so opening the form for another day starts it empty instead of keeping the old values.

@@ -10,6 +10,7 @@ import { useActiveConsent } from '@entities/consent';
 import { useProfileCompleteness } from '@entities/profile';
 import { selectIsSignedIn, sessionCleared } from '@entities/session';
 import { isApiError } from '@shared/api';
+import { ServerUnreachableScreen } from '@widgets/server-unreachable';
 import { KeyboardAvoid } from '@shared/ui/keyboard-avoid';
 import { usePalette } from '@shared/ui/theme';
 import { AccessRequestPrompt } from '@features/access-approve';
@@ -60,7 +61,18 @@ export default function AppLayout() {
       </View>
     );
   }
-  if (!consent.granted) {
+  // A failed request is not a missing consent: show the "can't reach" screen and retry, do not send the person to consent.
+  if (consent.isError || status.isError) {
+    return (
+      <ServerUnreachableScreen
+        retrying={consent.isFetching || status.isFetching}
+        onRetry={() => Promise.all([consent.refetch(), status.refetch()])}
+      />
+    );
+  }
+  // Onboarding complete: the dashboard opens. The server still rejects writes without consent.
+  // Without this, a revoked consent would loop between this guard and the consent route.
+  if (!consent.granted && !status.data?.dashboard_access) {
     return <Redirect href="/(auth)/consent" />;
   }
   if (!status.data?.dashboard_access) {
@@ -93,6 +105,10 @@ export default function AppLayout() {
       {/* Fit me draws its own header with a back button. It is general exercise guidance, so it is open to everyone. */}
       <Drawer.Screen name="fit-me/index" options={{ drawerLabel: "Fit me", headerShown: false }} />
       {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
+      {/* Move draws its own header with a back button, and opens from a dashboard tile. */}
+      <Drawer.Screen name="move" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      {/* The calendar draws its own header with a back button, and opens from the home header. */}
+      <Drawer.Screen name="calendar" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/week" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/voice-settings" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />

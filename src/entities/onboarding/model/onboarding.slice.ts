@@ -61,6 +61,9 @@ export interface HistoryDraft {
   mother: string[];
   sibling: string[];
   wife: string[];
+  // Relatives the person named (relation other). Each has an id; its conditions are in custom_family under that id.
+  custom_relations: { id: string; name: string }[];
+  custom_family: Record<string, string[]>;
   // Keyed by `${relation}:${server tag}`, e.g. father:diabetes.
   family_details: Record<string, FamilyDetailDraft>;
   // Keyed by relation (father, mother, sibling, wife).
@@ -100,6 +103,8 @@ const initialState: OnboardingState = {
     mother: [],
     sibling: [],
     wife: [],
+    custom_relations: [],
+    custom_family: {},
     family_details: {},
     relation_answers: {},
   },

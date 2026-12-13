@@ -19,8 +19,8 @@ export interface HistoryInput {
   }[];
   family_history?: {
     // A library pick sends library_code instead of condition.
-    items: { relation: string; condition?: string; library_code?: string; certainty?: string; age_at_onset?: number }[];
-    relation_answers?: { relation: string; status: string }[];
+    items: { relation: string; relation_label?: string; condition?: string; library_code?: string; certainty?: string; age_at_onset?: number }[];
+    relation_answers?: { relation: string; relation_label?: string; status: string }[];
   };
 }
 

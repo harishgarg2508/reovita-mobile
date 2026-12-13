@@ -5,6 +5,7 @@ import { useActiveConsent } from '@entities/consent';
 import { useProfileCompleteness, type OnboardingStepKey } from '@entities/profile';
 import { stepHref, type OnboardingStepNumber } from '@features/onboarding-step';
 import { isApiError } from '@shared/api';
+import { ServerUnreachableScreen } from '@widgets/server-unreachable';
 
 const STEP_OF: Record<OnboardingStepKey, OnboardingStepNumber> = { basics: 1, history: 2, lifestyle: 3, reports: 4 };
 
@@ -17,6 +18,19 @@ export default function OnboardingEntry() {
 
   if (consent.isLoading) {
     return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+  }
+  // Onboarding complete: always the dashboard.
+  if (status.data?.dashboard_access) {
+    return <Redirect href="/(app)/(tabs)/dashboard" />;
+  }
+  // A failed request is not a missing consent: show the "can't reach" screen and retry, do not send the person to consent.
+  if (consent.isError || (status.isError && !(isApiError(status.error) && status.error.status === 428))) {
+    return (
+      <ServerUnreachableScreen
+        retrying={consent.isFetching || status.isFetching}
+        onRetry={() => Promise.all([consent.refetch(), status.refetch()])}
+      />
+    );
   }
   if (!consent.granted) {
     return <Redirect href="/(auth)/consent" />;

@@ -54,6 +54,7 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
     (saved.family_history as
       | {
           relation: string;
+          relation_label?: string | null;
           condition: string;
           library_code?: string | null;
           library_name?: string | null;
@@ -88,9 +89,19 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
   // A typed name comes back as 'typed:<text>', kept the same way.
   const familyKey = (f: { condition: string; library_code?: string | null; free_text?: string | null }) =>
     f.library_code ? familyLibraryLabel(f.library_code) : f.free_text ? familyTypedLabel(f.free_text) : f.condition;
-  const byRelation = (relation: string) =>
+  // A relative the person named (relation other) becomes one custom relation, keyed custom:<id> the way the form shows it.
+  const savedAnswers = (saved.relation_answers as { relation: string; relation_label?: string | null; status: string }[] | undefined) ?? [];
+  const labelOf = (row: { relation: string; relation_label?: string | null }) => (row.relation === 'other' ? (row.relation_label ?? '').trim() : row.relation);
+  const names = [...new Set([...family, ...savedAnswers].filter((row) => row.relation === 'other').map((row) => (row.relation_label ?? '').trim()).filter(Boolean))].slice(0, 3);
+  const customRelations = names.map((name) => ({ id: newId(), name }));
+  const keyOf = (row: { relation: string; relation_label?: string | null }) => {
+    if (row.relation !== 'other') return row.relation;
+    const found = customRelations.find((c) => c.name === labelOf(row));
+    return found ? `custom:${found.id}` : 'other';
+  };
+  const byKey = (key: string) =>
     family
-      .filter((f) => f.relation === relation)
+      .filter((f) => keyOf(f) === key)
       .map((f) => (f.library_code ? familyLibraryLabel(f.library_code) : f.free_text ? familyTypedLabel(f.free_text) : FAMILY_CONDITION_LABELS[f.condition]))
       .filter((label): label is string => Boolean(label));
 
@@ -113,16 +124,16 @@ export function historyFromSaved(saved: Saved): Partial<HistoryDraft> {
         use_status: (m.use_status as MedicationDraft['use_status'] | undefined) ?? 'current',
         purpose: m.purpose ?? '',
       })),
-    father: byRelation('father'),
-    mother: byRelation('mother'),
-    sibling: byRelation('sibling'),
-    wife: byRelation('wife'),
-    relation_answers: Object.fromEntries(
-      ((saved.relation_answers as { relation: string; status: string }[] | undefined) ?? []).map((a) => [a.relation, a.status as RelationAnswerStatus]),
-    ),
+    father: byKey('father'),
+    mother: byKey('mother'),
+    sibling: byKey('sibling'),
+    wife: byKey('wife'),
+    custom_relations: customRelations,
+    custom_family: Object.fromEntries(customRelations.map((c) => [c.id, byKey(`custom:${c.id}`)])),
+    relation_answers: Object.fromEntries(savedAnswers.map((a) => [keyOf(a), a.status as RelationAnswerStatus])),
     family_details: Object.fromEntries(
       family.map((f) => [
-        `${f.relation}:${familyKey(f)}`,
+        `${keyOf(f)}:${familyKey(f)}`,
         {
           certainty: (f.certainty as FamilyCertainty | null | undefined) ?? null,
           age: f.age_at_onset === null || f.age_at_onset === undefined ? '' : String(f.age_at_onset),

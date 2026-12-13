@@ -17,6 +17,10 @@ export const queryKeys = {
     latest: () => [...queryKeys.score.root, 'latest'] as const,
     history: () => [...queryKeys.score.root, 'history'] as const,
   },
+  calendar: {
+    root: ['calendar'] as const,
+    range: (from: string, to: string) => [...queryKeys.calendar.root, from, to] as const,
+  },
   report: {
     root: ['report'] as const,
     observations: (id: string) => [...queryKeys.report.root, 'observations', id] as const,

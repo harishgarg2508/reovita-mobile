@@ -91,11 +91,11 @@ export function ActivityScreen() {
     tapSelection();
     if (!item.read) markRead.mutate(item.id);
     if (item.type === 'pod_invite') {
-      router.push(socialRoute('/social/pods'));
+      router.push('/move' as never);
       return;
     }
     if (item.type === 'challenge_invite') {
-      router.push(socialRoute('/social/journeys'));
+      router.push('/move' as never);
       return;
     }
     router.push(socialProfileHref((item.type === 'kudos' || item.type === 'comment' || item.type === 'reply') && me.data ? me.data.handle : item.handle));

@@ -1,3 +1,4 @@
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -142,7 +143,7 @@ export function MeasurementEntryScreen() {
       style={styles.scroll}
       contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
           <Ionicons name="chevron-back" size={26} color={p.text} />
         </Pressable>
         <Text style={[styles.title, styles.flex]}>Vitals</Text>

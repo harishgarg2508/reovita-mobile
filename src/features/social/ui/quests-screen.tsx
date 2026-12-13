@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useMyHandle, useSocialLeaderboard, useSocialQuests } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useSocialLeaderboard, useSocialQuests } from '@entities/social';
 
-import { SOCIAL_HOME, socialProfileHref } from '../model/routes';
-import { JoinPanel } from './join-panel';
+import { MOVE_HOME } from '../model/routes';
+import { MoveJoinPanel } from './move-join-panel';
+import { useMoveAccess } from '../model/use-move';
 import { tapSelection, useScrollToTopOnFocus } from '@shared/lib';
 import { FeatureHelpButton } from './feature-help';
 
@@ -66,7 +67,7 @@ export function QuestsScreen() {
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const quests = useSocialQuests(me.joined);
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const board = useSocialLeaderboard(period, me.joined);
@@ -74,7 +75,7 @@ export function QuestsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, SOCIAL_HOME)} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={24} color={p.text} />
         </Pressable>
         <View style={styles.iconBtn} />
@@ -88,7 +89,7 @@ export function QuestsScreen() {
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          {me.data ? <MoveJoinPanel me={me.data} /> : null}
         </View>
       ) : (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
@@ -184,7 +185,6 @@ export function QuestsScreen() {
               <Pressable
                 key={entry.handle}
                 accessibilityRole="button"
-                onPress={() => router.push(socialProfileHref(entry.handle))}
                 style={[styles.entry, { borderBottomColor: p.border, backgroundColor: entry.is_me ? p.accentSoft : 'transparent' }]}>
                 {/* Rank Badge */}
                 <View

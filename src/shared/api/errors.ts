@@ -123,3 +123,8 @@ export function mapApiError(error: AxiosError): ApiError {
 export function isApiError(error: unknown, code?: ApiErrorCode): error is ApiError {
   return error instanceof ApiError && (code === undefined || error.code === code);
 }
+
+/** True when the request never got a response: no network, or the server is down or unreachable. */
+export function isServerUnreachable(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0;
+}

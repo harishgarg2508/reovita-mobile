@@ -15,6 +15,7 @@ import { tapSelection } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
 const ITEM_HEIGHT = 44;
+const WINDOW_HALF = 30;
 const VISIBLE = 3;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE; // 132
 // How long the wheel must be still before it lands on a row. A mouse wheel sends its turns a fraction of a second apart.
@@ -189,6 +190,10 @@ export function NumberWheel({ value, minValue, maxValue, onChange, suffix = '', 
 
   const currentYear = years[centerIndex] ?? value;
 
+  // About 30 numbers either side of the selected one are enough for any scroll the eye can follow.
+  const windowStart = Math.max(0, centerIndex - WINDOW_HALF);
+  const windowEnd = Math.min(years.length, centerIndex + WINDOW_HALF + 1);
+
   // Chevrons step the value down (up arrow) and up (down arrow)
   const handlePrevYear = () => {
     if (currentYear > minValue) {
@@ -250,9 +255,13 @@ export function NumberWheel({ value, minValue, maxValue, onChange, suffix = '', 
         onMomentumScrollEnd={onMomentumScrollEnd}
         onScrollEndDrag={onScrollEndDrag}
         contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}>
-        {years.map((year, index) => (
-          <WheelRow key={year} year={year} index={index} selected={index === centerIndex} compact={compact} suffix={suffix} styles={styles} onPick={animateToCenter} />
-        ))}
+        {/* Only the numbers near the selected one are drawn. The rest is empty space of the same height, so the scroll position is unchanged. */}
+        {windowStart > 0 ? <View style={{ height: windowStart * ITEM_HEIGHT }} /> : null}
+        {years.slice(windowStart, windowEnd).map((year, offset) => {
+          const index = windowStart + offset;
+          return <WheelRow key={year} year={year} index={index} selected={index === centerIndex} compact={compact} suffix={suffix} styles={styles} onPick={animateToCenter} />;
+        })}
+        {windowEnd < years.length ? <View style={{ height: (years.length - windowEnd) * ITEM_HEIGHT }} /> : null}
       </ScrollView>
     </View>
   );

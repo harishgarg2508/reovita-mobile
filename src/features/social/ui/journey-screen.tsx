@@ -9,13 +9,13 @@ import { ConfirmDialog } from '@shared/ui';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useJourney, useMyHandle, useSocialPeople } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useJourney, useSocialPeople } from '@entities/social';
 
-import { socialProfileHref, socialRoute } from '../model/routes';
+import { socialRoute } from '../model/routes';
 import { useInviteToJourney, useLeaveJourney } from '../model/use-social-actions';
-import { JoinPanel } from './join-panel';
+import { MoveJoinPanel } from './move-join-panel';
+import { useMoveAccess } from '../model/use-move';
 import { StepsBanner } from './steps-banner';
-import { StepsPermissionOverlay } from './steps-permission-overlay';
 import { JourneyMap } from './journey-map';
 
 function getRankBadge(rank: number, p: ReturnType<typeof usePalette>) {
@@ -59,7 +59,7 @@ export function JourneyScreen({ id }: { id: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const journey = useJourney(id, me.joined);
   const friends = useSocialPeople('friends');
   const invite = useInviteToJourney(id);
@@ -71,7 +71,7 @@ export function JourneyScreen({ id }: { id: string }) {
   const taken = new Set([...(data?.members.map((m) => m.handle) ?? []), ...(data?.pending_invites.map((i) => i.handle) ?? [])]);
   const candidates = (friends.data ?? []).filter((f) => !taken.has(f.handle));
   const full = data ? data.member_count + data.pending_invites.length >= data.max_members : false;
-  const back = () => goBackOr(router, socialRoute('/social/journeys'));
+  const back = () => goBackOr(router, socialRoute('/move/journeys'));
   const mapWidth = Math.min(screenWidth, 560) - 32;
 
   const leader = data?.members[0];
@@ -91,7 +91,7 @@ export function JourneyScreen({ id }: { id: string }) {
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          {me.data ? <MoveJoinPanel me={me.data} /> : null}
         </View>
       ) : journey.isPending ? (
         <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} />
@@ -236,7 +236,6 @@ export function JourneyScreen({ id }: { id: string }) {
               <Pressable
                 key={member.handle}
                 accessibilityRole="button"
-                onPress={() => router.push(socialProfileHref(member.handle))}
                 style={[styles.memberCard, { borderBottomColor: p.border, backgroundColor: member.is_me ? p.accentSoft : 'transparent' }]}>
                 {/* Rank Badge */}
                 <View
@@ -331,7 +330,6 @@ export function JourneyScreen({ id }: { id: string }) {
         </ScrollView>
       )}
 
-      <StepsPermissionOverlay />
 
       <BottomSheet visible={inviting} onClose={() => setInviting(false)}>
         <View style={styles.sheetBody}>
@@ -376,7 +374,7 @@ export function JourneyScreen({ id }: { id: string }) {
           leave.mutate(undefined, {
             onSuccess: () => {
               setConfirming(false);
-              router.replace(socialRoute('/social/journeys'));
+              router.replace(socialRoute('/move/journeys'));
             },
             onSettled: () => setConfirming(false),
           })

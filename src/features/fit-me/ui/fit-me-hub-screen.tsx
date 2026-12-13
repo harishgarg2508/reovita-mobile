@@ -62,7 +62,7 @@ export function FitMeHubScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}>
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
-        <Text style={{ color: '#171717', fontFamily: 'Poppins_600SemiBold', fontSize: 26, lineHeight: 32, marginLeft: 12, flex: 1 }}>Fit me</Text>
+        <Text style={{ color: p.text, fontFamily: 'Poppins_600SemiBold', fontSize: 26, lineHeight: 32, marginLeft: 12, flex: 1 }}>Fit me</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Fit me notifications" hitSlop={8} onPress={() => router.push('/(app)/fit-me/notifications' as Href)} style={styles.round}>
           <Ionicons name="notifications-outline" size={20} color={p.text} />
           {fitnessNotifications(notes.data?.pages.flatMap((page) => page.items) ?? []).some((item) => item.read_at === null) ? <View style={styles.bellDot} /> : null}
@@ -104,16 +104,16 @@ export function FitMeHubScreen() {
         ) : null}
 
         {!loading && week.data?.previous_week_ended && !hasPlan ? (
-          <View style={[styles.card, { backgroundColor: '#FDE7EE', borderColor: '#F54B64' }]}>
-            <Text style={[Type.bodyStrong, { color: '#1B1A1F' }]}>Your timetable has ended</Text>
-            <Text style={[Type.small, { color: '#5B5470' }]}>Your timetable ran for seven days and has ended. Create a new one to start again.</Text>
+          <View style={[styles.card, { backgroundColor: p.redSoft, borderColor: p.red }]}>
+            <Text style={[Type.bodyStrong, { color: p.textStrong }]}>Your timetable has ended</Text>
+            <Text style={[Type.small, { color: p.muted }]}>Your timetable ran for seven days and has ended. Create a new one to start again.</Text>
           </View>
         ) : null}
 
         {!loading && (hasPlan || building) ? (
-          <Pressable accessibilityRole="button" disabled={building} onPress={() => router.push('/(app)/fit-me/week' as Href)} style={[styles.planLink, building ? styles.planLinkBusy : null]}>
+          <Pressable accessibilityRole="button" disabled={building} onPress={() => router.push('/(app)/fit-me/week' as Href)} style={[styles.planLink, { backgroundColor: p.accentSoft, borderColor: p.accent }, building ? styles.planLinkBusy : null]}>
             <View style={styles.iconCircle}>
-              {building ? <ActivityIndicator color={'#16A34A'} /> : <Ionicons name="calendar-outline" size={22} color={'#16A34A'} />}
+              {building ? <ActivityIndicator color={p.accent} /> : <Ionicons name="calendar-outline" size={22} color={p.accent} />}
             </View>
             <View style={styles.flex}>
               <Text style={[Type.bodyStrong, { color: p.textStrong }]}>{building ? 'Making your timetable' : 'View my timetable'}</Text>

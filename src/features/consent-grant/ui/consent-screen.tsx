@@ -1,3 +1,4 @@
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useRef, type ComponentRef } from 'react';
@@ -85,9 +86,9 @@ export function ConsentScreen({ startScreen = 'welcome' }: { startScreen?: Conse
     if (slideIndex > 0) {
       setDirection('back');
       back();
-    } else if (router.canGoBack()) {
+    } else {
       // Consent is reached by a redirect from the (app) guard, so there is often no history.
-      router.back();
+      goBackOr(router, '/dashboard');
     }
   }
 

@@ -30,7 +30,7 @@ import {
 import { useRefreshNotificationsWhen } from '@entities/notification';
 import { LlmConsentSheet, useGrantLlmConsent } from '@entities/consent';
 import { isApiError, queryKeys } from '@shared/api';
-import { ReportProcessingPanel } from '@shared/ui/processing-panel';
+import { ProcessingIcon, ReportProcessingPanel } from '@shared/ui/processing-panel';
 import {
   BottomWaveMist,
   ReviewInfoIcon,
@@ -53,18 +53,6 @@ const createLoadingStyles = (colors: FormColors) =>
   error: { fontSize: 14, color: colors.error },
 });
 
-const HERO_CHART_SVG = `<svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="80" cy="80" r="76" fill="#F4EFFE" />
-  <rect x="52" y="74" width="8" height="22" rx="4" fill="#1F6F3F" />
-  <rect x="65" y="44" width="8" height="52" rx="4" fill="#1F6F3F" />
-  <rect x="78" y="62" width="8" height="34" rx="4" fill="#1F6F3F" />
-  <rect x="91" y="52" width="8" height="44" rx="4" fill="#1F6F3F" />
-  <circle cx="103" cy="91" r="13" fill="#F4EFFE" />
-  <line x1="109" y1="97" x2="119" y2="107" stroke="#F4EFFE" stroke-width="7" stroke-linecap="round" />
-  <circle cx="103" cy="91" r="10" stroke="#1F6F3F" stroke-width="3" fill="#F4EFFE" />
-  <line x1="109" y1="97" x2="119" y2="107" stroke="#1F6F3F" stroke-width="3.2" stroke-linecap="round" />
-</svg>`;
-const HERO_CHART_URI = svgDataUri(HERO_CHART_SVG);
 
 const SPINNER_RING_SVG = `<svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
   <circle cx="22" cy="22" r="18" stroke="#EDE8F8" stroke-width="3.5" fill="none" />
@@ -388,13 +376,9 @@ function missingDataNote(obs: { unit: string; ref_low?: number | null; ref_high?
         ]}>
         <WatchInterpretation reportId={reportId} onDone={onInterpretationDone} />
         <View style={styles.centerHeroSection}>
-          {/* Lavender circle with the analysis icon, gently pulsing */}
+          {/* The animated processing icon: a scanning document and a turning clock, gently pulsing */}
           <Animated.View style={[styles.aiLoadingHalo, { transform: [{ scale: sparkleScale }] }]}>
-            <ExpoImage
-              source={{ uri: HERO_CHART_URI }}
-              style={styles.heroChartSvg}
-              contentFit="contain"
-            />
+            <ProcessingIcon size={160} />
           </Animated.View>
 
           {/* Heading */}
@@ -723,10 +707,6 @@ const createStyles = (colors: FormColors) =>
     height: 160,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  heroChartSvg: {
-    width: 160,
-    height: 160,
   },
   aiLoadingAccent: {
     color: colors.accent,

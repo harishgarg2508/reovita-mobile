@@ -8,13 +8,13 @@ import { ConfirmDialog } from '@shared/ui';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useMyHandle, useSocialPeople, useSocialPod } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useSocialPeople, useSocialPod } from '@entities/social';
 
-import { socialProfileHref, socialRoute } from '../model/routes';
+import { socialRoute } from '../model/routes';
 import { useDeletePod, useInviteToPod, useLeavePod } from '../model/use-social-actions';
-import { JoinPanel } from './join-panel';
+import { MoveJoinPanel } from './move-join-panel';
+import { useMoveAccess } from '../model/use-move';
 import { StepsBanner } from './steps-banner';
-import { StepsPermissionOverlay } from './steps-permission-overlay';
 import { tapConfirm, tapSelection, useScrollToTopOnFocus } from '@shared/lib';
 
 // One pod: the weekly target, the shared streak, and each member with their days this week as dots (a filled dot is an active day of 5,000 steps; the
@@ -26,7 +26,7 @@ export function PodScreen({ id }: { id: string }) {
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const pod = useSocialPod(id, me.joined);
   const friends = useSocialPeople('friends');
   const invite = useInviteToPod(id);
@@ -39,7 +39,7 @@ export function PodScreen({ id }: { id: string }) {
   const inPod = new Set([...(data?.members.map((m) => m.handle) ?? []), ...(data?.pending_invites.map((i) => i.handle) ?? [])]);
   const candidates = (friends.data ?? []).filter((f) => !inPod.has(f.handle));
   const full = data ? data.member_count + data.pending_invites.length >= data.max_members : false;
-  const back = () => goBackOr(router, socialRoute('/social/pods'));
+  const back = () => goBackOr(router, socialRoute('/move/pods'));
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
@@ -55,7 +55,7 @@ export function PodScreen({ id }: { id: string }) {
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          {me.data ? <MoveJoinPanel me={me.data} /> : null}
         </View>
       ) : pod.isPending ? (
         <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} />
@@ -129,7 +129,6 @@ export function PodScreen({ id }: { id: string }) {
             <Pressable
               key={member.handle}
               accessibilityRole="button"
-              onPress={() => router.push(socialProfileHref(member.handle))}
               style={[styles.member, { borderBottomColor: p.border }]}>
               <SocialAvatar handle={member.handle} hasAvatar={member.has_avatar} size={42} />
 
@@ -220,7 +219,6 @@ export function PodScreen({ id }: { id: string }) {
         </ScrollView>
       )}
 
-      <StepsPermissionOverlay />
 
       <BottomSheet visible={inviting} onClose={() => setInviting(false)}>
         <View style={styles.sheetBody}>
@@ -266,7 +264,7 @@ export function PodScreen({ id }: { id: string }) {
           action.mutate(undefined, {
             onSuccess: () => {
               setConfirm(null);
-              router.replace(socialRoute('/social/pods'));
+              router.replace(socialRoute('/move/pods'));
             },
             onSettled: () => setConfirm(null),
           });

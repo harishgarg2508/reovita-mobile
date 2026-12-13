@@ -8,9 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { queryKeys } from '@shared/api';
 import { tapSelection } from '@shared/lib';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SOCIAL_TOPICS, useMyHandle, useSocialFeed, useSocialUnread } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SOCIAL_TOPICS, useMyHandle, useSocialFeed } from '@entities/social';
 
-import { socialProfileHref, socialRoute } from '../model/routes';
+import { socialProfileHref } from '../model/routes';
 import { JoinPanel } from './join-panel';
 import { PostFeed } from './post-feed';
 import { SOCIAL_DOCK_SPACE } from './social-dock';
@@ -26,7 +26,6 @@ export function SocialScreen({ themeToggle }: { themeToggle?: ReactNode }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const me = useMyHandle();
-  const unread = useSocialUnread(me.joined);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('for_you');
   const [topic, setTopic] = useState<string | null>(null);
@@ -50,7 +49,6 @@ export function SocialScreen({ themeToggle }: { themeToggle?: ReactNode }) {
   };
 
   const openProfile = (handle: string) => router.push(socialProfileHref(handle));
-  const waiting = (unread.data?.unread ?? 0) + (unread.data?.requests ?? 0);
 
   const header = (
     <View style={styles.headerWrap}>
@@ -84,14 +82,6 @@ export function SocialScreen({ themeToggle }: { themeToggle?: ReactNode }) {
         </Pressable>
         <View style={styles.barActions}>
         {themeToggle}
-        <Pressable accessibilityRole="button" accessibilityLabel={waiting > 0 ? `Activity, ${waiting} new` : 'Activity'} hitSlop={10} onPress={() => router.push(socialRoute('/social/activity'))} style={styles.iconBtn}>
-          <Ionicons name="notifications-outline" size={23} color={p.text} />
-          {waiting > 0 ? (
-            <View style={[styles.count, { backgroundColor: p.red }]}>
-              <Text style={styles.countText}>{waiting > 9 ? '9+' : waiting}</Text>
-            </View>
-          ) : null}
-        </Pressable>
         </View>
       </View>
       <Text style={[SOCIAL_TYPE.display, styles.heading, { color: p.text }]}>Social</Text>

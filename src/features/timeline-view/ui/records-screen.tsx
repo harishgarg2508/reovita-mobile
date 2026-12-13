@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ export function RecordsScreen() {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<RecordItem>>(null);
   useScrollToTopOnFocus(listRef);
+  const router = useRouter();
   const records = useRecords();
   const items = records.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -28,7 +30,6 @@ export function RecordsScreen() {
     <View style={[styles.container, { paddingTop: insets.top + Gap.group }]}>
       <Text style={styles.title}>Records</Text>
       <Text style={styles.subtitle}>Your uploaded reports and the results taken from each one.</Text>
-
       {records.isPending ? (
         <View style={styles.loading}>
           <Skeleton height={180} />

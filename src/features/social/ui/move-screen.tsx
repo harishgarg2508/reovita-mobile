@@ -1,3 +1,4 @@
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -7,12 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tapSelection, USE_NATIVE_DRIVER, useScrollToTopOnFocus } from '@shared/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { usePalette } from '@shared/ui/theme';
-import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TOPICS, SOCIAL_TYPE, useJourneys, useMyHandle, useSocialPods, useSocialQuests, useTodayCheckIns } from '@entities/social';
+import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TOPICS, SOCIAL_TYPE, useJourneys, useSocialPods, useSocialQuests, useTodayCheckIns } from '@entities/social';
 
-import { SOCIAL_HOME } from '../model/routes';
+import { useMoveAccess } from '../model/use-move';
 import { useToggleCheckIn } from '../model/use-social-actions';
 import { HelpSheet, type HelpKey } from './feature-help';
-import { JoinPanel } from './join-panel';
+import { MoveJoinPanel } from './move-join-panel';
 import { SOCIAL_DOCK_SPACE } from './social-dock';
 import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
@@ -49,7 +50,7 @@ export function MoveScreen() {
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const me = useMyHandle();
+  const me = useMoveAccess();
   const today = useTodayCheckIns(me.joined);
   const checkIn = useToggleCheckIn();
   const journeys = useJourneys(me.joined);
@@ -68,34 +69,34 @@ export function MoveScreen() {
     {
       title: 'Journeys',
       line: running.length > 0 ? `${running.length} on the road, your best is ${Math.round(best)}% along` : 'Walk a route with friends on a 3D map',
-      href: '/social/journeys',
+      href: '/move/journeys',
     },
     {
       title: 'Pods',
       line: (pods.data?.length ?? 0) > 0 ? `${pods.data?.length} ${pods.data?.length === 1 ? 'pod' : 'pods'}, best streak ${podStreak} ${podStreak === 1 ? 'week' : 'weeks'}` : 'A small private group with a weekly target',
-      href: '/social/pods',
+      href: '/move/pods',
     },
     {
       title: 'Quests and leaderboard',
       line: quests.data ? `${quests.data.completed_count} done this month, ${quests.data.days_left} days left` : 'Monthly goals and your friends ranked',
-      href: '/social/quests',
+      href: '/move/quests',
     },
   ];
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} // Move is a tab of Social: the dock replaces screens instead of stacking them, so Back goes to the Social home, not to what was open before Social.
-          onPress={() => router.replace(SOCIAL_HOME)} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}
+          onPress={() => goBackOr(router, '/dashboard')} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={24} color={p.text} />
         </Pressable>
       </View>
 
       <StepsBanner />
 
-      {me.needsJoin ? (
+      {me.needsJoin && me.data ? (
         <View style={styles.gutter}>
-          <JoinPanel />
+          <MoveJoinPanel me={me.data} />
         </View>
       ) : (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SOCIAL_DOCK_SPACE + 16 }]} showsVerticalScrollIndicator={false}>
