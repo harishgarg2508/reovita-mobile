@@ -27,9 +27,9 @@ export function isReportReady(status: ReportProcessingStatus | null): boolean {
 // Live status of a report over the generic event stream. Only open it when the status is needed.
 export function useReportStatus(reportId: string | null): ReportProcessingStatus | null {
   const [status, setStatus] = useState<ReportProcessingStatus | null>(null);
-  // Once the report is ready (or has failed) its status no longer changes, so the stream is closed. Otherwise the server ends the
-  // stream and the hook reconnects over and over, refreshing the session each time.
-  const finished = status !== null && (isReportReady(status) || status === 'FAILED');
+  // Only a final status closes the stream. INTERPRETING is not final: DONE arrives on this stream after it, so closing at INTERPRETING
+  // would miss DONE. Otherwise the server ends the stream and the hook reconnects over and over, refreshing the session each time.
+  const finished = status === 'DONE' || status === 'FAILED' || status === 'NEEDS_RETAKE';
   useEventStream<ReportStatusEvent>(
     reportId && !finished ? `${API_URL}/v1/health/reports/${reportId}/events` : null,
     'status',

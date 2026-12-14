@@ -131,10 +131,11 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
   // INTERPRETING counts too: View opens the analysis as it is written. Opening it does not start another run.
   const hasInterpretation = storedInterpretation.isSuccess || liveStatus === 'INTERPRETING' || liveStatus === 'DONE';
   const [interpreting, setInterpreting] = useState(false);
+  // Analysis finished: open the interpretation page for this report.
   const onInterpretationDone = useCallback(() => {
     setInterpreting(false);
-    setShowFinalReport(true);
-  }, []);
+    router.replace({ pathname: '/(app)/reports/interpretation/[id]', params: { id: reportId } });
+  }, [router, reportId]);
   const explanations = (interpretation?.explanations ?? []) as { text: string; status?: string; biomarker_code?: string }[];
   const [showDetailedBreakdown, setShowDetailedBreakdown] = useState(false);
 
