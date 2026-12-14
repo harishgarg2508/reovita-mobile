@@ -82,6 +82,22 @@ function getTabCenterX(index: number, dockWidth: number): number {
   return paddingLeft + tabWidth * 2 + centerGap + tabWidth * 1.5;
 }
 
+// Optional colour overrides so a feature screen can keep its own palette while sharing the dock geometry.
+export interface DockColors {
+  accent?: string;
+  inactive?: string;
+  fabBg?: string;
+  surface?: string;
+  border?: string;
+}
+
+function makeCrestUri(fill: string, stroke: string): string {
+  return svgDataUri(`<svg viewBox="0 0 104 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20 L 104 28 L 0 28 Z" fill="${fill}" />
+  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20" stroke="${stroke}" stroke-width="1.2" fill="none" />
+</svg>`);
+}
+
 // One item of a dock.
 export interface DockItem {
   key: string;
@@ -99,7 +115,7 @@ export interface DockItem {
 /**
  * Animated individual tab item with subtle lift & spring scale pop on select.
  */
-function AnimatedTabItem({ item }: { item: DockItem }) {
+function AnimatedTabItem({ item, colors }: { item: DockItem; colors?: DockColors }) {
   const isFocused = item.focused;
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [liftAnim] = useState(() => new Animated.Value(isFocused ? -2.5 : 0));
@@ -147,7 +163,9 @@ function AnimatedTabItem({ item }: { item: DockItem }) {
 
   const scheme = useResolvedScheme();
   const dark = scheme === 'dark';
-  const color = isFocused ? (dark ? '#6FD08C' : '#1F6F3F') : dark ? '#9A96B0' : '#8E8B99';
+  const accentColor = colors?.accent ?? (dark ? '#6FD08C' : '#1F6F3F');
+  const inactiveColor = colors?.inactive ?? (dark ? '#9A96B0' : '#8E8B99');
+  const color = isFocused ? accentColor : inactiveColor;
 
   if (item.plain) {
     return (
@@ -190,7 +208,7 @@ function AnimatedTabItem({ item }: { item: DockItem }) {
         ]}>
         {item.label}
       </Text>
-      <View style={[styles.indicatorSpacer, isFocused ? { backgroundColor: dark ? '#6FD08C' : '#1F6F3F' } : null]} />
+      <View style={[styles.indicatorSpacer, isFocused ? { backgroundColor: accentColor } : null]} />
     </Pressable>
   );
 }
@@ -211,6 +229,7 @@ export function AnimatedDock({
   centerIcon,
   onCenterPress,
   bottomInset = 0,
+  colors,
 }: {
   left: DockItem[];
   right: DockItem[];
@@ -219,9 +238,16 @@ export function AnimatedDock({
   centerIcon: React.ReactNode;
   onCenterPress: () => void;
   bottomInset?: number;
+  colors?: DockColors;
 }) {
   const dockScheme = useResolvedScheme();
   const dockDark = dockScheme === 'dark';
+  const crestUri =
+    colors?.surface || colors?.border
+      ? makeCrestUri(colors?.surface ?? (dockDark ? '#16142A' : '#FFFFFF'), colors?.border ?? (dockDark ? '#2B2846' : '#EDE8F5'))
+      : dockDark
+        ? CREST_URI_DARK
+        : CREST_URI;
   // Lift the dock above the phone's bottom bar or gesture area. Take the larger of the given inset and the live one.
   const liveInsets = useSafeAreaInsets();
   const bottom = Math.max(bottomInset, liveInsets.bottom);
@@ -297,12 +323,17 @@ export function AnimatedDock({
       ]}>
       {/* Floating White Dock Surface */}
       <View
-        style={[styles.dockSurface, dockDark ? styles.dockSurfaceDark : null]}
+        style={[
+          styles.dockSurface,
+          dockDark ? styles.dockSurfaceDark : null,
+          colors?.surface ? { backgroundColor: colors.surface } : null,
+          colors?.border ? { borderColor: colors.border } : null,
+        ]}
         onLayout={(e) => setDockWidth(e.nativeEvent.layout.width)}>
         {/* Center Crest SVG that swells upward */}
         <View pointerEvents="none" style={styles.crestWrap}>
           <ExpoImage
-            source={{ uri: dockDark ? CREST_URI_DARK : CREST_URI }}
+            source={{ uri: crestUri }}
             style={styles.crestSvg}
             contentFit="contain"
           />
@@ -313,6 +344,7 @@ export function AnimatedDock({
           pointerEvents="none"
           style={[
             styles.slidingIndicator,
+            colors?.accent ? { backgroundColor: colors.accent } : null,
             {
               opacity: activeIndex < 0 ? 0 : 1,
               transform: [
@@ -326,7 +358,7 @@ export function AnimatedDock({
         {/* Left side */}
         <View style={styles.halfTabs}>
           {left.map((item) => (
-            <AnimatedTabItem key={item.key} item={item} />
+            <AnimatedTabItem key={item.key} item={item} colors={colors} />
           ))}
         </View>
 
@@ -336,7 +368,7 @@ export function AnimatedDock({
         {/* Right side */}
         <View style={styles.halfTabs}>
           {right.map((item) => (
-            <AnimatedTabItem key={item.key} item={item} />
+            <AnimatedTabItem key={item.key} item={item} colors={colors} />
           ))}
         </View>
       </View>
@@ -355,7 +387,10 @@ export function AnimatedDock({
           onPressIn={handleFabPressIn}
           onPressOut={handleFabPressOut}
           onPress={onCenterPress}
-          style={styles.fabBtn}>
+          style={[
+            styles.fabBtn,
+            colors?.fabBg ? { backgroundColor: colors.fabBg, shadowColor: colors.fabBg } : null,
+          ]}>
           {centerIcon}
         </Pressable>
       </Animated.View>

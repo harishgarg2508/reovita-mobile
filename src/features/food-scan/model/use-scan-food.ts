@@ -33,8 +33,12 @@ export function useScanFood(kind: FoodScanKind) {
 
   // The list of past scans is read again when a scan is done.
   useEffect(() => {
-    if (scanId) void queryClient.invalidateQueries({ queryKey: queryKeys.foodScan.list(kind) });
-  }, [scanId, kind, queryClient]);
+    // A saved scan changes every list of scans and the calorie tracker day totals.
+    if (scanId) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.foodScan.root });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calorieTracker.root });
+    }
+  }, [scanId, queryClient]);
 
   return {
     phase,

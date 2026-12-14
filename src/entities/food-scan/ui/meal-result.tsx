@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 
 import { usePalette } from '@shared/ui/theme';
 import { Disclaimer } from '@shared/ui/disclaimer';
@@ -17,23 +16,25 @@ const MACRO_COLOURS = { protein: '#E0605A', carbs: '#E09A55', fat: '#5B8FDE' } a
 const SERVINGS_STEP = 0.5;
 const SERVINGS_MIN = 0.5;
 const SERVINGS_MAX = 10;
-const RING_SIZE = 132;
-const RING_WIDTH = 12;
 
 // Multiplies a model amount by the servings the person eats, rounded for display.
 const scale = (value: number, servings: number): number => Math.round(value * servings * 10) / 10;
 
-// The answer of Scan My Meal: the photo, the calories as a ring with the macros beside it, servings, what is on the plate, the wellness score,
+// The answer of Scan My Meal: the photo, the calories card, the 3 macro cards, servings, what is on the plate,
 // how the meal fits the day, and the disclaimer. The amounts are estimates from a photo. Servings only rescale the numbers on this screen.
 // thumb is the photo of the meal, shown large at the top.
-export function MealResultView({ result, thumb }: { result: MealScanResult; thumb?: ReactNode }) {
+export function MealResultView({ result, thumb, initialServings = 1, onServingsChange }: { result: MealScanResult; thumb?: ReactNode; initialServings?: number; onServingsChange?: (servings: number) => void }) {
   const p = usePalette();
-  const [servings, setServings] = useState(1);
+  const [servings, setServings] = useState(initialServings);
+  // Each change is passed up, so the servings are saved with the scan.
+  const changeServings = (next: number) => {
+    setServings(next);
+    onServingsChange?.(next);
+  };
+  const [servingsInfoOpen, setServingsInfoOpen] = useState(false);
   const total = result.total;
   const kcal = Math.round(total.calories * servings);
-  // The ring fills by the share of the day when the person's basics are saved; otherwise it is full, and shows the calories alone.
   const share = typeof result.share_of_day_pct === 'number' ? Math.min(100, Math.max(0, result.share_of_day_pct * servings)) : null;
-  const circumference = 2 * Math.PI * ((RING_SIZE - RING_WIDTH) / 2);
 
   return (
     <View style={styles.wrap}>
@@ -49,52 +50,58 @@ export function MealResultView({ result, thumb }: { result: MealScanResult; thum
         </View>
       </View>
 
-      <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
-        <View style={styles.ringRow}>
-          <View style={styles.ring} accessibilityLabel={`About ${kcal} calories`}>
-            <Svg width={RING_SIZE} height={RING_SIZE}>
-              <Circle cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={(RING_SIZE - RING_WIDTH) / 2} stroke={p.border} strokeWidth={RING_WIDTH} fill="none" />
-              <Circle
-                cx={RING_SIZE / 2}
-                cy={RING_SIZE / 2}
-                r={(RING_SIZE - RING_WIDTH) / 2}
-                stroke={p.accent}
-                strokeWidth={RING_WIDTH}
-                fill="none"
-                strokeLinecap="round"
-                strokeDasharray={`${circumference} ${circumference}`}
-                strokeDashoffset={circumference * (1 - (share ?? 100) / 100)}
-                transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
-              />
-            </Svg>
-            <View style={styles.ringCentre} pointerEvents="none">
-              <Text style={[styles.calValue, { color: p.text }]}>{kcal}</Text>
-              <Text style={[styles.hint, { color: p.muted }]}>kcal</Text>
-            </View>
-          </View>
-
-          <View style={styles.macroList}>
-            <MacroRow label="Protein" value={scale(total.protein_g, servings)} colour={MACRO_COLOURS.protein} icon="barbell-outline" />
-            <MacroRow label="Carbs" value={scale(total.carbs_g, servings)} colour={MACRO_COLOURS.carbs} icon="nutrition-outline" />
-            <MacroRow label="Fat" value={scale(total.fat_g, servings)} colour={MACRO_COLOURS.fat} icon="water-outline" />
-          </View>
+      {/* Full-width Calories card */}
+      <View style={[styles.calCard, { backgroundColor: p.card, borderColor: p.border }]}>
+        <View style={[styles.calBadge, { backgroundColor: p.surface }]}>
+          <Ionicons name="flame" size={22} color={p.textStrong} />
         </View>
+        <View style={styles.calTextCol}>
+          <Text style={[styles.hint, { color: p.muted }]}>Calories</Text>
+          <Text accessibilityLabel={`About ${kcal} calories`} style={[styles.calValue, { color: p.textStrong }]}>
+            {kcal.toLocaleString()}
+          </Text>
+        </View>
+      </View>
 
+      {/* 3-column Macro cards */}
+      <View style={styles.macroGrid}>
+        <MacroCard label="Protein" value={scale(total.protein_g, servings)} colour={MACRO_COLOURS.protein} icon="barbell" />
+        <MacroCard label="Carbs" value={scale(total.carbs_g, servings)} colour={MACRO_COLOURS.carbs} icon="nutrition" />
+        <MacroCard label="Fats" value={scale(total.fat_g, servings)} colour={MACRO_COLOURS.fat} icon="water" />
+      </View>
+
+      <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
         {share !== null ? (
           <Text style={[styles.hint, { color: p.muted }]}>About {Math.round(share)}% of a day&apos;s calories for your goal.</Text>
         ) : null}
 
-        <View style={[styles.servingRow, { borderTopColor: p.border }]}>
+        <View style={[styles.servingRow, share === null && { borderTopWidth: 0, paddingTop: 0 }, { borderTopColor: p.border }]}>
           <View style={styles.servingText}>
-            <Text style={[styles.label, { color: p.text }]}>Servings</Text>
+            <View style={styles.servingTitle}>
+              <Text style={[styles.label, { color: p.text }]}>Servings</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="What servings means"
+                accessibilityState={{ expanded: servingsInfoOpen }}
+                hitSlop={12}
+                onPress={() => setServingsInfoOpen((open) => !open)}
+                style={styles.infoBtn}>
+                <Ionicons name={servingsInfoOpen ? "information-circle" : "information-circle-outline"} size={20} color={p.muted} />
+              </Pressable>
+            </View>
             <Text style={[styles.hint, { color: p.muted }]}>Scales every number here</Text>
+            {servingsInfoOpen ? (
+              <Text style={[styles.hint, { color: p.muted }]}>
+                A serving is one typical portion of this meal, as the photo shows it. Pick how many portions you are eating: calories, protein, carbs, fat, fiber, sugar and sodium are multiplied by that number. The photo and the food list stay the same.
+              </Text>
+            ) : null}
           </View>
           <View style={styles.stepper}>
             <StepButton
               label="Use less"
               icon="remove"
               disabled={servings <= SERVINGS_MIN}
-              onPress={() => setServings((s) => Math.max(SERVINGS_MIN, s - SERVINGS_STEP))}
+              onPress={() => changeServings(Math.max(SERVINGS_MIN, servings - SERVINGS_STEP))}
             />
             <Text accessibilityLabel={`${servings} servings`} style={[styles.servingValue, { color: p.text }]}>
               {servings}
@@ -103,35 +110,19 @@ export function MealResultView({ result, thumb }: { result: MealScanResult; thum
               label="Use more"
               icon="add"
               disabled={servings >= SERVINGS_MAX}
-              onPress={() => setServings((s) => Math.min(SERVINGS_MAX, s + SERVINGS_STEP))}
+              onPress={() => changeServings(Math.min(SERVINGS_MAX, servings + SERVINGS_STEP))}
             />
           </View>
         </View>
-      </View>
 
-      {result.health_score != null || result.fiber_g !== undefined ? (
-        <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
-          {result.health_score != null ? (
-            <View style={styles.scoreBlock}>
-              <View style={styles.scoreRow}>
-                <Text style={[styles.label, { color: p.text }]}>Wellness score</Text>
-                <Text style={[styles.scoreValue, { color: p.text }]}>{result.health_score}/10</Text>
-              </View>
-              <View style={[styles.track, { backgroundColor: p.border }]}>
-                <View style={[styles.fill, { backgroundColor: p.accent, width: `${result.health_score * 10}%` }]} />
-              </View>
-              <Text style={[styles.hint, { color: p.muted }]}>A rough guide to how balanced this meal is for your goal.</Text>
-            </View>
-          ) : null}
-          {result.fiber_g !== undefined ? (
-            <View style={styles.tiles}>
-              <Tile label="Fiber" value={`${scale(result.fiber_g, servings)} g`} />
-              <Tile label="Sugar" value={`${scale(result.sugar_g ?? 0, servings)} g`} />
-              <Tile label="Sodium" value={`${scale(result.sodium_mg ?? 0, servings)} mg`} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+        {result.fiber_g !== undefined ? (
+          <View style={[styles.tiles, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border, paddingTop: 12 }]}>
+            <Tile label="Fiber" value={`${scale(result.fiber_g, servings)} g`} />
+            <Tile label="Sugar" value={`${scale(result.sugar_g ?? 0, servings)} g`} />
+            <Tile label="Sodium" value={`${scale(result.sodium_mg ?? 0, servings)} mg`} />
+          </View>
+        ) : null}
+      </View>
 
       <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
         <Text style={[styles.label, { color: p.text }]}>On the plate</Text>
@@ -162,16 +153,14 @@ export function MealResultView({ result, thumb }: { result: MealScanResult; thum
   );
 }
 
-function MacroRow({ label, value, colour, icon }: { label: string; value: number; colour: string; icon: 'barbell-outline' | 'nutrition-outline' | 'water-outline' }) {
+function MacroCard({ label, value, colour, icon }: { label: string; value: number; colour: string; icon: 'barbell' | 'nutrition' | 'water' }) {
   const p = usePalette();
   return (
-    <View style={styles.macroRow}>
-      <View style={[styles.macroIcon, { backgroundColor: colour }]}>
-        <Ionicons name={icon} size={15} color="#FFFFFF" />
-      </View>
+    <View style={[styles.macroCard, { backgroundColor: p.card, borderColor: p.border }]}>
+      <Ionicons name={icon} size={18} color={colour} />
       <View style={styles.macroText}>
-        <Text style={[styles.macroValue, { color: p.text }]}>{value} g</Text>
-        <Text style={[styles.hint, { color: p.muted }]}>{label}</Text>
+        <Text style={[styles.hint, { color: p.muted }]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.macroValue, { color: p.textStrong }]} numberOfLines={1}>{value}g</Text>
       </View>
     </View>
   );
@@ -211,16 +200,17 @@ const styles = StyleSheet.create({
   titleText: { gap: 2 },
   dish: { fontSize: 24, fontWeight: '800' },
   card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  ring: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center' },
-  ringCentre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  calValue: { fontSize: 34, fontWeight: '800' },
-  macroList: { flex: 1, minWidth: 0, gap: 10 },
-  macroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  macroIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  macroText: { flex: 1, minWidth: 0 },
+  calCard: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  calBadge: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  calTextCol: { flex: 1, minWidth: 0, gap: 1 },
+  calValue: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.6 },
+  macroGrid: { flexDirection: 'row', gap: 10 },
+  macroCard: { flex: 1, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  macroText: { flex: 1, minWidth: 0, gap: 1 },
   macroValue: { fontSize: 16, fontWeight: '800' },
   servingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  servingTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  infoBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   servingText: { flex: 1, minWidth: 0, gap: 2 },
   label: { fontSize: 15, fontWeight: '700' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -228,16 +218,11 @@ const styles = StyleSheet.create({
   servingValue: { minWidth: 36, textAlign: 'center', fontSize: 18, fontWeight: '800' },
   tiles: { flexDirection: 'row', gap: 8 },
   tile: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingVertical: 10, gap: 2 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 4 },
   hint: { fontSize: 12.5 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   itemText: { flex: 1, minWidth: 0 },
   itemName: { fontSize: 14.5, fontWeight: '700' },
   itemCal: { fontSize: 14, fontWeight: '700' },
   body: { fontSize: 14, lineHeight: 20 },
-  scoreBlock: { gap: 8 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  scoreValue: { fontSize: 18, fontWeight: '800' },
   note: { fontSize: 12.5, lineHeight: 18 },
 });

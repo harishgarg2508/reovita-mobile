@@ -262,9 +262,9 @@ export function CalendarScreen() {
             </View>
           ) : null}
 
-          {dayItems.map((item) => (
+          {dayItems.map((item, index) => (
             <Pressable
-              key={`${item.kind}-${item.ref_id ?? item.title}`}
+              key={`${item.kind}-${item.ref_id ?? item.title}-${index}`}
               accessibilityRole="button"
               accessibilityLabel={`${kindLabel(item.kind)}: ${item.title}`}
               onPress={() => openEntry(item.route)}

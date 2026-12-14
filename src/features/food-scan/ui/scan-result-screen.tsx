@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { useState, useRef, type ComponentRef } from 'react';
+import { useCallback, useEffect, useState, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@shared/ui';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
+import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, useSaveFoodScanServings, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
 import { useScrollToTopOnFocus } from '@shared/lib';
 
 import { FixResults } from './fix-results';
@@ -22,6 +22,25 @@ export function ScanResultScreen({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const scan = useFoodScan(id);
   const remove = useDeleteFoodScan();
+  const saveServings = useSaveFoodScanServings(id);
+  // Servings are saved 600 ms after the last change, so quick taps on the stepper make one save. A change still waiting is saved when the screen is left.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingServings = useRef<number | null>(null);
+  const mutateServings = saveServings.mutate;
+  const flushServings = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (pendingServings.current !== null) {
+      mutateServings(pendingServings.current);
+      pendingServings.current = null;
+    }
+  }, [mutateServings]);
+  const queueServings = (servings: number) => {
+    pendingServings.current = servings;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flushServings, 600);
+  };
+  useEffect(() => () => flushServings(), [flushServings]);
   const [confirming, setConfirming] = useState(false);
   const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
 
@@ -32,13 +51,16 @@ export function ScanResultScreen({ id }: { id: string }) {
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
         <Text style={[styles.title, { color: p.text }]}>{scan.data?.kind === 'fridge' ? 'Your fridge' : 'Your meal'}</Text>
-        {scan.data ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-            <Ionicons name="trash-outline" size={18} color={p.text} />
+        <View style={styles.actions}>
+          {scan.data ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
+              <Ionicons name="trash-outline" size={18} color={p.text} />
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Ionicons name="close" size={20} color={p.text} />
           </Pressable>
-        ) : (
-          <View style={styles.round} />
-        )}
+        </View>
       </View>
 
       {scan.isPending ? <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} /> : null}
@@ -48,10 +70,20 @@ export function ScanResultScreen({ id }: { id: string }) {
           {scan.data.kind === 'fridge' ? (
             <FridgeResultView result={scan.data.result as FridgeScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
           ) : (
-            <MealResultView result={scan.data.result as MealScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
+            <MealResultView
+              result={scan.data.result as MealScanResult}
+              thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined}
+              initialServings={(scan.data.result as { servings?: number }).servings ?? 1}
+              onServingsChange={queueServings}
+            />
           )}
-          {scan.data.kind === 'meal' ? <FixResults id={id} /> : null}
         </ScrollView>
+      ) : null}
+
+      {scan.data && scan.data.kind === 'meal' ? (
+        <View style={[styles.footer, { backgroundColor: p.bg, borderTopColor: p.border, paddingBottom: insets.bottom + 12 }]}>
+          <FixResults id={id} />
+        </View>
       ) : null}
 
       <ConfirmDialog
@@ -104,7 +136,9 @@ const styles = StyleSheet.create({
   fullClose: { position: 'absolute', right: 16, zIndex: 2, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 8 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  actions: { flexDirection: 'row', gap: 8 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   title: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, letterSpacing: -0.2 },
   body: { paddingHorizontal: 16, paddingTop: 4 },
   note: { fontSize: 14, textAlign: 'center', marginTop: 40, paddingHorizontal: 24 },

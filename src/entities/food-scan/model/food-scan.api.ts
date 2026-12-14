@@ -24,8 +24,9 @@ export async function startFoodScan(kind: FoodScanKind, photo: ScanPhoto): Promi
   return data;
 }
 
-export async function fetchFoodScans(kind: FoodScanKind, limit = 20): Promise<FoodScanView[]> {
-  const { data } = await api.get<FoodScanView[]>('/v1/food-scans', { params: { kind, limit } });
+// One page of scans, newest first. before (a time) reads the page of scans older than it.
+export async function fetchFoodScans(kind: FoodScanKind, limit = 20, before?: string): Promise<FoodScanView[]> {
+  const { data } = await api.get<FoodScanView[]>('/v1/food-scans', { params: { kind, limit, ...(before ? { before } : {}) } });
   return data;
 }
 
@@ -49,4 +50,10 @@ export async function fixFoodScan(id: string, correction: string): Promise<{ job
 
 export async function deleteFoodScan(id: string): Promise<void> {
   await api.delete(`/v1/food-scans/${id}`);
+}
+
+// Saves how many servings of a meal the person is eating, with the scan on the server.
+export async function saveFoodScanServings(id: string, servings: number): Promise<FoodScanView> {
+  const { data } = await api.patch<FoodScanView>(`/v1/food-scans/${id}/servings`, { servings });
+  return data;
 }
