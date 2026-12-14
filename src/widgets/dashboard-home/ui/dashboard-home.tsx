@@ -86,8 +86,7 @@ function ToolCard({ p, icon, mciIcon, iconBg, iconColor, title, badge, subtitle,
       style={({ pressed }) => [
         styles.toolCard,
         {
-          backgroundColor: p.card,
-          borderColor: p.border,
+          borderBottomColor: p.border,
           opacity: pressed ? 0.6 : 1,
           transform: [{ scale: pressed ? 0.99 : 1 }],
         },
@@ -827,11 +826,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     minHeight: 64,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 10,
-    borderRadius: 20,
-    borderWidth: 1,
+    paddingVertical: 14,
+    borderBottomWidth: Rule,
   },
   toolIconTile: {
     width: 50,
