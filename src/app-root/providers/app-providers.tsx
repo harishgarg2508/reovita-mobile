@@ -1,6 +1,5 @@
 import type { PropsWithChildren } from 'react';
 
-import { InteractionJobFollower } from './interaction-job-follower';
 import { PushProvider } from './push-provider';
 import { QueryProvider } from './query-provider';
 import { ReduxProvider } from './redux-provider';
@@ -14,7 +13,6 @@ export function AppProviders({ children }: PropsWithChildren) {
       <QueryProvider>
         <SessionProvider>
           {children}
-          <InteractionJobFollower />
           <PushProvider />
           <ThemeTransitionOverlay />
         </SessionProvider>

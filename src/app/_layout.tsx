@@ -10,6 +10,7 @@ import {
 } from '@expo-google-fonts/poppins';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePalette } from '@shared/ui/theme';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,6 +20,7 @@ import { Pressable, Text, View } from 'react-native';
 import { AppProviders } from '@app-root/providers/app-providers';
 import { AuthGuard } from '@app-root/providers/auth-guard';
 import { OfflineBanner } from '@app-root/providers/offline-banner';
+import { useIsOffline } from '@shared/lib/network-status';
 import { ThemeBridge } from '@app-root/providers/theme-provider';
 import { requestAppPermissions } from '@app-root/bootstrap/request-app-permissions';
 import { installErrorGuards } from '@app-root/bootstrap/install-error-guards';
@@ -90,7 +92,7 @@ export default function RootLayout() {
       <ThemeBridge>
         <AuthGuard>
           <OfflineBanner />
-          <ThemedStack />
+          <OfflineAwareStack />
         </AuthGuard>
       </ThemeBridge>
     </AppProviders>
@@ -98,6 +100,19 @@ export default function RootLayout() {
 }
 
 // The root stack takes its background from the theme, so every screen without its own background follows the toggle.
+// While offline the banner above already takes the status-bar height, so the screens below start at the top of their own area,
+// the way the home page does (its top padding is 0 offline). Every screen reads the top inset from the same context, so all of them follow.
+function OfflineAwareStack() {
+  const offline = useIsOffline();
+  const insets = useSafeAreaInsets();
+  if (!offline) return <ThemedStack />;
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
+      <ThemedStack />
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
 function ThemedStack() {
   const p = usePalette();
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }} />;

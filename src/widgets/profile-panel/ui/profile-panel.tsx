@@ -30,7 +30,7 @@ const REVOKE_COPY: Partial<Record<ConsentType, { title: string; message: string;
   },
   llm_processing: {
     title: 'Turn off LLM processing?',
-    message: 'Reports will not be interpreted by AI, and daily briefings will stop. You can turn it back on anytime.',
+    message: 'Reports will not be interpreted by AI. You can turn it back on anytime.',
     confirmLabel: 'Turn off',
     destructive: true,
   },

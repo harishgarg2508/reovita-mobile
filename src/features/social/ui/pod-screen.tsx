@@ -10,7 +10,7 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useSocialPeople, useSocialPod } from '@entities/social';
 
-import { socialRoute } from '../model/routes';
+import { moveRoute } from '../model/routes';
 import { useDeletePod, useInviteToPod, useLeavePod } from '../model/use-social-actions';
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
@@ -39,7 +39,7 @@ export function PodScreen({ id }: { id: string }) {
   const inPod = new Set([...(data?.members.map((m) => m.handle) ?? []), ...(data?.pending_invites.map((i) => i.handle) ?? [])]);
   const candidates = (friends.data ?? []).filter((f) => !inPod.has(f.handle));
   const full = data ? data.member_count + data.pending_invites.length >= data.max_members : false;
-  const back = () => goBackOr(router, socialRoute('/move/pods'));
+  const back = () => goBackOr(router, moveRoute('/move/pods'));
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
@@ -264,7 +264,7 @@ export function PodScreen({ id }: { id: string }) {
           action.mutate(undefined, {
             onSuccess: () => {
               setConfirm(null);
-              router.replace(socialRoute('/move/pods'));
+              router.replace(moveRoute('/move/pods'));
             },
             onSettled: () => setConfirm(null),
           });

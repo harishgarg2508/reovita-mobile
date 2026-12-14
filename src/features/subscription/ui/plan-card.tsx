@@ -19,7 +19,7 @@ export function PlanCard() {
       <View style={styles.text}>
         <Text style={[Type.bodyStrong, { color: premium ? p.accent : p.text }]}>{premium ? 'Premium' : 'Free plan'}</Text>
         <Text numberOfLines={2} style={[Type.small, { color: p.muted }]}>
-          {premium ? 'Everything is unlocked.' : 'Unlock food scans, guidance, briefing and Social.'}
+          {premium ? 'Everything is unlocked.' : 'Unlock food scans and more.'}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={p.muted} />

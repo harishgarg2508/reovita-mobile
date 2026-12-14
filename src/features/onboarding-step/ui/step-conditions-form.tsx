@@ -2,6 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -402,21 +405,20 @@ export function StepConditionsForm({
             style={styles.searchInput}
           />
           {searchOpen ? (
-            <View style={styles.popover} accessibilityRole="menu">
+            // In the page flow, sized to the screen, with its own scroll so the list loads more as it is scrolled.
+            <View style={[styles.inlineList, { height: Math.max(240, windowHeight * 0.5) }]} accessibilityRole="menu">
               <ScrollView
-                style={styles.popoverScroll}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
-                persistentScrollbar
                 scrollEventThrottle={100}
                 onScroll={({ nativeEvent }) => {
                   const { contentOffset, layoutMeasurement, contentSize } = nativeEvent;
-                  const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+                  const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 96;
                   if (nearEnd && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
                 }}
                 // A short first page cannot be scrolled, so the next page is asked for straight away.
                 onContentSizeChange={(_, height) => {
-                  if (height < 264 && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
+                  if (height < Math.max(240, windowHeight * 0.5) && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
                 }}>
                 {libraryMatches.map((entry) => {
                   // Picked here, or already selected as a condition with the same name, so the result shows it as selected.
@@ -587,38 +589,45 @@ export function StepConditionsForm({
           })}
         </View>
         {customRelations.length < MAX_CUSTOM_RELATIONS ? (
-          addingRelation ? (
-            <View style={styles.addRelation}>
-              <TextInput
-                value={relationName}
-                onChangeText={(text) => {
-                  setRelationName(text.slice(0, 40));
-                  setRelationError(null);
-                }}
-                placeholder="Who is it? For example Uncle"
-                placeholderTextColor={colors.placeholder}
-                accessibilityLabel="Name of the relative"
-                style={styles.searchInput}
-                autoFocus
-              />
-              {relationError ? <Text style={styles.relationError}>{relationError}</Text> : null}
-              <View style={styles.addRelationActions}>
-                <Pressable accessibilityRole="button" onPress={cancelAddRelation} style={styles.popoverRow}>
-                  <Text style={styles.popoverText}>Cancel</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={addCustomRelation} style={styles.popoverRow}>
-                  <Text style={[styles.popoverText, { color: colors.accent }]}>Add</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Add another relative" onPress={() => setAddingRelation(true)} style={styles.addRelationButton}>
-              <Ionicons name="add" size={18} color={colors.accent} />
-              <Text style={styles.addRelationText}>Other relation</Text>
-            </Pressable>
-          )
+          <Pressable accessibilityRole="button" accessibilityLabel="Add another relative" onPress={() => setAddingRelation(true)} style={styles.addRelationButton}>
+            <Ionicons name="add" size={18} color={colors.accent} />
+            <Text style={styles.addRelationText}>Other relation</Text>
+          </Pressable>
         ) : null}
       </View>
+
+      {/* The name is typed in a panel at the bottom of the screen, lifted above the keyboard, so the text being typed is always seen. */}
+      <Modal visible={addingRelation && customRelations.length < MAX_CUSTOM_RELATIONS} transparent animationType="fade" onRequestClose={cancelAddRelation}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.composerBackdrop}>
+          <Pressable accessibilityLabel="Close" onPress={cancelAddRelation} style={StyleSheet.absoluteFill} />
+          <View style={styles.composer}>
+            <Text style={styles.composerTitle}>Other relation</Text>
+            <TextInput
+              value={relationName}
+              onChangeText={(text) => {
+                setRelationName(text.slice(0, 40));
+                setRelationError(null);
+              }}
+              placeholder="Who is it? For example Uncle"
+              placeholderTextColor={colors.placeholder}
+              accessibilityLabel="Name of the relative"
+              style={styles.searchInput}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={addCustomRelation}
+            />
+            {relationError ? <Text style={styles.relationError}>{relationError}</Text> : null}
+            <View style={styles.addRelationActions}>
+              <Pressable accessibilityRole="button" onPress={cancelAddRelation} style={styles.popoverRow}>
+                <Text style={styles.popoverText}>Cancel</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={addCustomRelation} style={styles.popoverRow}>
+                <Text style={[styles.popoverText, { color: colors.accent }]}>Add</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <BottomSheet visible={activeFamilyRelation !== null} onClose={() => closeFamilyDrawer()} swipeToClose={false}>
         <View style={styles.modalContent}>
@@ -740,9 +749,12 @@ const createStyles = (colors: FormColors) =>
   addRelationButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
   addRelationText: { fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.accent },
   addRelation: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  composerBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  composer: { gap: 12, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  composerTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text },
   addRelationActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   relationError: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.error },
-  popover: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, zIndex: 50, elevation: 6, padding: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
+  inlineList: { marginTop: 6, padding: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, gap: 2 },
   sectionLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   libraryInfoContent: { gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
   libraryInfoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 17 },
@@ -751,7 +763,6 @@ const createStyles = (colors: FormColors) =>
   libraryInfoName: { fontFamily: 'Poppins_500Medium', fontSize: 15 },
   libraryInfoSource: { fontFamily: 'Poppins_500Medium', fontSize: 13, paddingVertical: 6 },
   // overscrollBehavior keeps a scroll inside the list on web and mobile browsers, so the page does not move with it.
-  popoverScroll: { maxHeight: 264, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle,
   popoverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 52, paddingHorizontal: 14, borderRadius: 10 },
   popoverText: { flexShrink: 1, fontFamily: 'Poppins_400Regular', fontSize: 15, lineHeight: 21, color: colors.text },
   // A picked entry fills its whole row, not just a tick at the end.

@@ -14,7 +14,8 @@ import { useMoveAccess } from '../model/use-move';
 import { useToggleCheckIn } from '../model/use-social-actions';
 import { HelpSheet, type HelpKey } from './feature-help';
 import { MoveJoinPanel } from './move-join-panel';
-import { SOCIAL_DOCK_SPACE } from './social-dock';
+// Room under the list for the bottom tabs.
+const SOCIAL_DOCK_SPACE = 96;
 import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 

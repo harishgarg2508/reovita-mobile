@@ -17,10 +17,9 @@ function data_google(data: { billing?: { google_play: { products: string[]; acco
 }
 
 // What every account has, in plain words. These are shown on the Free side of the comparison.
-const FREE_FEATURES = ['Upload lab reports', 'Health score and trends', 'Medication check', 'Health log', 'Social', 'Your codename and QR'];
+const FREE_FEATURES = ['Upload lab reports', 'Health score and trends', 'Health log', 'Your codename and QR'];
 
-// Free or Premium. The free plan uploads lab reports and has the basics; Premium adds Scan my meal, Scan my fridge, Dietary guidance, the daily briefing,
-// Social, and every kind of upload. A screen of a Premium feature shows this one in its place for a free account, with `feature` saying which one was
+// Free or Premium. The free plan uploads lab reports and has the basics; Premium adds Scan my meal, Scan my fridge, and every kind of upload. A screen of a Premium feature shows this one in its place for a free account, with `feature` saying which one was
 // opened. There is no payment provider yet: where the server has test mode on, a button turns Premium on and off with no payment; elsewhere the
 // Subscribe button says it is not open yet.
 export function PlanScreen({ feature }: { feature?: string }) {
@@ -59,7 +58,7 @@ export function PlanScreen({ feature }: { feature?: string }) {
         <View style={[styles.hero, { backgroundColor: p.accent }]}>
           <Ionicons name="diamond" size={30} color="#FFFFFF" />
           <Text style={styles.heroTitle}>Reovita Premium</Text>
-          <Text style={styles.heroText}>Everything in Reovita in one plan: scan your food, get your guidance, and join Social.</Text>
+          <Text style={styles.heroText}>Everything in Reovita in one plan: scan your food and more.</Text>
           {data ? (
             <View style={styles.heroChip}>
               <Text style={styles.heroChipText}>{data.premium ? `You have Premium${until ? ` until ${until}` : ''}` : 'You are on the Free plan'}</Text>

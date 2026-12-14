@@ -44,6 +44,11 @@ export async function unlinkAccountProfile(subject_id: string): Promise<void> {
   await api.delete(`/v1/subjects/linked/${subject_id}`);
 }
 
+// Deletes a family profile and all of its data. The server wants a sign-in within the last 5 minutes.
+export async function deleteAccountProfile(subject_id: string): Promise<void> {
+  await api.delete(`/v1/subjects/${subject_id}`);
+}
+
 export async function addAccountProfile(
   nickname: string,
 ): Promise<AccountProfile> {

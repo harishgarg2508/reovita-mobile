@@ -14,7 +14,6 @@ import {
 } from 'redux-persist';
 
 import { consentReducer } from '@/entities/consent';
-import { interactionAlertReducer } from '@/entities/interaction-finding';
 import { onboardingReducer, type HistoryDraft } from '@/entities/onboarding';
 import { preferencesReducer } from '@/entities/preferences';
 import { sessionReducer } from '@/entities/session';
@@ -77,7 +76,6 @@ const persistedConsentReducer = persistReducer(
 const rootReducer = combineReducers({
   session: sessionReducer,
   pendingUploads: pendingUploadsReducer,
-  interactionAlert: interactionAlertReducer,
   preferences: preferencesReducer,
   consent: persistedConsentReducer,
   onboarding: persistedOnboardingReducer,

@@ -15,7 +15,7 @@ import { KeyboardAvoid } from '@shared/ui/keyboard-avoid';
 import { usePalette } from '@shared/ui/theme';
 import { AccessRequestPrompt } from '@features/access-approve';
 import { StepTracker } from '@features/social';
-import { TABS_GENERATION_KEY, useIsFamilyView } from '@features/profile-switch';
+import { TABS_GENERATION_KEY } from '@features/profile-switch';
 
 const ACCENT = '#1F6F3F';
 
@@ -27,7 +27,6 @@ const HIDDEN_FROM_MENU = {
 // Gatekeeper for every screen under (app): sign-in, then health consent, then onboarding step 1.
 // Signed-in screens sit behind a side drawer.
 export default function AppLayout() {
-  const familyView = useIsFamilyView();
   // Changes on every profile switch, so the tabs start again on the dashboard (see startFreshTabs).
   const tabsGeneration = useQuery({ queryKey: TABS_GENERATION_KEY, queryFn: () => 0, staleTime: Infinity }).data ?? 0;
   const p = usePalette();
@@ -100,26 +99,13 @@ export default function AppLayout() {
       <Drawer.Screen name="(tabs)" getId={() => `tabs-${tabsGeneration}`} options={{ headerShown: false, drawerLabel: 'Home' }} />
       {/* The score history draws its own header with a back button. */}
       <Drawer.Screen name="health-score" options={{ drawerLabel: 'Health score', headerShown: false }} />
-      {/* The briefing draws its own header with a back button, so the drawer header is hidden here. */}
-      <Drawer.Screen name="briefings" options={{ drawerLabel: 'Daily briefings', headerShown: false }} />
-      {/* Fit me draws its own header with a back button. It is general exercise guidance, so it is open to everyone. */}
-      <Drawer.Screen name="fit-me/index" options={{ drawerLabel: "Fit me", headerShown: false }} />
-      {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
       {/* Move draws its own header with a back button, and opens from a dashboard tile. */}
       <Drawer.Screen name="move" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       {/* The calendar draws its own header with a back button, and opens from the home header. */}
       <Drawer.Screen name="calendar" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="fit-me/week" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="fit-me/voice-settings" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="fit-me/history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="fit-me/notifications" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="fit-me/workout" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="medication-interactions" options={{ drawerLabel: 'Medication check', headerShown: false }} />
+      <Drawer.Screen name="metrics" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="codename-qr" options={{ drawerLabel: 'My codename & QR' }} />
       <Drawer.Screen name="notifications/index" options={{ drawerLabel: 'Notifications', headerShown: false }} />
-      {/* The social draws its own headers per screen (see social/_layout). */}
-      {/* A family view has the health details only, so Social is not in the menu. */}
-      {familyView ? null : <Drawer.Screen name="social" options={{ drawerLabel: 'Social', headerShown: false }} />}
 
       {/* Reports draw their own headers per screen (see reports/_layout). */}
       <Drawer.Screen name="reports" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
@@ -130,16 +116,12 @@ export default function AppLayout() {
       {/* View-only screens for a family member's health (lifestyle, conditions, reports). */}
       <Drawer.Screen name="health-view/[part]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="medical-history-entry" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      {/* Food: each screen draws its own header with a back button, and none is a menu item (the dashboard has the cards). */}
       <Drawer.Screen name="subscription" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="meal-scan" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fridge-scan" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="meal-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fridge-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="food-scan/[id]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-chart/[id]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-guidance" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="biomarkers/[code]" options={HIDDEN_FROM_MENU} />
       <Drawer.Screen name="notifications/[id]" options={HIDDEN_FROM_MENU} />
       <Drawer.Screen name="critical-escalation/[report-id]" options={HIDDEN_FROM_MENU} />

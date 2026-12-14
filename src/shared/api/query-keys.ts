@@ -19,7 +19,7 @@ export const queryKeys = {
   },
   calendar: {
     root: ['calendar'] as const,
-    range: (from: string, to: string) => [...queryKeys.calendar.root, from, to] as const,
+    range: (from: string, to: string, filters?: object) => [...queryKeys.calendar.root, from, to, filters ?? null] as const,
   },
   report: {
     root: ['report'] as const,
@@ -78,13 +78,6 @@ export const queryKeys = {
     list: (kind: string, limit?: number) => (limit === undefined ? ([...queryKeys.foodScan.root, 'list', kind] as const) : ([...queryKeys.foodScan.root, 'list', kind, limit] as const)),
     detail: (id: string) => [...queryKeys.foodScan.root, 'detail', id] as const,
     photo: (id: string) => [...queryKeys.foodScan.root, 'photo', id] as const,
-  },
-  dietary: {
-    root: ['dietary'] as const,
-    overview: () => [...queryKeys.dietary.root, 'overview'] as const,
-    chart: () => [...queryKeys.dietary.root, 'chart'] as const,
-    history: () => [...queryKeys.dietary.root, 'history'] as const,
-    detail: (id: string) => [...queryKeys.dietary.root, 'detail', id] as const,
   },
   knowledge: {
     root: ['knowledge'] as const,

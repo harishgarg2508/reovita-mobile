@@ -21,6 +21,7 @@ on:
   push:
     branches:
       - feat/android-build
+      - feat/mvp
   workflow_dispatch:
 
 concurrency:

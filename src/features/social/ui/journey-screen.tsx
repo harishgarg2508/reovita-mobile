@@ -11,7 +11,7 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TYPE, SocialAvatar, useJourney, useSocialPeople } from '@entities/social';
 
-import { socialRoute } from '../model/routes';
+import { moveRoute } from '../model/routes';
 import { useInviteToJourney, useLeaveJourney } from '../model/use-social-actions';
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
@@ -71,7 +71,7 @@ export function JourneyScreen({ id }: { id: string }) {
   const taken = new Set([...(data?.members.map((m) => m.handle) ?? []), ...(data?.pending_invites.map((i) => i.handle) ?? [])]);
   const candidates = (friends.data ?? []).filter((f) => !taken.has(f.handle));
   const full = data ? data.member_count + data.pending_invites.length >= data.max_members : false;
-  const back = () => goBackOr(router, socialRoute('/move/journeys'));
+  const back = () => goBackOr(router, moveRoute('/move/journeys'));
   const mapWidth = Math.min(screenWidth, 560) - 32;
 
   const leader = data?.members[0];
@@ -374,7 +374,7 @@ export function JourneyScreen({ id }: { id: string }) {
           leave.mutate(undefined, {
             onSuccess: () => {
               setConfirming(false);
-              router.replace(socialRoute('/move/journeys'));
+              router.replace(moveRoute('/move/journeys'));
             },
             onSettled: () => setConfirming(false),
           })
