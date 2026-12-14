@@ -20,6 +20,7 @@ import { useMyHandle, useSocialUnread } from '@entities/social';
   import { useIsOffline } from '@shared/lib/network-status';
   import { ProgressBar } from '@shared/ui/progress-bar';
   import { Skeleton } from '@shared/ui/skeleton';
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
   import { Gap, Rule, Type, useResolvedScheme } from '@shared/ui/theme';
   import { PremiumBadge, useSubscription } from '@entities/subscription';
 
@@ -503,7 +504,7 @@ import { useMyHandle, useSocialUnread } from '@entities/social';
                   onPress={() =>
                     router.push(part.route === '/(app)/reports/upload' ? part.route : { pathname: part.route, params: { edit: 'true' } })
                   }
-                  style={[designStyles.overviewCard, { backgroundColor: p.card, borderColor: p.border }]}>
+                  style={[designStyles.overviewCard, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
                   <View style={designStyles.overviewTop}>
                     <Ionicons name={part.icon} size={20} color={iconColor} />
                     <Ionicons name="chevron-forward" size={14} color={p.muted} />
@@ -592,7 +593,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
   const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
   const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void) => (
-    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: p.border }]}>
+    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
         <Ionicons name={icon} size={20} color={tileIcon} />
       </View>
@@ -613,7 +614,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
         </Pressable>
       </View>
       <View style={designStyles.bento}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Health log" onPress={() => router.push('/(app)/medical-history')} style={[designStyles.bentoBig, { backgroundColor: p.card, borderColor: p.border }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Health log" onPress={() => router.push('/(app)/medical-history')} style={[designStyles.bentoBig, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
           <View style={designStyles.bentoTop}>
             <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
               <Ionicons name="journal-outline" size={20} color={tileIcon} />
@@ -737,9 +738,9 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
     return (
       <ScrollView
-        contentContainerStyle={[styles.container, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
+        contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
         <View style={styles.screenHead}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.screenBack}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as never)} hitSlop={8} style={styles.screenBack}>
             <Ionicons name="chevron-back" size={26} color={p.text} />
           </Pressable>
           <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
@@ -765,7 +766,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     bellBtn: {
       width: 44,
       height: 44,
-      borderRadius: 5,
+      borderRadius: 22,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
