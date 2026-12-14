@@ -1,0 +1,74 @@
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+
+import { queryKeys } from '@shared/api';
+import { useCalorieDay, usePlanAnswers } from '@entities/calorie-tracker';
+import { usePalette } from '@shared/ui/theme';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { GoalQuiz } from './goal-quiz';
+import { PlanSettings } from './plan-settings';
+import { TrackerDashboard } from './tracker-dashboard';
+
+// The calorie tracker. Without a plan it asks the quiz questions. With one it shows the day. Its views are the address: ?home=true, ?progress=true, ?settings=true, and an edit of one answer is ?settings=true with goal-edit, diet-edit or focus-edit.
+const QUIZ_STEP_BY_QUERY = { 'goal-edit': 0, 'diet-edit': 1, 'focus-edit': 2 } as const;
+
+const HOME: Href = { pathname: '/(app)/calorie-tracker', params: { home: 'true' } } as Href;
+const SETTINGS: Href = { pathname: '/(app)/calorie-tracker', params: { settings: 'true' } } as Href;
+
+// The pencil on each answer: step 0 is the goal, 1 the diet, 2 the focus.
+const STEP_KEY = ['goal-edit', 'diet-edit', 'focus-edit'] as const;
+
+function editHref(key: keyof typeof QUIZ_STEP_BY_QUERY): Href {
+  return { pathname: '/(app)/calorie-tracker', params: { settings: 'true', [key]: 'true' } } as Href;
+}
+
+export function CalorieTrackerScreen() {
+  const p = usePalette();
+  const queryClient = useQueryClient();
+  const day = useCalorieDay();
+  const answers = usePlanAnswers();
+  const router = useRouter();
+  const query = useLocalSearchParams<{ home?: string; progress?: string; settings?: string; 'goal-edit'?: string; 'diet-edit'?: string; 'focus-edit'?: string }>();
+  const settingsOpen = query.settings === 'true';
+  const editKey = (Object.keys(QUIZ_STEP_BY_QUERY) as (keyof typeof QUIZ_STEP_BY_QUERY)[]).find((k) => query[k] === 'true');
+  const hasView = query.home === 'true' || query.progress === 'true' || settingsOpen;
+  // A bare /calorie-tracker opens Home: the address always names the view.
+  useEffect(() => {
+    if (!hasView) router.replace(HOME);
+  }, [hasView, router]);
+
+  // Each time the screen comes into view the day is read again, so a meal scanned since then is counted.
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calorieTracker.root });
+    }, [queryClient]),
+  );
+
+  if (day.isPending) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg }}>
+        <ActivityIndicator color={p.accent} />
+      </View>
+    );
+  }
+
+  if (day.isError || !day.data) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: p.bg }}>
+        <Text style={{ color: p.muted, fontSize: 15, textAlign: 'center' }}>Could not load the calorie tracker. Pull to try again later.</Text>
+      </View>
+    );
+  }
+
+  if (!day.data.target) return <GoalQuiz />;
+
+  if (settingsOpen && editKey) {
+    return <GoalQuiz key={editKey} editing initial={answers.data ?? undefined} startStep={QUIZ_STEP_BY_QUERY[editKey]} onClose={() => router.replace(SETTINGS)} />;
+  }
+  if (settingsOpen) {
+    return <PlanSettings answers={answers.data ?? null} onEdit={(step) => router.replace(editHref(STEP_KEY[step]))} onBack={() => router.replace(HOME)} />;
+  }
+  return <TrackerDashboard day={day.data} target={day.data.target} onSettings={() => router.replace({ pathname: '/(app)/calorie-tracker', params: { settings: 'true' } } as Href)} />;
+}

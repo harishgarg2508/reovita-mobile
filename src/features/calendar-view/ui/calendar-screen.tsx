@@ -23,7 +23,7 @@ const MVP_CALENDAR_FILTERS: CalendarFilters = {
 // The actions behind the Add events button. Each opens the screen that does it; back returns to the calendar.
 const ADD_EVENTS: { label: string; hint: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
   { label: 'Upload report', hint: 'A lab report, prescription or scan', icon: 'document-text-outline', route: '/(app)/reports/upload' },
-  { label: 'Scan meal', hint: 'A photo of what you ate', icon: 'restaurant-outline', route: '/(app)/meal-scan' },
+  { label: 'Scan meal', hint: 'A photo of what you ate', icon: 'restaurant-outline', route: '/(app)/calorie-tracker' },
   { label: 'Scan fridge', hint: 'A photo of your fridge', icon: 'snow-outline', route: '/(app)/fridge-scan' },
   { label: 'Add health log', hint: 'Visits, medicines and reports', icon: 'create-outline', route: '/(app)/medical-history' },
 ];
@@ -262,9 +262,9 @@ export function CalendarScreen() {
             </View>
           ) : null}
 
-          {dayItems.map((item) => (
+          {dayItems.map((item, index) => (
             <Pressable
-              key={`${item.kind}-${item.ref_id ?? item.title}`}
+              key={`${item.kind}-${item.ref_id ?? item.title}-${index}`}
               accessibilityRole="button"
               accessibilityLabel={`${kindLabel(item.kind)}: ${item.title}`}
               onPress={() => openEntry(item.route)}

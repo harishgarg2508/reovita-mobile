@@ -691,13 +691,13 @@ function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, r
             />}
             {offline ? null : <ToolCard
               p={p}
-              icon="restaurant-outline"
+              icon="flame-outline"
               iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
               iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
-              title="Scan my meal"
-              subtitle="Calories and protein"
+              title="Calorie tracker"
+              subtitle="Plan, log and track calories"
               right={locked ? <PremiumBadge /> : null}
-              onPress={() => openPremium('/(app)/meal-scan')}
+              onPress={() => openPremium('/(app)/calorie-tracker')}
             />}
             {offline ? null : <ToolCard
               p={p}

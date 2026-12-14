@@ -1,5 +1,10 @@
 // Every TanStack Query key. Keys are namespaced per entity: root, then the sub-keys.
 export const queryKeys = {
+  calorieTracker: {
+    root: ['calorie-tracker'] as const,
+    day: () => [...queryKeys.calorieTracker.root, 'day'] as const,
+    plan: () => [...queryKeys.calorieTracker.root, 'plan'] as const,
+  },
   home: {
     root: ['home'] as const,
     detail: () => [...queryKeys.home.root, 'detail'] as const,
@@ -78,6 +83,7 @@ export const queryKeys = {
     list: (kind: string, limit?: number) => (limit === undefined ? ([...queryKeys.foodScan.root, 'list', kind] as const) : ([...queryKeys.foodScan.root, 'list', kind, limit] as const)),
     detail: (id: string) => [...queryKeys.foodScan.root, 'detail', id] as const,
     photo: (id: string) => [...queryKeys.foodScan.root, 'photo', id] as const,
+    pages: (kind: string, limit: number) => [...queryKeys.foodScan.root, 'pages', kind, limit] as const,
   },
   dietary: {
     root: ['dietary'] as const,

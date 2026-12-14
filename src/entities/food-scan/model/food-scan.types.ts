@@ -19,6 +19,14 @@ export interface MealScanResult {
   tips: string[];
   // How much of a day's calories this meal is, when the person's basics are saved.
   share_of_day_pct?: number;
+  // Added with the nutrition fields and Fix Results. Scans saved before that do not have them, so they are optional.
+  fiber_g?: number;
+  sugar_g?: number;
+  sodium_mg?: number;
+  // A rough wellness guide from 1 to 10, or null when the model gave none. Not a medical rating.
+  health_score?: number | null;
+  // True once the person has fixed the estimate with a correction.
+  corrected?: boolean;
   diet_type: string | null;
   goal: string | null;
   estimate_note: string;

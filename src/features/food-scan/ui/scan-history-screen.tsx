@@ -1,20 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useScrollToTopOnFocus } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
-import { useDeleteFoodScan, useFoodScans, type FoodScanKind, type FoodScanView, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
+import { useDeleteFoodScan, useFoodScanPhoto, useInfiniteFoodScans, type FoodScanKind, type FoodScanView, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
 import { useIsOffline } from '@shared/lib/network-status';
 
 // How many past scans the history asks for.
-const HISTORY_LIMIT = 50;
+const HISTORY_LIMIT = 20;
 
-const ROUTES: Record<FoodScanKind, Href> = { meal: '/(app)/meal-scan' as Href, fridge: '/(app)/fridge-scan' as Href };
+const ROUTES: Record<FoodScanKind, Href> = { meal: '/(app)/calorie-tracker' as Href, fridge: '/(app)/fridge-scan' as Href };
 
 // A day for the heading of a group: Today, Yesterday, or the date.
 function dayLabel(iso: string): string {
@@ -31,31 +31,39 @@ const timeLabel = (iso: string): string => new Date(iso).toLocaleTimeString('en-
 // Every past scan of one kind (up to 50), newest first and grouped by day, so the person can look back at what was in the fridge or on the plate and
 // what was suggested. Tapping a row opens that scan; each row has a delete button with a question first. Pull down to read the list again. Only the
 // answers are kept: the photos were never saved.
-export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
+export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo?: Href }) {
   const offline = useIsOffline();
   const p = usePalette();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
-  const history = useFoodScans(kind, HISTORY_LIMIT);
+  const history = useInfiniteFoodScans(kind, HISTORY_LIMIT);
+  // All pages so far, newest first. More are read as the person scrolls near the end.
+  const items = useMemo(() => (history.data?.pages ?? []).flat(), [history.data]);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 400 && history.hasNextPage && !history.isFetchingNextPage) {
+      void history.fetchNextPage();
+    }
+  };
   const remove = useDeleteFoodScan();
   const [deleting, setDeleting] = useState<FoodScanView | null>(null);
 
   const groups = useMemo(() => {
     const out: { label: string; items: FoodScanView[] }[] = [];
-    for (const item of history.data ?? []) {
+    for (const item of items) {
       const label = dayLabel(item.created_at);
       const last = out[out.length - 1];
       if (last && last.label === label) last.items.push(item);
       else out.push({ label, items: [item] });
     }
     return out;
-  }, [history.data]);
+  }, [items]);
 
   const title = kind === 'fridge' ? 'Fridge scans' : 'Meal scans';
   const icon = kind === 'fridge' ? 'nutrition-outline' : 'restaurant-outline';
-  const back = () => goBackOr(router, ROUTES[kind]);
+  const back = () => goBackOr(router, backTo ?? ROUTES[kind]);
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
@@ -69,6 +77,8 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
 
       <ScrollView
         ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={200}
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={offline ? undefined : <RefreshControl refreshing={history.isRefetching && !history.isPending} onRefresh={() => void history.refetch()} tintColor={p.accent} />}>
@@ -82,7 +92,7 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
           </View>
         ) : null}
 
-        {history.data && history.data.length === 0 ? (
+        {history.isSuccess && items.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: p.card, borderColor: p.border }]}>
             <Ionicons name={icon} size={34} color={p.muted} />
             <Text style={[styles.cardTitle, { color: p.text }]}>{kind === 'fridge' ? 'No fridge scans yet' : 'No meal scans yet'}</Text>
@@ -113,9 +123,13 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
                   accessibilityRole="button"
                   onPress={() => router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.id } } as Href)}
                   style={styles.rowMain}>
-                  <View style={[styles.iconBox, { backgroundColor: p.accentSoft }]}>
-                    <Ionicons name={icon} size={20} color={p.accent} />
-                  </View>
+                  {kind === 'meal' ? (
+                    <MealPhoto id={item.id} hasPhoto={item.has_photo} />
+                  ) : (
+                    <View style={[styles.iconBox, { backgroundColor: p.accentSoft }]}>
+                      <Ionicons name={icon} size={20} color={p.accent} />
+                    </View>
+                  )}
                   <View style={styles.rowText}>
                     {kind === 'fridge' ? <FridgeSummary result={item.result as FridgeScanResult} time={timeLabel(item.created_at)} /> : <MealSummary result={item.result as MealScanResult} time={timeLabel(item.created_at)} />}
                   </View>
@@ -127,7 +141,7 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
             ))}
           </View>
         ))}
-        {history.data && history.data.length >= HISTORY_LIMIT ? <Text style={[styles.cardText, { color: p.muted, textAlign: 'center' }]}>Showing your latest {HISTORY_LIMIT} scans.</Text> : null}
+        {history.isFetchingNextPage ? <ActivityIndicator color={p.accent} style={{ marginVertical: 16 }} /> : null}
       </ScrollView>
 
       <ConfirmDialog
@@ -141,6 +155,18 @@ export function ScanHistoryScreen({ kind }: { kind: FoodScanKind }) {
         }}
         onCancel={() => setDeleting(null)}
       />
+    </View>
+  );
+}
+
+// The photo of a meal scan in the list, so the person sees the food. A plain tile shows until the photo is read, or when there is none.
+function MealPhoto({ id, hasPhoto }: { id: string; hasPhoto: boolean }) {
+  const p = usePalette();
+  const photo = useFoodScanPhoto(id, hasPhoto);
+  if (photo.data) return <Image source={{ uri: photo.data }} style={styles.photo} accessibilityIgnoresInvertColors />;
+  return (
+    <View style={[styles.iconBox, { backgroundColor: p.accentSoft }]}>
+      <Ionicons name="restaurant-outline" size={20} color={p.accent} />
     </View>
   );
 }
@@ -194,6 +220,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, padding: 12 },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
   iconBox: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: 52, height: 52, borderRadius: 14 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   cardTitle: { fontSize: 14.5, fontWeight: '800' },
   cardText: { fontSize: 13, lineHeight: 18 },
