@@ -38,7 +38,7 @@ const DARK = {
   track: '#2B2846',
 };
 const LIGHT = {
-  bg: '#FAF7F1',
+  bg: '#FFFFFF',
   card: '#FFFFFF',
   border: '#E8E6EF',
   text: '#14121C',
