@@ -109,6 +109,7 @@ export default function AppLayout() {
       <Drawer.Screen name="move" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       {/* The calendar draws its own header with a back button, and opens from the home header. */}
       <Drawer.Screen name="calendar" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="metrics" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/week" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/voice-settings" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fit-me/history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />

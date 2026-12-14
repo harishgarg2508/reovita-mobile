@@ -86,9 +86,8 @@ function ToolCard({ p, icon, mciIcon, iconBg, iconColor, title, badge, subtitle,
       style={({ pressed }) => [
         styles.toolCard,
         {
-          backgroundColor: p.card,
-          borderColor: p.border,
-          opacity: pressed ? 0.92 : 1,
+          borderBottomColor: p.border,
+          opacity: pressed ? 0.6 : 1,
           transform: [{ scale: pressed ? 0.99 : 1 }],
         },
       ]}>
@@ -107,7 +106,7 @@ function ToolCard({ p, icon, mciIcon, iconBg, iconColor, title, badge, subtitle,
             </View>
           ) : null}
         </View>
-        <Text numberOfLines={1} style={[styles.toolSubtitle, { color: p.muted }]}>
+        <Text style={[styles.toolSubtitle, { color: p.muted }]}>
           {subtitle}
         </Text>
       </View>
@@ -133,33 +132,33 @@ function BmiToolCard({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
   const value = bmi(d.height_cm, d.weight_kg);
   const numeric = value !== null ? Number(value) : null;
 
-  let badgeText = 'HEALTHY';
+  let badgeText = 'Healthy';
   let badgeBg = scheme === 'dark' ? '#0F3522' : '#DCFCE7';
   let badgeColor = scheme === 'dark' ? '#4ADE80' : '#15803D';
   let subtitle = 'Healthy weight range';
 
   if (numeric === null) {
-    badgeText = 'SET UP';
+    badgeText = 'Set up';
     badgeBg = scheme === 'dark' ? '#13344F' : '#E0F2FE';
     badgeColor = scheme === 'dark' ? '#38BDF8' : '#0369A1';
     subtitle = 'Add height and weight';
   } else if (numeric < 18.5) {
-    badgeText = 'BELOW';
+    badgeText = 'Below';
     badgeBg = scheme === 'dark' ? '#443209' : '#FEF3C7';
     badgeColor = scheme === 'dark' ? '#FBBF24' : '#B45309';
     subtitle = 'Below healthy range';
   } else if (numeric < 25) {
-    badgeText = 'HEALTHY';
+    badgeText = 'Healthy';
     badgeBg = scheme === 'dark' ? '#0F3522' : '#DCFCE7';
     badgeColor = scheme === 'dark' ? '#4ADE80' : '#15803D';
     subtitle = 'Healthy weight range';
   } else if (numeric < 30) {
-    badgeText = 'ABOVE';
+    badgeText = 'Above';
     badgeBg = scheme === 'dark' ? '#3D1E0C' : '#FED7AA';
     badgeColor = scheme === 'dark' ? '#FB923C' : '#C2410C';
     subtitle = 'Above healthy range';
   } else {
-    badgeText = 'HIGH';
+    badgeText = 'High';
     badgeBg = scheme === 'dark' ? '#3D1822' : '#FEE2E2';
     badgeColor = scheme === 'dark' ? '#FB7185' : '#B91C1C';
     subtitle = 'Well above healthy range';
@@ -284,21 +283,15 @@ export function DashboardHome({ greeting, banner }: { greeting?: React.ReactNode
   const nextStep = useProfileCompleteness().data?.next_step ?? null;
   const STEP_OF: Record<OnboardingStepKey, OnboardingStepNumber> = { basics: 1, history: 2, lifestyle: 3, reports: 4 };
   const unread = useUnreadCount().data ?? 0;
-  // The notices of Social (kudos, comments, friend requests, invitations), shown on the Social row. Asked for only when there is a Social account.
-  const socialMe = useMyHandle();
-  const socialUnread = useSocialUnread(socialMe.joined).data;
   // A family view shows the health details only: the Social row is not shown.
   const familyView = useIsFamilyView();
   const activeProfile = useActiveProfile();
   // A family member is named by the nickname the family gave, never by a Google name (real name never sits next to health data).
   const familyName = activeProfile?.nickname ?? 'Family member';
-  const socialNew = (socialUnread?.unread ?? 0) + (socialUnread?.requests ?? 0);
   useNotificationStream();
   const scheme = useResolvedScheme();
   const p = scheme === 'dark' ? DARK : LIGHT;
   const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
-  // Metrics & Tools shows Vitals, Social and Fit me; the other tools appear when Show all is pressed.
-  const [showAllTools, setShowAllTools] = useState(false);
   // Coming back to Home always starts at the top.
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   // Each time Home comes into view, the dials sweep in again from empty.
@@ -496,171 +489,7 @@ export function DashboardHome({ greeting, banner }: { greeting?: React.ReactNode
       {familyView ? null : (
         <>
         <View style={styles.toolsList}>
-          <Text style={[styles.sectionTitle, { color: p.text }]}>Metrics & Tools</Text>
-
-          {/* BMI Card */}
-          <BmiToolCard p={p} scheme={scheme} />
-
-          {/* Vitals Card */}
-          <ToolCard
-            p={p}
-            icon="pulse-outline"
-            mciIcon="heart-pulse"
-            iconBg={scheme === 'dark' ? '#351219' : '#FEE2E2'}
-            iconColor={scheme === 'dark' ? '#FB7185' : '#E11D48'}
-            title="Vitals"
-            subtitle="Blood pressure and weight"
-            onPress={() => router.push('/(app)/measurements')}
-          />
-
-
-          {/* Fit me: the exercise guide and the beginner week. Open to everyone, so no premium badge. Shown under Social. */}
-          <ToolCard
-            p={p}
-            icon="fitness-outline"
-            iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
-            iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
-            title="Fit me"
-            subtitle="Weekly exercise plan"
-            onPress={() => router.push('/(app)/fit-me')}
-          />
-
-          {/* Social: not shown in a family view, which has the health details only, nor offline. */}
-          {familyView || offline ? null : (
-            <ToolCard
-              p={p}
-              icon="people-outline"
-              iconBg={scheme === 'dark' ? '#27153D' : '#F3E8FF'}
-              iconColor={scheme === 'dark' ? '#C084FC' : '#9333EA'}
-              title="Social"
-              subtitle="Share and cheer others on"
-              right={
-                // The notification count of Social, before the chevron, only when there is something new.
-                socialNew > 0 ? (
-                  <View accessibilityLabel={`${socialNew} new`} style={[styles.toolCountPill, { backgroundColor: p.red }]}>
-                    <Text style={[styles.toolCountText, { color: '#FFFFFF' }]}>{countLabel(socialNew)}</Text>
-                  </View>
-                ) : null
-              }
-              onPress={() => router.push(SOCIAL_HOME)}
-            />
-          )}
-
-          {/* Move is a tool of its own. Hidden in a family view and offline, like Social. Journeys and Quests are reached from inside Move. */}
-          {familyView || offline ? null : (
-            <ToolCard p={p} icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'} iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
-              title="Move" subtitle="Your steps and daily habits" onPress={() => router.push('/(app)/move' as never)} />
-          )}
-
-
-          {/* Recent reports: not shown offline, since its list needs the server. */}
-          {offline ? null : <ToolCard
-            p={p}
-            icon="document-text-outline"
-            iconBg={scheme === 'dark' ? '#0B2E28' : '#CCFBF1'}
-            iconColor={scheme === 'dark' ? '#2DD4BF' : '#0D9488'}
-            title="Recent reports"
-            subtitle="Your uploaded reports"
-            right={
-              (data?.reports_count ?? 0) > 0 ? (
-                <View style={[styles.toolCountPill, { backgroundColor: scheme === 'dark' ? '#1F1D33' : '#F1F5F9' }]}>
-                  <Text style={[styles.toolCountText, { color: scheme === 'dark' ? '#A9A3C8' : '#475569' }]}>{countLabel(data?.reports_count ?? 0)}</Text>
-                </View>
-              ) : null
-            }
-            onPress={() => router.push('/(app)/reports/list')}
-          />}
-
-          {/* Show all: opens the other tools once. The tile goes away after that, so there is no Show less. */}
-          {!showAllTools ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show all"
-            onPress={() => setShowAllTools(true)}
-            style={({ pressed }) => [
-              { borderRadius: 18, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
-              pressed && { opacity: 0.85 },
-            ]}>
-            <Text style={{ color: p.text, fontSize: 15, fontWeight: '700' }}>Show all</Text>
-          </Pressable>
-          ) : null}
-
-          {showAllTools ? (
-          <>
-
-          {/* Health log: a free feature, the events, medicines and reports the person keeps. */}
-          <ToolCard
-            p={p}
-            icon="journal-outline"
-            iconBg={scheme === 'dark' ? '#14213D' : '#E0E7FF'}
-            iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
-            title="Health log"
-            subtitle="Visits, medicines and reports"
-            onPress={() => router.push('/(app)/medical-history')}
-          />
-
-          {showAllTools && !offline ? (
-          <ToolCard
-            p={p}
-            icon="medical-outline"
-            mciIcon="pill"
-            iconBg={scheme === 'dark' ? '#0E283E' : '#E0F2FE'}
-            iconColor={scheme === 'dark' ? '#38BDF8' : '#0284C7'}
-            title="Medication check"
-            subtitle="Medicine interactions"
-            onPress={() => router.push('/(app)/medication-interactions')}
-          />
-          ) : null}
-
-          {/* Scan my meal and fridge: not shown offline, the scan needs the server. */}
-          {offline ? null : <ToolCard
-            p={p}
-            icon="restaurant-outline"
-            iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
-            iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
-            title="Scan my meal"
-            subtitle="Calories and protein"
-            right={plan.locked ? <PremiumBadge /> : null}
-            onPress={() => openPremium('/(app)/meal-scan')}
-          />}
-
-          {offline ? null : <ToolCard
-            p={p}
-            icon="nutrition-outline"
-            iconBg={scheme === 'dark' ? '#0F2C1F' : '#DCFCE7'}
-            iconColor={scheme === 'dark' ? '#34D399' : '#16A34A'}
-            title="Scan my fridge"
-            subtitle="Simple meals to cook"
-            right={plan.locked ? <PremiumBadge /> : null}
-            onPress={() => openPremium('/(app)/fridge-scan')}
-          />}
-
-          {/* Dietary guidance */}
-          <ToolCard
-            p={p}
-            icon="leaf-outline"
-            mciIcon="bowl-mix-outline"
-            iconBg={scheme === 'dark' ? '#1E2C0C' : '#ECFCCB'}
-            iconColor={scheme === 'dark' ? '#A3E635' : '#65A30D'}
-            title="Dietary guidance"
-            subtitle="A one-day plan for your goal"
-            right={plan.locked ? <PremiumBadge /> : null}
-            onPress={() => openPremium('/(app)/dietary-guidance')}
-          />
-
-          {/* Daily briefing */}
-          <ToolCard
-            p={p}
-            icon="partly-sunny-outline"
-            iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
-            iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
-            title="Daily briefing"
-            subtitle="Air, UV and heat today"
-            right={plan.locked ? <PremiumBadge /> : null}
-            onPress={() => openPremium('/(app)/briefings')}
-          />
-          </>
-          ) : null}
+          <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} />
         </View>
         </>
       )}
@@ -717,6 +546,187 @@ export function DashboardHome({ greeting, banner }: { greeting?: React.ReactNode
           </Pressable>
         </Pressable>
       </Modal>
+    </ScrollView>
+  );
+}
+
+// The four metric tiles on the home page, with the link to the full list.
+function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean }) {
+  const router = useRouter();
+  void locked;
+  return (
+    <>
+      <View style={styles.metricHead}>
+        <Text style={[styles.sectionTitle, { color: p.text }]}>Metrics and tools</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Explore all metrics and tools" onPress={() => router.push('/(app)/metrics' as never)} hitSlop={8} style={styles.exploreLink}>
+          <Text style={[styles.exploreText, { color: BRAND_GREEN }]}>Explore all</Text>
+          <Ionicons name="arrow-forward" size={16} color={BRAND_GREEN} />
+        </Pressable>
+      </View>
+      <View style={styles.metricWrap}>
+        <View style={styles.metricGrid}>
+          <MetricTile p={p} title="BMI" icon="accessibility-outline" iconBg={scheme === 'dark' ? '#0D2E1C' : '#E6F9F0'} iconColor={scheme === 'dark' ? '#34D399' : '#059669'}
+            onPress={() => router.push({ pathname: '/onboarding/step-1', params: { edit: 'true' } })} />
+          <MetricTile p={p} title="Vitals" icon="pulse-outline" iconBg={scheme === 'dark' ? '#351219' : '#FEE2E2'} iconColor={scheme === 'dark' ? '#FB7185' : '#E11D48'}
+            onPress={() => router.push('/(app)/measurements')} />
+          <MetricTile p={p} title="Health log" icon="journal-outline" iconBg={scheme === 'dark' ? '#14213D' : '#E0E7FF'} iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
+            onPress={() => router.push('/(app)/medical-history')} />
+          {familyView || offline ? null : (
+            <MetricTile p={p} title="Move" icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'} iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+              onPress={() => router.push('/(app)/move' as never)} />
+          )}
+        </View>
+      </View>
+    </>
+  );
+}
+
+function MetricTile({ p, title, icon, iconBg, iconColor, onPress }: { p: Palette; title: string; icon: React.ComponentProps<typeof Ionicons>['name']; iconBg: string; iconColor: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.metricTile, { backgroundColor: p.bg, borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.toolIconTile, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={24} color={iconColor} />
+      </View>
+      <View style={styles.metricTileFoot}>
+        <Text style={[styles.toolTitle, { color: p.text }]}>{title}</Text>
+        <Ionicons name="chevron-forward" size={18} color={p.muted} />
+      </View>
+    </Pressable>
+  );
+}
+
+// Every metric and tool as rows, in two groups. Used by the full screen.
+function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, reportsCount }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean; openPremium: (route: string) => void; reportsCount: number }) {
+  const router = useRouter();
+  const socialMe = useMyHandle();
+  const socialUnread = useSocialUnread(socialMe.joined).data;
+  const socialNew = (socialUnread?.unread ?? 0) + (socialUnread?.requests ?? 0);
+  return (
+    <>
+            <View style={styles.groupFlat}>
+            <BmiToolCard p={p} scheme={scheme} />
+            <ToolCard
+              p={p}
+              icon="pulse-outline"
+              mciIcon="heart-pulse"
+              iconBg={scheme === 'dark' ? '#351219' : '#FEE2E2'}
+              iconColor={scheme === 'dark' ? '#FB7185' : '#E11D48'}
+              title="Vitals"
+              subtitle="Blood pressure and weight"
+              onPress={() => router.push('/(app)/measurements')}
+            />
+            <ToolCard
+              p={p}
+              icon="journal-outline"
+              iconBg={scheme === 'dark' ? '#14213D' : '#E0E7FF'}
+              iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
+              title="Health log"
+              subtitle="Visits, medicines and reports"
+              onPress={() => router.push('/(app)/medical-history')}
+            />
+            <ToolCard
+              p={p}
+              icon="fitness-outline"
+              iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
+              iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+              title="Fit me"
+              subtitle="Weekly exercise plan"
+              onPress={() => router.push('/(app)/fit-me')}
+            />
+            {familyView || offline ? null : (
+              <ToolCard
+                p={p}
+                icon="people-outline"
+                iconBg={scheme === 'dark' ? '#27153D' : '#F3E8FF'}
+                iconColor={scheme === 'dark' ? '#C084FC' : '#9333EA'}
+                title="Social"
+                subtitle="Share and cheer others on"
+                right={
+                  socialNew > 0 ? (
+                    <View accessibilityLabel={`${socialNew} new`} style={[styles.toolCountPill, { backgroundColor: p.red }]}>
+                      <Text style={[styles.toolCountText, { color: '#FFFFFF' }]}>{countLabel(socialNew)}</Text>
+                    </View>
+                  ) : null
+                }
+                onPress={() => router.push(SOCIAL_HOME)}
+              />
+            )}
+
+            {offline ? (
+              <Text style={[styles.cardText, { color: p.muted }]}>Move, scans and recent reports need a connection. They return when you are online.</Text>
+            ) : null}
+            {familyView || offline ? null : (
+              <ToolCard p={p} icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'} iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
+                title="Move" subtitle="Your steps and daily habits" onPress={() => router.push('/(app)/move' as never)} />
+            )}
+            {offline ? null : <ToolCard
+              p={p}
+              icon="document-text-outline"
+              iconBg={scheme === 'dark' ? '#0B2E28' : '#CCFBF1'}
+              iconColor={scheme === 'dark' ? '#2DD4BF' : '#0D9488'}
+              title="Recent reports"
+              subtitle="Your uploaded reports"
+              right={
+                reportsCount > 0 ? (
+                  <View style={[styles.toolCountPill, { backgroundColor: scheme === 'dark' ? '#1F1D33' : '#F1F5F9' }]}>
+                    <Text style={[styles.toolCountText, { color: scheme === 'dark' ? '#A9A3C8' : '#475569' }]}>{countLabel(reportsCount)}</Text>
+                  </View>
+                ) : null
+              }
+              onPress={() => router.push('/(app)/reports/list')}
+            />}
+            {offline ? null : <ToolCard
+              p={p}
+              icon="restaurant-outline"
+              iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
+              iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
+              title="Scan my meal"
+              subtitle="Calories and protein"
+              right={locked ? <PremiumBadge /> : null}
+              onPress={() => openPremium('/(app)/meal-scan')}
+            />}
+            {offline ? null : <ToolCard
+              p={p}
+              icon="nutrition-outline"
+              iconBg={scheme === 'dark' ? '#0F2C1F' : '#DCFCE7'}
+              iconColor={scheme === 'dark' ? '#34D399' : '#16A34A'}
+              title="Scan my fridge"
+              subtitle="Simple meals to cook"
+              right={locked ? <PremiumBadge /> : null}
+              onPress={() => openPremium('/(app)/fridge-scan')}
+            />}
+
+      </View>
+    </>
+  );
+}
+
+// The full list of metrics and tools, opened from "Explore all".
+export function MetricsToolsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const scheme = useResolvedScheme();
+  const p = scheme === 'dark' ? DARK : LIGHT;
+  const offline = useIsOffline();
+  const familyView = useIsFamilyView();
+  const plan = useSubscription();
+  const home = useHome();
+  const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.container, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
+      <View style={styles.screenHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.screenBack}>
+          <Ionicons name="chevron-back" size={26} color={p.text} />
+        </Pressable>
+        <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
+      </View>
+      <Text style={[styles.screenSub, { color: p.muted }]}>Your measurements, health log and scans.</Text>
+      <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />
     </ScrollView>
   );
 }
@@ -920,4 +930,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
+  metricHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 6 },
+  exploreLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
+  exploreText: { fontSize: 15, fontWeight: '700' },
+  metricWrap: { gap: 12 },
+  groupLabel: { fontSize: 13, fontWeight: '600', marginTop: 14, marginBottom: 2 },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  metricTile: { width: '48%', minHeight: 124, borderRadius: 20, borderWidth: Rule, padding: 14, justifyContent: 'space-between', gap: 12 },
+  metricTileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  groupFlat: { marginTop: 4 },
+  screenHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
+  screenBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
+  screenTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
+  screenSub: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
 });
