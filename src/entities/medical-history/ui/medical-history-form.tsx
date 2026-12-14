@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -234,15 +234,88 @@ export function MedicalHistoryForm({
       <ScrollView style={styles.scroll} contentContainerStyle={styles.dialogContent}>
         <View style={styles.dialogHead}>
           <Text style={styles.dialogTitle}>{entry ? 'Edit health log entry' : 'Add health log entry'}</Text>
-          <View style={styles.headActions}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Reset fields" onPress={resetFields} hitSlop={8}>
-              <Text style={styles.closeText}>Reset</Text>
-            </Pressable>
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reset fields" onPress={resetFields} hitSlop={8} style={styles.resetBtn}>
+            <Text style={styles.resetText}>Reset</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.form}>
-          <Text style={styles.label}>What happened</Text>
+        <Section title="When" styles={styles}>
+          <View style={styles.whenRow}>
+            <View style={styles.whenDate}>
+              <Text style={styles.label}>Date</Text>
+              {Platform.OS === 'web' ? (
+                // The browser's own date input. The native picker below is only available on the phone.
+                <input
+                  type="date"
+                  aria-label="Date"
+                  value={date}
+                  max={isoOf(new Date())}
+                  min={`${EARLIEST_YEAR}-01-01`}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    if (invalid.date) setInvalid((s) => ({ ...s, date: undefined }));
+                  }}
+                  onClick={openWebPicker}
+                  style={webField(p, !!invalid.date)}
+                />
+              ) : (
+                <Pressable accessibilityRole="button" accessibilityLabel="Choose date" onPress={() => setShowDate((open) => !open)} style={[styles.input, styles.row, invalid.date ? styles.inputError : null]}>
+                  <Text style={styles.valueText}>{displayDate(date)}</Text>
+                  <Ionicons name="calendar-outline" size={18} color={p.accent} />
+                </Pressable>
+              )}
+              <FieldMessage text={invalid.date} styles={styles} />
+            </View>
+
+            <View style={styles.whenTime}>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Time</Text>
+                <Text style={styles.optional}>optional</Text>
+              </View>
+              {Platform.OS === 'web' ? (
+                <input
+                  type="time"
+                  aria-label="Time"
+                  value={time}
+                  onChange={(e) => {
+                    setTime(e.target.value);
+                    if (invalid.time) setInvalid((s) => ({ ...s, time: undefined }));
+                  }}
+                  onClick={openWebPicker}
+                  style={webField(p, !!invalid.time)}
+                />
+              ) : (
+                <View style={[styles.input, styles.row, invalid.time ? styles.inputError : null]}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose time" onPress={() => setShowTime((open) => !open)} style={styles.rowGrow}>
+                    <Text style={time ? styles.valueText : styles.placeholderText}>{time || 'Add a time'}</Text>
+                  </Pressable>
+                  {time ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Clear time" onPress={() => setTime('')} hitSlop={8}>
+                      <Ionicons name="close-circle" size={18} color={p.muted} />
+                    </Pressable>
+                  ) : (
+                    <Ionicons name="time-outline" size={18} color={p.accent} />
+                  )}
+                </View>
+              )}
+              <FieldMessage text={invalid.time} styles={styles} />
+            </View>
+          </View>
+          {Platform.OS !== 'web' && showDate ? (
+            <DateTimePicker
+              value={dateFrom(date)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              maximumDate={new Date()}
+              onChange={onDateChange}
+            />
+          ) : null}
+          {Platform.OS !== 'web' && showTime ? (
+            <DateTimePicker value={timeFrom(time)} mode="time" is24Hour display={Platform.OS === 'ios' ? 'spinner' : 'default'} onChange={onTimeChange} />
+          ) : null}
+        </Section>
+
+        <Section title="What happened" styles={styles}>
           <View>
             <TextInput
               value={title}
@@ -263,79 +336,9 @@ export function MedicalHistoryForm({
             </Text>
           </View>
           <FieldMessage text={invalid.title} styles={styles} />
+        </Section>
 
-          <Text style={styles.label}>Date</Text>
-          {Platform.OS === 'web' ? (
-            // The browser's own date input. The native picker below is only available on the phone.
-            <input
-              type="date"
-              aria-label="Date"
-              value={date}
-              max={isoOf(new Date())}
-              min={`${EARLIEST_YEAR}-01-01`}
-              onChange={(e) => {
-                setDate(e.target.value);
-                if (invalid.date) setInvalid((s) => ({ ...s, date: undefined }));
-              }}
-              onClick={openWebPicker}
-              style={webField(p, !!invalid.date)}
-            />
-          ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Choose date" onPress={() => setShowDate((open) => !open)} style={[styles.input, styles.row, invalid.date ? styles.inputError : null]}>
-            <Text style={styles.valueText}>{displayDate(date)}</Text>
-            <Ionicons name="calendar-outline" size={18} color={p.accent} />
-          </Pressable>
-          )}
-          <FieldMessage text={invalid.date} styles={styles} />
-          {Platform.OS !== 'web' && showDate ? (
-            <DateTimePicker
-              value={dateFrom(date)}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              maximumDate={new Date()}
-              onChange={onDateChange}
-            />
-          ) : null}
-
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Time</Text>
-            <Text style={styles.optional}>optional</Text>
-          </View>
-          {Platform.OS === 'web' ? (
-            <input
-              type="time"
-              aria-label="Time"
-              value={time}
-              onChange={(e) => {
-                setTime(e.target.value);
-                if (invalid.time) setInvalid((s) => ({ ...s, time: undefined }));
-              }}
-              onClick={openWebPicker}
-              style={webField(p, !!invalid.time)}
-            />
-          ) : (
-          <View style={[styles.input, styles.row, invalid.time ? styles.inputError : null]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Choose time" onPress={() => setShowTime((open) => !open)} style={styles.rowGrow}>
-              <Text style={time ? styles.valueText : styles.placeholderText}>{time || 'Add a time'}</Text>
-            </Pressable>
-            {time ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear time" onPress={() => setTime('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={p.muted} />
-              </Pressable>
-            ) : (
-              <Ionicons name="time-outline" size={18} color={p.accent} />
-            )}
-          </View>
-          )}
-          <FieldMessage text={invalid.time} styles={styles} />
-          {Platform.OS !== 'web' && showTime ? (
-            <DateTimePicker value={timeFrom(time)} mode="time" is24Hour display={Platform.OS === 'ios' ? 'spinner' : 'default'} onChange={onTimeChange} />
-          ) : null}
-
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Medicines</Text>
-            <Text style={styles.optional}>optional</Text>
-          </View>
+        <Section title="Medicines" optional styles={styles}>
           {medicines.map((m, i) => (
             <View key={i} style={styles.medRow}>
               <TextInput
@@ -368,11 +371,9 @@ export function MedicalHistoryForm({
               <Text style={styles.linkText}>Add another medicine</Text>
             </Pressable>
           ) : null}
+        </Section>
 
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Reports and prescriptions</Text>
-            <Text style={styles.optional}>optional</Text>
-          </View>
+        <Section title="Reports and prescriptions" optional styles={styles}>
           {files.map((file) => (
             <View key={file.id} style={styles.fileRow}>
               <Ionicons name="document-text-outline" size={18} color={p.accent} />
@@ -412,9 +413,9 @@ export function MedicalHistoryForm({
             </Pressable>
           </View>
           <Text style={styles.hint}>PDF, JPEG or PNG, up to 20 MB each and {MAX_FILES} files. Files are uploaded when you save.</Text>
+        </Section>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -429,6 +430,19 @@ export function MedicalHistoryForm({
   );
 }
 
+// A group of related fields under one title. Sections are split by a hairline; no box around them.
+function Section({ title, optional, children, styles }: { title: string; optional?: boolean; children: ReactNode; styles: ReturnType<typeof makeStyles> }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {optional ? <Text style={styles.optional}>optional</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 // The reason a field failed, under it. Nothing shows when the field is fine.
 function FieldMessage({ text, styles }: { text?: string; styles: ReturnType<typeof makeStyles> }) {
   return text ? (
@@ -437,6 +451,7 @@ function FieldMessage({ text, styles }: { text?: string; styles: ReturnType<type
     </Text>
   ) : null;
 }
+
 
 // Opens the browser's calendar or clock when the field itself is clicked, not only its icon.
 // showPicker is supported in current Chromium, Edge, Firefox and Safari; older browsers keep the icon behaviour.
@@ -468,39 +483,45 @@ function makeStyles(p: Palette) {
   return StyleSheet.create({
     dialog: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
-    dialogContent: { padding: Gap.edge, gap: Gap.group },
-    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-    dialogTitle: { ...Type.display, fontSize: 26, lineHeight: 32, color: p.textStrong },
-    closeText: { ...Type.label, color: p.accent },
-    // The form is the page: no frame around it. Fields are spaced, and each label sits over its field.
-    form: { gap: 6 },
+    dialogContent: { padding: Gap.edge, paddingBottom: 24 },
+    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+    dialogTitle: { ...Type.display, fontSize: 26, lineHeight: 32, color: p.textStrong, flexShrink: 1 },
+    resetBtn: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
+    resetText: { ...Type.label, color: p.accent },
+    // Each group has a title and a hairline above it. The page is one column; nothing is boxed.
+    section: { gap: 10, paddingTop: 20, marginTop: 16, borderTopWidth: Rule, borderTopColor: p.border },
+    sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    sectionTitle: { ...Type.bodyStrong, fontSize: 17, color: p.textStrong },
     label: { ...Type.label, color: p.textStrong },
-    labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: Gap.inner },
+    labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
     optional: { ...Type.small, color: p.muted },
+    // Date and time sit side by side: the date takes the wider share.
+    whenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    whenDate: { flex: 1.3, gap: 6 },
+    whenTime: { flex: 1, gap: 6 },
     freeText: { height: 120, paddingTop: 12, paddingBottom: 28, lineHeight: 21 },
     counter: { position: 'absolute', right: 12, bottom: 8, ...Type.small, color: p.muted },
-    input: { height: 50, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingHorizontal: 14, ...Type.body, color: p.textStrong },
+    input: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingHorizontal: 14, ...Type.body, color: p.textStrong },
     inputError: { borderColor: p.red, borderWidth: 1.5 },
     fieldError: { ...Type.small, color: p.red },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    rowGrow: { flex: 1, justifyContent: 'center' },
+    rowGrow: { flex: 1, justifyContent: 'center', minHeight: 48 },
     valueText: { ...Type.body, color: p.textStrong },
     placeholderText: { ...Type.body, color: p.muted },
     medRow: { flexDirection: 'row', gap: 8 },
     flex: { flex: 1 },
     doseInput: { width: 104 },
-    linkBtn: { alignSelf: 'flex-start', paddingVertical: 6 },
+    linkBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
     linkText: { ...Type.label, color: p.accent },
-    // A file is a row on a rule, with its kind as plain text.
-    fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: Rule, borderBottomColor: p.border },
+    // A file is a row on a hairline, with its kind as plain text.
+    fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, borderBottomWidth: Rule, borderBottomColor: p.border },
     fileName: { ...Type.body, color: p.textStrong },
     kindPill: { ...Type.small, color: p.muted },
-    fileButtons: { flexDirection: 'row', gap: 10, marginTop: 6 },
-    fileBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: 23, borderWidth: 1.5, borderColor: p.accent },
+    fileButtons: { flexDirection: 'row', gap: 10, marginTop: 4 },
+    fileBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 24, borderWidth: 1.5, borderColor: p.accent },
     fileBtnText: { ...Type.label, color: p.accent },
-    hint: { ...Type.small, color: p.muted, marginTop: 4 },
-    error: { ...Type.small, color: p.red },
+    hint: { ...Type.small, color: p.muted },
+    error: { ...Type.small, color: p.red, marginTop: 16 },
     footer: { flexDirection: 'row', gap: 10, paddingHorizontal: Gap.edge, paddingTop: 12, borderTopWidth: Rule, borderTopColor: p.border, backgroundColor: p.bg },
     cancelBtn: { flex: 1, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' },
     cancelText: { ...Type.bodyStrong, color: p.accent },
