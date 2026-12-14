@@ -693,6 +693,10 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 <ToolCard p={p} icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'} iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
                   title="Move" subtitle="Your steps and daily habits" onPress={() => router.push('/(app)/move' as never)} />
               )}
+            {familyView || offline ? null : (
+              <ToolCard p={p} icon="flame-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'} iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
+                title="Calorie tracker" subtitle="Plan, log and track calories" onPress={() => openPremium('/(app)/calorie-tracker')} />
+            )}
               {offline ? null : <ToolCard
                 p={p}
                 icon="document-text-outline"
