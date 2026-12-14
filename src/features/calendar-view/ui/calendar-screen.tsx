@@ -5,11 +5,28 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ALL_CALENDAR_FILTERS, useCalendar, type CalendarFilters, type CalendarItem, type CalendarKind } from '@entities/calendar';
+import { useCalendar, type CalendarFilters, type CalendarItem, type CalendarKind } from '@entities/calendar';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
 import { monthRange, monthWeeks, toDay } from '../model/month';
+
+const MVP_CALENDAR_FILTERS: CalendarFilters = {
+  report: true,
+  measurement: true,
+  meal: true,
+  fridge: true,
+  workout: false,
+  timetable: false,
+};
+
+// The actions behind the Add events button. Each opens the screen that does it; back returns to the calendar.
+const ADD_EVENTS: { label: string; hint: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
+  { label: 'Upload report', hint: 'A lab report, prescription or scan', icon: 'document-text-outline', route: '/(app)/reports/upload' },
+  { label: 'Scan meal', hint: 'A photo of what you ate', icon: 'restaurant-outline', route: '/(app)/meal-scan' },
+  { label: 'Scan fridge', hint: 'A photo of your fridge', icon: 'snow-outline', route: '/(app)/fridge-scan' },
+  { label: 'Add health log', hint: 'Visits, medicines and reports', icon: 'create-outline', route: '/(app)/medical-history' },
+];
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -24,13 +41,12 @@ const KINDS: { kind: CalendarKind; label: string }[] = [
 ];
 
 // The filter chips: each one shows or hides one kind on the calendar. The server does the filtering.
+// Workouts and the timetable are not in the MVP, so their chips are not shown and the calendar never asks for them.
 const FILTER_CHIPS: { key: keyof CalendarFilters; kind: CalendarKind; label: string }[] = [
   { key: 'report', kind: 'report', label: 'Reports' },
   { key: 'measurement', kind: 'measurement', label: 'Readings' },
   { key: 'meal', kind: 'meal_scan', label: 'Meals' },
   { key: 'fridge', kind: 'fridge_scan', label: 'Fridge' },
-  { key: 'workout', kind: 'workout', label: 'Workouts' },
-  { key: 'timetable', kind: 'plan', label: 'Timetable' },
 ];
 
 function kindLabel(kind: CalendarKind): string {
@@ -67,7 +83,9 @@ export function CalendarScreen() {
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState(toDay(today));
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [filters, setFilters] = useState<CalendarFilters>(ALL_CALENDAR_FILTERS);
+  // The popup of add actions, opened from the day sheet.
+  const [addOpen, setAddOpen] = useState(false);
+  const [filters, setFilters] = useState<CalendarFilters>(MVP_CALENDAR_FILTERS);
   const toggleFilter = (key: keyof CalendarFilters) => setFilters((current) => ({ ...current, [key]: !current[key] }));
 
   const range = monthRange(cursor.year, cursor.month);
@@ -105,6 +123,11 @@ export function CalendarScreen() {
   };
 
   const back = () => goBackOr(router, '/dashboard');
+
+  const openAdd = (route: string) => {
+    setAddOpen(false);
+    router.push(route as never);
+  };
 
   const openEntry = (route: string) => {
     setSheetOpen(false);
@@ -235,7 +258,7 @@ export function CalendarScreen() {
             <View style={styles.emptyCard}>
               <Ionicons name="calendar-clear-outline" size={24} color={colors.muted} />
               <Text style={styles.emptyTitle}>Nothing logged on this day</Text>
-              <Text style={styles.quiet}>Reports, readings, meals and workouts appear here once they are added.</Text>
+              <Text style={[styles.quiet, styles.centered]}>Reports, readings and meals appear here once they are added.</Text>
             </View>
           ) : null}
 
@@ -255,8 +278,40 @@ export function CalendarScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Pressable>
           ))}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add events"
+            onPress={() => {
+              // The day sheet closes first, then the add popup opens on top of the calendar.
+              setSheetOpen(false);
+              setTimeout(() => setAddOpen(true), 300);
+            }}
+            style={styles.addButton}>
+            <Ionicons name="add" size={18} color={colors.bg} />
+            <Text style={styles.addButtonText}>Add events</Text>
+          </Pressable>
         </ScrollView>
       </BottomSheet>
+
+      <BottomSheet visible={addOpen} onClose={() => setAddOpen(false)} dragHandleOnly>
+        <View style={styles.sheetHead}>
+          <View style={styles.sheetText}>
+            <Text style={styles.sheetTitle}>Add events</Text>
+          </View>
+        </View>
+        {ADD_EVENTS.map((item) => (
+          <Pressable key={item.route} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => openAdd(item.route)} style={styles.entry}>
+            <Ionicons name={item.icon} size={20} color={colors.accent} />
+            <View style={styles.entryText}>
+              <Text style={styles.entryTitle}>{item.label}</Text>
+              <Text style={styles.quiet}>{item.hint}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        ))}
+      </BottomSheet>
+
     </View>
   );
 }
@@ -277,6 +332,8 @@ const createStyles = (colors: FormColors) =>
       borderWidth: 1,
       borderColor: colors.border,
     },
+    addButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: 23, marginTop: 16, backgroundColor: colors.accent },
+    addButtonText: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.bg },
     todayBtn: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
     todayText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.accent },
     monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -313,7 +370,8 @@ const createStyles = (colors: FormColors) =>
     sheetList: { maxHeight: 420 },
     sheetListContent: { paddingBottom: 4 },
     quiet: { fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 19, color: colors.muted },
-    emptyCard: { alignItems: 'center', gap: 6, paddingVertical: 24, paddingHorizontal: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+    centered: { textAlign: 'center' },
+    emptyCard: { alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 8 },
     emptyTitle: { fontFamily: 'Poppins_500Medium', fontSize: 15, color: colors.text },
     // A plain list row, divided by a hairline. The kind's name in its colour is the cue; there is no bar or card.
     entry: {
