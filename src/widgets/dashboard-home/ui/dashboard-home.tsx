@@ -630,6 +630,16 @@ function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, r
             />
             <ToolCard
               p={p}
+              icon="cloud-outline"
+              iconBg={scheme === 'dark' ? '#0E283E' : '#E0F2FE'}
+              iconColor={scheme === 'dark' ? '#38BDF8' : '#0284C7'}
+              title="Daily briefing"
+              subtitle="Environment briefing for today"
+              right={locked ? <PremiumBadge /> : null}
+              onPress={() => openPremium('/(app)/briefings')}
+            />
+            <ToolCard
+              p={p}
               icon="fitness-outline"
               iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'}
               iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
