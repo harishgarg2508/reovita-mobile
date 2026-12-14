@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 
 import { queryKeys } from '@shared/api';
 import { useCalorieDay, usePlanAnswers } from '@entities/calorie-tracker';
@@ -38,6 +38,27 @@ export function CalorieTrackerScreen() {
   useEffect(() => {
     if (!hasView) router.replace(HOME);
   }, [hasView, router]);
+
+  const progressOpen = query.progress === 'true';
+  // The device back button steps back through the tracker's own views (edit, settings or progress) to Home. From Home it
+  // behaves as usual, so the next press goes back to the dashboard.
+  useFocusEffect(
+    useCallback(() => {
+      const onBack = () => {
+        if (editKey) {
+          router.replace(SETTINGS);
+          return true;
+        }
+        if (settingsOpen || progressOpen) {
+          router.replace(HOME);
+          return true;
+        }
+        return false;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBack);
+      return () => subscription.remove();
+    }, [editKey, settingsOpen, progressOpen, router]),
+  );
 
   // Each time the screen comes into view the day is read again, so a meal scanned since then is counted.
   useFocusEffect(
