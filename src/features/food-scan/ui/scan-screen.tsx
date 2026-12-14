@@ -175,7 +175,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, { color: p.muted }]}>{copy.intro}</Text>
+        <Text style={[styles.intro, { color: p.muted }]}>{kind === 'meal' ? 'Point at your plate. The estimate appears here in a moment.' : copy.intro}</Text>
 
         {consentLoading ? <ActivityIndicator color={p.accent} style={{ marginVertical: 24 }} /> : null}
 
@@ -218,6 +218,10 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
               </>
             ) : (
               <>
+                <View style={[styles.viewfinder, { borderColor: p.border, backgroundColor: p.surface }]}>
+                  <Ionicons name={kind === 'meal' ? 'restaurant-outline' : 'snow-outline'} size={36} color={p.muted} />
+                  <Text style={[styles.cardText, { color: p.muted }]}>{kind === 'meal' ? 'Your meal photo goes here' : 'Your fridge photo goes here'}</Text>
+                </View>
                 <Pressable accessibilityRole="button" onPress={() => { setError(null); setCameraOpen(true); }} style={[styles.primary, { backgroundColor: p.accent }]}>
                   <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
                   <Text style={styles.primaryText}>Take a photo</Text>
@@ -280,7 +284,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
             Calories, protein, carbohydrate and fat are given for each food it sees, and the app adds them up for the meal.
           </Text>
           <Text style={[styles.infoText, { color: p.muted }]}>
-            "How it sits in your day" compares the meal with about a quarter to a third of your daily calories, using your goal and diet type. Light, balanced or heavy is a rough guide. If your daily range is not known, it is shown as balanced unless the meal is very small or very large.
+            &ldquo;How it sits in your day&rdquo; compares the meal with about a quarter to a third of your daily calories, using your goal and diet type. Light, balanced or heavy is a rough guide. If your daily range is not known, it is shown as balanced unless the meal is very small or very large.
           </Text>
           <Text style={[styles.infoText, { color: p.muted }]}>
             The confidence shows how sure the model is. Low means the portion was hard to judge, so check it yourself.
@@ -314,6 +318,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, letterSpacing: -0.2 },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
   intro: { fontSize: 14, lineHeight: 20 },
+  viewfinder: { height: 200, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 10 },
   card: { padding: 4, gap: 12 },
   center: { alignItems: 'center' },
   cardTitle: { fontSize: 15, fontWeight: '800' },

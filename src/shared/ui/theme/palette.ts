@@ -6,7 +6,7 @@ export const PALETTES = {
     bg: '#FFFFFF',
     surface: '#F7F6FD',
     card: '#FFFFFF',
-    border: '#ECEAF5',
+    border: '#D9D6EA',
     text: '#171717',
     textStrong: '#14121C',
     muted: '#6E6A82',

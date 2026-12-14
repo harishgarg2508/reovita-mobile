@@ -41,6 +41,12 @@ export async function fetchFoodScanPhoto(id: string): Promise<string> {
   return bytesToDataUri(new Uint8Array(response.data), mime);
 }
 
+// Fix Results: the person's correction, in a few words. Answers with the job to follow, as a scan does; the same scan then holds the new estimate.
+export async function fixFoodScan(id: string, correction: string): Promise<{ job_id: string }> {
+  const { data } = await api.post<{ job_id: string }>(`/v1/food-scans/${id}/fix`, { correction });
+  return data;
+}
+
 export async function deleteFoodScan(id: string): Promise<void> {
   await api.delete(`/v1/food-scans/${id}`);
 }

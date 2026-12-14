@@ -579,8 +579,6 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
       </View>
       <View style={styles.metricWrap}>
         <View style={styles.metricGrid}>
-          <MetricTile p={p} title="BMI" icon="accessibility-outline" iconBg={scheme === 'dark' ? '#0D2E1C' : '#E6F9F0'} iconColor={scheme === 'dark' ? '#34D399' : '#059669'}
-            onPress={() => router.push({ pathname: '/onboarding/step-1', params: { edit: 'true' } })} />
           <MetricTile p={p} title="Vitals" icon="pulse-outline" iconBg={scheme === 'dark' ? '#351219' : '#FEE2E2'} iconColor={scheme === 'dark' ? '#FB7185' : '#E11D48'}
             onPress={() => router.push('/(app)/measurements')} />
           <MetricTile p={p} title="Health log" icon="journal-outline" iconBg={scheme === 'dark' ? '#14213D' : '#E0E7FF'} iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
@@ -588,6 +586,10 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           {familyView || offline ? null : (
             <MetricTile p={p} title="Move" icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#DCFCE7'} iconColor={scheme === 'dark' ? '#6FD08C' : '#1F6F3F'}
               onPress={() => router.push('/(app)/move' as never)} />
+          )}
+          {familyView || offline ? null : (
+            <MetricTile p={p} title="Scan my meal" icon="restaurant-outline" iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'} iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
+              onPress={() => router.push((locked ? '/(app)/subscription' : '/(app)/meal-scan') as never)} />
           )}
         </View>
       </View>
@@ -601,7 +603,7 @@ function MetricTile({ p, title, icon, iconBg, iconColor, onPress }: { p: Palette
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={({ pressed }) => [styles.metricTile, { backgroundColor: p.bg, borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.metricTile, { backgroundColor: p.card, borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}>
       <View style={[styles.toolIconTile, { backgroundColor: iconBg }]}>
         <Ionicons name={icon} size={24} color={iconColor} />
       </View>
@@ -662,16 +664,6 @@ function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, r
                 ) : null
               }
               onPress={() => router.push('/(app)/reports/list')}
-            />}
-            {offline ? null : <ToolCard
-              p={p}
-              icon="restaurant-outline"
-              iconBg={scheme === 'dark' ? '#362608' : '#FEF3C7'}
-              iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
-              title="Scan my meal"
-              subtitle="Calories and protein"
-              right={locked ? <PremiumBadge /> : null}
-              onPress={() => openPremium('/(app)/meal-scan')}
             />}
             {offline ? null : <ToolCard
               p={p}
@@ -815,7 +807,7 @@ const styles = StyleSheet.create({
   exploreText: { fontSize: 15, fontWeight: '700' },
   metricWrap: { gap: 12 },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  metricTile: { width: '48%', minHeight: 124, borderRadius: 20, borderWidth: Rule, padding: 14, justifyContent: 'space-between', gap: 12 },
+  metricTile: { width: '48%', minHeight: 124, borderRadius: 20, borderWidth: 1, padding: 14, justifyContent: 'space-between', gap: 12, shadowColor: '#14121C', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 3 },
   metricTileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   screenHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
   screenBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },

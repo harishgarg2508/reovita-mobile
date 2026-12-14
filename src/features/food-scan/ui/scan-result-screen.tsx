@@ -10,6 +10,8 @@ import { usePalette } from '@shared/ui/theme';
 import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
 import { useScrollToTopOnFocus } from '@shared/lib';
 
+import { FixResults } from './fix-results';
+
 // One scan: the answer of Scan My Meal or Scan My Fridge, with the disclaimer. It can be deleted from here.
 export function ScanResultScreen({ id }: { id: string }) {
   // Back at the top each time the screen is opened again.
@@ -48,6 +50,7 @@ export function ScanResultScreen({ id }: { id: string }) {
           ) : (
             <MealResultView result={scan.data.result as MealScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
           )}
+          {scan.data.kind === 'meal' ? <FixResults id={id} /> : null}
         </ScrollView>
       ) : null}
 
