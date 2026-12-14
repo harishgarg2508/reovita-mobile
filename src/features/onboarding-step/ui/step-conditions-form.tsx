@@ -2,6 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -587,38 +590,45 @@ export function StepConditionsForm({
           })}
         </View>
         {customRelations.length < MAX_CUSTOM_RELATIONS ? (
-          addingRelation ? (
-            <View style={styles.addRelation}>
-              <TextInput
-                value={relationName}
-                onChangeText={(text) => {
-                  setRelationName(text.slice(0, 40));
-                  setRelationError(null);
-                }}
-                placeholder="Who is it? For example Uncle"
-                placeholderTextColor={colors.placeholder}
-                accessibilityLabel="Name of the relative"
-                style={styles.searchInput}
-                autoFocus
-              />
-              {relationError ? <Text style={styles.relationError}>{relationError}</Text> : null}
-              <View style={styles.addRelationActions}>
-                <Pressable accessibilityRole="button" onPress={cancelAddRelation} style={styles.popoverRow}>
-                  <Text style={styles.popoverText}>Cancel</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={addCustomRelation} style={styles.popoverRow}>
-                  <Text style={[styles.popoverText, { color: colors.accent }]}>Add</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Add another relative" onPress={() => setAddingRelation(true)} style={styles.addRelationButton}>
-              <Ionicons name="add" size={18} color={colors.accent} />
-              <Text style={styles.addRelationText}>Other relation</Text>
-            </Pressable>
-          )
+          <Pressable accessibilityRole="button" accessibilityLabel="Add another relative" onPress={() => setAddingRelation(true)} style={styles.addRelationButton}>
+            <Ionicons name="add" size={18} color={colors.accent} />
+            <Text style={styles.addRelationText}>Other relation</Text>
+          </Pressable>
         ) : null}
       </View>
+
+      {/* The name is typed in a panel at the bottom of the screen, lifted above the keyboard, so the text being typed is always seen. */}
+      <Modal visible={addingRelation && customRelations.length < MAX_CUSTOM_RELATIONS} transparent animationType="fade" onRequestClose={cancelAddRelation}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.composerBackdrop}>
+          <Pressable accessibilityLabel="Close" onPress={cancelAddRelation} style={StyleSheet.absoluteFill} />
+          <View style={styles.composer}>
+            <Text style={styles.composerTitle}>Other relation</Text>
+            <TextInput
+              value={relationName}
+              onChangeText={(text) => {
+                setRelationName(text.slice(0, 40));
+                setRelationError(null);
+              }}
+              placeholder="Who is it? For example Uncle"
+              placeholderTextColor={colors.placeholder}
+              accessibilityLabel="Name of the relative"
+              style={styles.searchInput}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={addCustomRelation}
+            />
+            {relationError ? <Text style={styles.relationError}>{relationError}</Text> : null}
+            <View style={styles.addRelationActions}>
+              <Pressable accessibilityRole="button" onPress={cancelAddRelation} style={styles.popoverRow}>
+                <Text style={styles.popoverText}>Cancel</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={addCustomRelation} style={styles.popoverRow}>
+                <Text style={[styles.popoverText, { color: colors.accent }]}>Add</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <BottomSheet visible={activeFamilyRelation !== null} onClose={() => closeFamilyDrawer()} swipeToClose={false}>
         <View style={styles.modalContent}>
@@ -740,6 +750,9 @@ const createStyles = (colors: FormColors) =>
   addRelationButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
   addRelationText: { fontFamily: 'Poppins_500Medium', fontSize: 14, color: colors.accent },
   addRelation: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  composerBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  composer: { gap: 12, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  composerTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text },
   addRelationActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   relationError: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.error },
   popover: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, zIndex: 50, elevation: 6, padding: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' },
