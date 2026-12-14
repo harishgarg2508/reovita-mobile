@@ -725,7 +725,6 @@ export function MetricsToolsScreen() {
         </Pressable>
         <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
       </View>
-      <Text style={[styles.screenSub, { color: p.muted }]}>Your measurements, health log and scans.</Text>
       <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />
     </ScrollView>
   );
