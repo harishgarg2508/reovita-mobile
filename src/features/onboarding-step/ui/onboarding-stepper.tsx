@@ -3,14 +3,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ElementRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useDispatch } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@shared/ui/button';
 import { tapConfirm } from '@shared/lib';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
 
-import { interactionJobQueued } from '@entities/interaction-finding';
 import { useProfileCompleteness } from '@entities/profile';
 import { stepHref, type OnboardingStepNumber } from '../model/step-href';
 import { useSaveStep } from '../model/use-save-step';
@@ -41,7 +39,6 @@ export function OnboardingStepper({ step }: { step: number }) {
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const save = useSaveStep();
-  const dispatch = useDispatch();
 
   const [basics, setBasics] = useState<BasicsInput | null>(null);
   const [history, setHistory] = useState<HistoryInput | null>(null);
@@ -99,6 +96,11 @@ export function OnboardingStepper({ step }: { step: number }) {
     scrollRef.current?.scrollTo({ y: Math.max(0, y - 24), animated: true });
   }
 
+  // When the condition list opens, bring the search and its list to the top of the page, so the results are seen and can be scrolled.
+  useEffect(() => {
+    if (listOpen) scrollToField('conditions');
+  }, [listOpen]);
+
   const current = STEP_DATA[Math.min(step - 1, STEP_DATA.length - 1)];
 
   function next() {
@@ -130,11 +132,7 @@ export function OnboardingStepper({ step }: { step: number }) {
     try {
       if (step === 1 && basics) await save.mutateAsync({ step: 1, body: basics });
       if (step === 2 && history) {
-        const result = await save.mutateAsync({ step: 2, body: history });
-        // The save queues an interaction check when the medicines changed. It is followed at the app root,
-        // so it carries on after this screen is left.
-        const jobId = (result as { interaction_job_id?: unknown } | undefined)?.interaction_job_id;
-        if (typeof jobId === 'string') dispatch(interactionJobQueued(jobId));
+        await save.mutateAsync({ step: 2, body: history });
       }
       if (step === 3 && lifestyle) await save.mutateAsync({ step: 3, body: lifestyle });
     } catch {
@@ -154,7 +152,6 @@ export function OnboardingStepper({ step }: { step: number }) {
     <View style={styles.screen}>
       <ScrollView
         ref={scrollRef}
-        scrollEnabled={!listOpen}
         nestedScrollEnabled={true}
         // A tap on a row in an open list must select it, not only close the keyboard.
         keyboardShouldPersistTaps="handled"
