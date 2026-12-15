@@ -6,4 +6,3 @@ export { JourneysScreen } from './ui/journeys-screen';
 export { JourneyScreen } from './ui/journey-screen';
 export { QuestsScreen } from './ui/quests-screen';
 export { StepTracker } from './ui/step-tracker';
-export { StepsCard } from './ui/steps-card';

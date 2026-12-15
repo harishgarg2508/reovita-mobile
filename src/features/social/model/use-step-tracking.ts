@@ -98,6 +98,16 @@ export async function refreshStepPermission(askAgain: boolean): Promise<void> {
   set({ permission: perm.state, canAskAgain: perm.canAskAgain, enabled: state.wanted && perm.state === 'granted' });
 }
 
+// Journey screens ask for the phone's activity permission each time they open, until counting is turned on. The person answers the native prompt;
+// nothing is shown in the app itself.
+export function useAskForStepPermission() {
+  const { ready, available, wanted } = useStepState();
+  useEffect(() => {
+    if (!ready || !available || wanted) return;
+    void enableStepCounting();
+  }, [ready, available, wanted]);
+}
+
 // Mounted once, high in the signed-in app. While counting is on it keeps today's steps up to date, and sends them to the server now and then.
 export function useStepTracker() {
   const queryClient = useQueryClient();

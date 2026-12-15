@@ -16,7 +16,7 @@ import { HelpSheet, type HelpKey } from './feature-help';
 import { MoveJoinPanel } from './move-join-panel';
 // Room under the list for the bottom tabs.
 const SOCIAL_DOCK_SPACE = 96;
-import { StepsCard } from './steps-card';
+import { useAskForStepPermission } from '../model/use-step-tracking';
 
 const HABIT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   sleep: 'moon-outline',
@@ -45,6 +45,7 @@ const HABIT_HINTS: Record<string, string> = {
 // the one action, Check in. Under it the steps card, and a plain list of the three things you do over time: Journeys, Pods and Quests, each with one line
 // of where you stand. The list is rows on thin rules, not boxes.
 export function MoveScreen() {
+  useAskForStepPermission();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
   const p = usePalette();
@@ -135,7 +136,6 @@ export function MoveScreen() {
             </Pressable>
           </View>
 
-          <StepsCard />
 
           {/* The three things you do over time: plain rows on thin rules */}
           <View style={[styles.list, { borderTopColor: p.border }]}>
