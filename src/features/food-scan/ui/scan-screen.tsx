@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
-import { useRouter, type Href } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -74,6 +74,11 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   const { height: windowHeight } = useWindowDimensions();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
+
+  // Leaving this screen closes the camera view too, so the camera is released.
+  useFocusEffect(
+    useCallback(() => () => setCameraOpen(false), []),
+  );
 
   // A finished scan does not pull the person to its answer. It appears under Recent scans, and the notification opens it when they choose.
   useEffect(() => {

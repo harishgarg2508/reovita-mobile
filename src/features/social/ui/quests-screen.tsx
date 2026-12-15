@@ -74,15 +74,14 @@ export function QuestsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
+      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
-        <View style={styles.iconBtn} />
       </View>
       <View style={styles.heading}>
         <View style={styles.headingRow}>
-          <Text style={[SOCIAL_TYPE.display, { color: p.text, flexShrink: 1 }]}>Quests & Leaderboard</Text>
+          <Text style={[SOCIAL_TYPE.display, styles.questScreenTitle, { color: p.text, flex: 1 }]}>{'Quests &\nLeaderboard'}</Text>
           <FeatureHelpButton topic="quests" />
         </View>
       </View>
@@ -115,7 +114,9 @@ export function QuestsScreen() {
             return (
               <View key={quest.key} style={[styles.quest, { borderBottomColor: p.border }]}>
                 <View style={styles.questTop}>
-                  <Ionicons name={iconName} size={20} color={quest.completed ? p.accent : p.muted} />
+                  <View style={[styles.questIconCircle, { backgroundColor: p.accentSoft }]}>
+                    <Ionicons name={iconName} size={16} color={p.accent} />
+                  </View>
                   <View style={styles.questDetails}>
                     <Text style={[SOCIAL_TYPE.bodyStrong, { color: p.text }]}>{quest.title}</Text>
                     <Text style={[SOCIAL_TYPE.small, { color: p.muted }]}>
@@ -234,17 +235,19 @@ export function QuestsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: SOCIAL_SPACE.inner, gap: 2 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  backBtn: { width: 28, height: 32, alignItems: 'flex-start', justifyContent: 'center' },
+  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: 10, gap: 2 },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  questScreenTitle: { lineHeight: 30 },
   gutter: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  body: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SOCIAL_SPACE.inner },
+  body: { paddingHorizontal: 16, paddingTop: 4, gap: 10 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   questMeta: { alignItems: 'flex-end', gap: 1 },
   note: { fontSize: 13, textAlign: 'center', marginVertical: 6 },
-  quest: { borderBottomWidth: SOCIAL_RULE, paddingVertical: 16, gap: 10 },
-  questTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  quest: { borderBottomWidth: SOCIAL_RULE, paddingVertical: 11, gap: 7 },
+  questTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  questIconCircle: { width: 29, height: 29, borderRadius: 14.5, alignItems: 'center', justifyContent: 'center' },
   questDetails: { flex: 1, minWidth: 0, gap: 1 },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },

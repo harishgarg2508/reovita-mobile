@@ -17,7 +17,6 @@ import { useAnswerJourneyInvite, useStartJourney } from '../model/use-social-act
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
 import { JourneyMap } from './journey-map';
-import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 import { FeatureHelpButton } from './feature-help';
 
@@ -56,18 +55,16 @@ export function JourneysScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
+      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
-        <View style={styles.iconBtn} />
       </View>
       <View style={[styles.heading, styles.headingRow]}>
         <Text numberOfLines={2} style={[SOCIAL_TYPE.display, { color: p.text, flexShrink: 1 }]}>Journeys</Text>
         <FeatureHelpButton topic="journeys" />
       </View>
 
-      <StepsBanner />
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
@@ -140,7 +137,9 @@ export function JourneysScreen() {
             {journeys.isError ? <Text style={[styles.note, { color: p.muted }]}>Could not load your journeys. Try again in a moment.</Text> : null}
             {journeys.data && running.length === 0 ? (
               <View style={[styles.empty, { backgroundColor: p.card, borderColor: p.border }]}>
-                <Ionicons name="trail-sign-outline" size={28} color={p.muted} />
+                <View style={[styles.emptyIconCircle, { backgroundColor: p.accentSoft }]}>
+                  <Ionicons name="trail-sign-outline" size={20} color={p.accent} />
+                </View>
                 <Text style={[styles.cardTitle, { color: p.text }]}>No journey yet</Text>
                 <Text style={[styles.hint, { color: p.muted, textAlign: 'center' }]}>Start one and invite up to nine friends.</Text>
               </View>
@@ -345,11 +344,15 @@ function CustomMapForm({ previewWidth, onBack, onClose }: { previewWidth: number
         <View style={styles.wheels}>
           <View style={styles.wheelCol}>
             <Text style={[styles.label, { color: p.text }]}>Route length</Text>
-            <NumberWheel compact value={km} minValue={1} maxValue={2000} suffix=" km" onChange={setKm} />
+            <View style={[styles.wheelBox, { borderColor: p.border, backgroundColor: p.card }]}>
+              <NumberWheel compact value={km} minValue={1} maxValue={2000} suffix=" km" onChange={setKm} />
+            </View>
           </View>
           <View style={styles.wheelCol}>
             <Text style={[styles.label, { color: p.text }]}>Days</Text>
-            <NumberWheel compact value={days} minValue={3} maxValue={90} suffix=" days" onChange={setDays} />
+            <View style={[styles.wheelBox, { borderColor: p.border, backgroundColor: p.card }]}>
+              <NumberWheel compact value={days} minValue={3} maxValue={90} suffix=" days" onChange={setDays} />
+            </View>
           </View>
         </View>
         <Text style={[styles.hint, { color: p.muted }]}>Walk about 7,000 steps a day to keep the pace: {Math.round(km / Math.ceil(days * 0.7) * 10) / 10} km of route a day.</Text>
@@ -358,8 +361,16 @@ function CustomMapForm({ previewWidth, onBack, onClose }: { previewWidth: number
           accessibilityRole="button"
           accessibilityState={{ disabled: !nameOk || start.isPending, busy: start.isPending }}
           onPress={() => (nameOk ? create() : setTouched(true))}
-          style={[styles.btn, styles.createBtn, { backgroundColor: p.accent }, (!nameOk || start.isPending) && { opacity: 0.5 }]}>
-          {start.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.btnText}>Create map</Text>}
+          style={[
+            styles.btn,
+            styles.createBtn,
+            { backgroundColor: nameOk ? p.accent : p.accentSoft },
+          ]}>
+          {start.isPending ? (
+            <ActivityIndicator color={nameOk ? '#FFFFFF' : p.accent} />
+          ) : (
+            <Text style={[styles.btnText, !nameOk && { color: p.muted }]}>Create map</Text>
+          )}
         </Pressable>
       </ScrollView>
     </View>
@@ -369,24 +380,24 @@ function CustomMapForm({ previewWidth, onBack, onClose }: { previewWidth: number
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1, minWidth: 0, gap: 2 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: SOCIAL_SPACE.inner },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  backBtn: { width: 28, height: 32, alignItems: 'flex-start', justifyContent: 'center' },
+  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: 10 },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   spacer: { width: 40, height: 40 },
   title: { fontSize: 18, fontWeight: '800' },
   gutter: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 14 },
-  hero: { gap: 14, paddingBottom: 4 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  startBtn: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  startText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  hero: { gap: 12, paddingBottom: 4 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  startBtn: { height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  startText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
   thumb: { width: 50, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   thumbLand: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 20 },
   kmStrong: { fontWeight: '800' },
-  heroIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { fontSize: 15, fontWeight: '800' },
+  heroIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { fontSize: 14, fontWeight: '700' },
   block: { gap: 10 },
   section: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
   card: { borderBottomWidth: SOCIAL_RULE, paddingVertical: 16, gap: 12 },
@@ -398,7 +409,8 @@ const styles = StyleSheet.create({
   journeyMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   finisherPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   finisherText: { fontSize: 11, fontWeight: '800' },
-  empty: { borderWidth: 1, borderRadius: 18, padding: 24, alignItems: 'center', gap: 6 },
+  empty: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 18, alignItems: 'center', gap: 6 },
+  emptyIconCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   btn: { flex: 1, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
@@ -408,20 +420,21 @@ const styles = StyleSheet.create({
   sheet: { gap: 12 },
   mapCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 18, padding: 10 },
   swatch: { width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  input: { height: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 15 },
-  label: { fontSize: 14, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1.5 },
-  chipText: { fontSize: 13, fontWeight: '700' },
-  dot: { width: 12, height: 12, borderRadius: 6 },
+  input: { height: 42, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 13 },
+  label: { fontSize: 12, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 30, borderRadius: 14, borderWidth: 1 },
+  chipText: { fontSize: 11.5, fontWeight: '700' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   stepper: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stepValue: { width: 26, textAlign: 'center', fontSize: 17, fontWeight: '800' },
   formScroll: { flexShrink: 1 },
   // A button in a column. The shared btn style has flex 1, which in a column makes the button's height zero, so its size is set back to its own height.
   stackedBtn: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
-  createBtn: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 50, borderRadius: 25, marginTop: 12 },
+  createBtn: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 44, borderRadius: 12, marginTop: 8 },
   preview: { alignItems: 'center' },
   wheels: { flexDirection: 'row', gap: 12 },
   wheelCol: { flex: 1, gap: 6 },
+  wheelBox: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 6, paddingVertical: 4 },
   swatchLand: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 22 },
 });

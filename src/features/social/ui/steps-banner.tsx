@@ -15,7 +15,6 @@ export function StepsBanner() {
     <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: p.accentSoft, borderColor: p.border }]}>
       <Ionicons name="footsteps-outline" size={18} color={p.accent} />
       <View style={styles.text}>
-        <Text style={[styles.title, { color: p.text }]}>Steps need the phone app</Text>
         <Text style={[styles.body, { color: p.muted }]}>This device cannot count steps. Open Reovita on your phone and turn on step counting to move along your journeys.</Text>
       </View>
     </View>
@@ -25,6 +24,5 @@ export function StepsBanner() {
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginHorizontal: 16, marginBottom: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontSize: 13.5, fontWeight: '800' },
   body: { fontSize: 12, lineHeight: 17 },
 });
