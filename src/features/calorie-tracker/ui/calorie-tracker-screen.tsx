@@ -89,7 +89,14 @@ export function CalorieTrackerScreen() {
     return <GoalQuiz key={editKey} editing initial={answers.data ?? undefined} startStep={QUIZ_STEP_BY_QUERY[editKey]} onClose={() => router.replace(SETTINGS)} />;
   }
   if (settingsOpen) {
-    return <PlanSettings answers={answers.data ?? null} onEdit={(step) => router.replace(editHref(STEP_KEY[step]))} onBack={() => router.replace(HOME)} />;
+    return (
+      <PlanSettings
+        answers={answers.data ?? null}
+        targetCalories={day.data.target.calories}
+        onEdit={(step) => router.replace(editHref(STEP_KEY[step]))}
+        onBack={() => router.replace(HOME)}
+      />
+    );
   }
   return <TrackerDashboard day={day.data} target={day.data.target} onSettings={() => router.replace({ pathname: '/(app)/calorie-tracker', params: { settings: 'true' } } as Href)} />;
 }

@@ -3,6 +3,7 @@
   import { useFocusEffect, useRouter } from 'expo-router';
   import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
   import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
   import { queryKeys } from '@shared/api';
@@ -21,6 +22,7 @@ import { useMyHandle, useSocialUnread } from '@entities/social';
   import { ProgressBar } from '@shared/ui/progress-bar';
   import { Skeleton } from '@shared/ui/skeleton';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { StackIn } from '@shared/ui/stack-in';
   import { Gap, Rule, Type, useResolvedScheme } from '@shared/ui/theme';
   import { PremiumBadge, useSubscription } from '@entities/subscription';
 
@@ -490,7 +492,6 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
           </View>
 
           <View style={designStyles.overviewSection}>
-            <Text style={[designStyles.sectionHeading, { color: p.text }]}>Health overview</Text>
             <View style={designStyles.overviewRow}>
             {PART_CARDS.map((part) => {
               const score = data?.health_score_parts?.[part.key] ?? null;
@@ -529,6 +530,8 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
           </View>
           </>
         )}
+
+        <DashboardFooter bg={p.bg} />
 
         <Modal visible={scoreInfoOpen} animationType="fade" transparent onRequestClose={() => setScoreInfoOpen(false)}>
           <Pressable style={styles.infoBackdrop} onPress={() => setScoreInfoOpen(false)}>
@@ -592,13 +595,13 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const router = useRouter();
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
   const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
-  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void) => (
-    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
+  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false) => (
+    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
         <Ionicons name={icon} size={20} color={tileIcon} />
       </View>
       <View style={designStyles.flex}>
-        <Text style={[designStyles.tileTitle, { color: p.text }]}>{title}</Text>
+        <Text style={[designStyles.tileTitle, { color: p.text }, tall ? { fontSize: 17 } : null]}>{title}</Text>
         {subtitle ? <Text style={[Type.small, { color: p.muted }]}>{subtitle}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={18} color={p.muted} />
@@ -633,7 +636,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           {row('Vitals', null, 'pulse-outline', () => router.push('/(app)/measurements'))}
         </View>
       </View>
-      {familyView || offline ? null : row('Calorie tracker', 'Plan, log and track calories', 'flame-outline', () => router.push((locked ? '/(app)/subscription' : '/(app)/calorie-tracker') as never))}
+      {familyView || offline ? null : row('Calorie tracker', null, 'flame-outline', () => router.push((locked ? '/(app)/subscription' : '/(app)/calorie-tracker') as never), true)}
     </View>
   );
 }
@@ -645,6 +648,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const socialUnread = useSocialUnread(socialMe.joined).data;
   const socialNew = (socialUnread?.unread ?? 0) + (socialUnread?.requests ?? 0);
     return (
+      <StackIn>
       <>
               <View style={styles.groupFlat}>
               <BmiToolCard p={p} scheme={scheme} />
@@ -726,6 +730,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
 
         </View>
       </>
+      </StackIn>
     );
   }
 
@@ -1002,4 +1007,49 @@ const designStyles = StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 8 },
   tileIcon: { width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontSize: 13, fontWeight: '600' },
+});
+
+// The CSS monospace stack (ui-monospace, Menlo, Consolas, ...) as the platform's own monospace font: React Native takes one family name.
+const FOOTER_MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+
+// Ink footer from the Reovita website: the wordmark, three link columns and the legal lines. The colours are the site's, fixed in both themes.
+const FOOTER_INK = '#171717';
+const FOOTER_GOLD = '#d4a64f';
+function DashboardFooter({ bg }: { bg: string }) {
+  // The word is sized from the width it has, so the whole 'Reovita' shows on every screen.
+  const [markWidth, setMarkWidth] = useState(0);
+  const markSize = markWidth > 0 ? markWidth / 4.4 : 84;
+  return (
+    <View style={footerStyles.footer}>
+      <View style={footerStyles.bottom}>
+        <Text style={footerStyles.legal}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
+        <Text style={footerStyles.legal}>Reovita helps you understand your health information. It does not provide medical diagnosis or replace advice from your doctor.</Text>
+      </View>
+      <View style={footerStyles.markWrap} onLayout={(e) => setMarkWidth(e.nativeEvent.layout.width)}>
+        <Text style={[footerStyles.bigMark, { fontSize: markSize, lineHeight: markSize * 0.87, marginBottom: -markSize * 0.22 }]} numberOfLines={1}>
+          Reovita
+        </Text>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <SvgGradient id="footer-smoke" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={bg} stopOpacity="0" />
+                <Stop offset="0.45" stopColor={bg} stopOpacity="0" />
+                <Stop offset="1" stopColor={bg} stopOpacity="1" />
+              </SvgGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#footer-smoke)" />
+          </Svg>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const footerStyles = StyleSheet.create({
+  footer: { marginTop: 28, paddingHorizontal: 22, overflow: 'hidden' },
+  bottom: { gap: 8, marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
+  legal: { color: 'rgba(255,255,255,0.45)', fontSize: 12, lineHeight: 18 },
+  markWrap: { overflow: 'hidden', alignSelf: 'stretch' },
+  bigMark: { color: 'rgba(255,255,255,0.07)', fontSize: 110, lineHeight: 96, fontFamily: FOOTER_MONO, fontWeight: '900', letterSpacing: -4, marginTop: 18, marginBottom: -24, alignSelf: 'center' },
 });

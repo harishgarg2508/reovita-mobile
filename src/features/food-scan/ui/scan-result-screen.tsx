@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@shared/ui';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
-import { usePalette } from '@shared/ui/theme';
+import { Font, usePalette, useResolvedScheme } from '@shared/ui/theme';
 import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, useSaveFoodScanServings, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
 import { useScrollToTopOnFocus } from '@shared/lib';
 
@@ -18,6 +18,9 @@ export function ScanResultScreen({ id }: { id: string }) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
   const p = usePalette();
+  const scheme = useResolvedScheme();
+  const mintTile = scheme === 'dark' ? '#12261B' : '#EEF8F2';
+  const accentGreen = scheme === 'dark' ? '#6FD08C' : '#1F6F3F';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scan = useFoodScan(id);
@@ -47,19 +50,18 @@ export function ScanResultScreen({ id }: { id: string }) {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: mintTile }]}>
+          <Ionicons name="chevron-back" size={20} color={accentGreen} />
         </Pressable>
-        <Text style={[styles.title, { color: p.text }]}>{scan.data?.kind === 'fridge' ? 'Your fridge' : 'Your meal'}</Text>
+        <Text style={[styles.title, { color: p.text }]}>{scan.data?.kind === 'fridge' ? 'Your fridge' : 'Meal details'}</Text>
         <View style={styles.actions}>
           {scan.data ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-              <Ionicons name="trash-outline" size={18} color={p.text} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: mintTile }]}>
+              <Ionicons name="trash-outline" size={18} color={accentGreen} />
             </Pressable>
-          ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-            <Ionicons name="close" size={20} color={p.text} />
-          </Pressable>
+          ) : (
+            <View style={styles.roundSpacer} />
+          )}
         </View>
       </View>
 
@@ -135,11 +137,12 @@ const styles = StyleSheet.create({
   fullImage: { width: '100%', height: '100%' },
   fullClose: { position: 'absolute', right: 16, zIndex: 2, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 8 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingBottom: 10 },
+  round: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  roundSpacer: { width: 36, height: 36 },
   actions: { flexDirection: 'row', gap: 8 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  title: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, letterSpacing: -0.2 },
-  body: { paddingHorizontal: 16, paddingTop: 4 },
+  footer: { paddingHorizontal: 22, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  title: { fontFamily: Font.semibold, fontSize: 17, letterSpacing: -0.2 },
+  body: { paddingHorizontal: 22, paddingTop: 4 },
   note: { fontSize: 14, textAlign: 'center', marginTop: 40, paddingHorizontal: 24 },
 });

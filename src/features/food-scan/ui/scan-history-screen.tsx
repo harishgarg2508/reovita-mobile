@@ -14,7 +14,7 @@ import { useIsOffline } from '@shared/lib/network-status';
 // How many past scans the history asks for.
 const HISTORY_LIMIT = 20;
 
-const ROUTES: Record<FoodScanKind, Href> = { meal: '/(app)/calorie-tracker' as Href, fridge: '/(app)/fridge-scan' as Href };
+const ROUTES: Record<FoodScanKind, Href> = { meal: '/(app)/meal-scan' as Href, fridge: '/(app)/fridge-scan' as Href };
 
 // A day for the heading of a group: Today, Yesterday, or the date.
 function dayLabel(iso: string): string {

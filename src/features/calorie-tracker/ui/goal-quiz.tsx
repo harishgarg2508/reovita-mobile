@@ -111,9 +111,10 @@ export function GoalQuiz({ initial, startStep = 0, onClose, editing = false }: {
 
   function next() {
     if (editing) {
-      if (!goal || !diet || !focus) return;
+      // A plan saved without a focus still updates: the focus is sent only when one is set.
+      if (!goal || !diet) return;
       setStep(QUESTION_COUNT);
-      plan.request({ goal, diet_type: diet, focus });
+      plan.request({ goal, diet_type: diet, ...(focus ? { focus } : {}) });
       return;
     }
     if (step < QUESTION_COUNT - 1) {
@@ -166,7 +167,7 @@ export function GoalQuiz({ initial, startStep = 0, onClose, editing = false }: {
         </View>
       ) : (
         <View style={styles.footer}>
-          <Button label={editing ? 'Update my plan' : step === QUESTION_COUNT - 1 ? 'Make my plan' : 'Continue'} disabled={!answered || unchanged || (editing && (!goal || !diet || !focus))} onPress={next} />
+          <Button label={editing ? 'Update my plan' : step === QUESTION_COUNT - 1 ? 'Make my plan' : 'Continue'} disabled={!answered || unchanged || (editing && (!goal || !diet))} onPress={next} />
         </View>
       )}
     </ScrollView>

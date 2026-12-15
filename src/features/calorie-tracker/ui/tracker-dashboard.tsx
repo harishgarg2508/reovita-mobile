@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
-import { usePlanAnswers, type CalorieDay, type CalorieMeal, type MacroTotals } from '@entities/calorie-tracker';
+import type { CalorieDay, CalorieMeal, MacroTotals } from '@entities/calorie-tracker';
 import { AnalyzingMealCard, useFoodScanPhoto, useFoodScans, type FoodScanView, type MealScanResult } from '@entities/food-scan';
 import { tapConfirm, tapSelection } from '@shared/lib';
 import { goBackOr } from '@shared/ui';
@@ -15,22 +15,33 @@ import { Disclaimer } from '@shared/ui/disclaimer';
 import { Font } from '@shared/ui/theme';
 import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 
-import { GOALS } from './goal-quiz';
-import { TrackerProgress } from './tracker-progress';
 import { useMealScanner } from '../model/use-meal-scanner';
+import { TrackerProgress } from './tracker-progress';
 import { TrackerScannerModal } from './tracker-scanner-modal';
 import { TRACKER_TOKENS, type TrackerTokens } from './tracker.tokens';
 
-const HERO_RING = 92;
-const HERO_STROKE = 9;
-const MACRO_RING = 54;
-const MACRO_STROKE = 5.5;
-const DAY_RING = 34;
-const DAY_STROKE = 2;
+const HERO_RING = 86;
+const HERO_STROKE = 8;
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTH_NAMES = [
+  'JANUARY',
+  'FEBRUARY',
+  'MARCH',
+  'APRIL',
+  'MAY',
+  'JUNE',
+  'JULY',
+  'AUGUST',
+  'SEPTEMBER',
+  'OCTOBER',
+  'NOVEMBER',
+  'DECEMBER',
+];
 
 const round = (n: number): number => Math.round(n);
+const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 function share(eaten: number, target: number): number {
   if (target <= 0) return 0;
@@ -48,58 +59,62 @@ function toLocalDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function getCurrentWeek(): { label: string; dateNum: number; key: string }[] {
+function formatSelectedEyebrow(key: string): string {
+  const d = new Date(`${key}T00:00:00`);
+  const dayName = WEEKDAY_NAMES[(d.getDay() + 6) % 7].toUpperCase();
+  const monthName = MONTH_NAMES[d.getMonth()];
+  return `${dayName}, ${d.getDate()} ${monthName}`;
+}
+
+function getCurrentWeek(): { letter: string; fullDay: string; dateNum: number; key: string }[] {
   const now = new Date();
   const mondayOffset = (now.getDay() + 6) % 7;
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-    return { label: WEEKDAYS[i], dateNum: d.getDate(), key: toLocalDateKey(d) };
+    return {
+      letter: WEEKDAY_LETTERS[i],
+      fullDay: WEEKDAY_NAMES[i],
+      dateNum: d.getDate(),
+      key: toLocalDateKey(d),
+    };
   });
 }
 
-function RingProgress({
-  size,
-  strokeWidth,
+function HeroRing({
   fraction,
   color,
   trackColor,
-  icon,
   iconColor,
-  iconSize,
 }: {
-  size: number;
-  strokeWidth: number;
   fraction: number;
   color: string;
   trackColor: string;
-  icon: keyof typeof Ionicons.glyphMap;
   iconColor: string;
-  iconSize: number;
 }) {
-  const radius = (size - strokeWidth) / 2;
+  const radius = (HERO_RING - HERO_STROKE) / 2;
   const circumference = 2 * Math.PI * radius;
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={trackColor} strokeWidth={strokeWidth} fill="none" />
+    <View style={{ width: HERO_RING, height: HERO_RING, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={HERO_RING} height={HERO_RING}>
+        <Circle cx={HERO_RING / 2} cy={HERO_RING / 2} r={radius} stroke={trackColor} strokeWidth={HERO_STROKE} fill="none" />
         {fraction > 0 ? (
           <Circle
-            cx={size / 2}
-            cy={size / 2}
+            cx={HERO_RING / 2}
+            cy={HERO_RING / 2}
             r={radius}
             stroke={color}
-            strokeWidth={strokeWidth}
+            strokeWidth={HERO_STROKE}
             fill="none"
             strokeLinecap="round"
             strokeDasharray={`${circumference * fraction} ${circumference}`}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            transform={`rotate(-90 ${HERO_RING / 2} ${HERO_RING / 2})`}
           />
         ) : null}
       </Svg>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={icon} size={iconSize} color={iconColor} />
+          <Ionicons name="flame-outline" size={24} color={iconColor} />
         </View>
       </View>
     </View>
@@ -118,7 +133,7 @@ function MealThumbnail({ id, hasPhoto, tokens: t }: { id: string; hasPhoto: bool
     return (
       <Image
         source={{ uri: photo.data }}
-        style={{ width: 66, height: 66, borderRadius: 14, backgroundColor: t.surfaceSoft }}
+        style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: t.mintBadge }}
         contentFit="cover"
       />
     );
@@ -126,22 +141,20 @@ function MealThumbnail({ id, hasPhoto, tokens: t }: { id: string; hasPhoto: bool
   return (
     <View
       style={{
-        width: 66,
-        height: 66,
-        borderRadius: 14,
-        backgroundColor: t.surfaceSoft,
+        width: 42,
+        height: 42,
+        borderRadius: 12,
+        backgroundColor: t.mintBadge,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Ionicons name="restaurant-outline" size={24} color={t.inkMuted} />
+      <Ionicons name="restaurant-outline" size={20} color={t.accent} />
     </View>
   );
 }
 
 type TabKey = 'home' | 'progress';
 
-// The day: calories left in a ring, protein, carbs and fat each with its own ring card, the meals scanned, a suggestion,
-// a progress tab for weight & weekly nutrition, and the floating scan button.
 export function TrackerDashboard({
   day,
   target,
@@ -160,13 +173,18 @@ export function TrackerDashboard({
   // The tab is the address: ?progress=true is Progress, ?home=true (or nothing) is Home.
   const query = useLocalSearchParams<{ progress?: string }>();
   const tab: TabKey = query.progress === 'true' ? 'progress' : 'home';
-  const setTab = (next: TabKey) => router.replace((next === 'progress' ? { pathname: '/(app)/calorie-tracker', params: { progress: 'true' } } : { pathname: '/(app)/calorie-tracker', params: { home: 'true' } }) as Href);
+  const setTab = (next: TabKey) =>
+    router.replace(
+      (next === 'progress'
+        ? { pathname: '/(app)/calorie-tracker', params: { progress: 'true' } }
+        : { pathname: '/(app)/calorie-tracker', params: { home: 'true' } }) as Href,
+    );
+
   const [selectedKey, setSelectedKey] = useState<string>(day.date);
   const [scannerOpen, setScannerOpen] = useState(false);
-  // The scan lives here, not in the scanner, so it keeps going after the scanner is closed. The photo of a scan in progress is shown in the list.
   const scanner = useMealScanner();
   const [scanPhotoUri, setScanPhotoUri] = useState<string | null>(null);
-  // The scan finishes outside React state, so this effect reacts to it by updating the screen.
+
   useEffect(() => {
     if (scanner.phase === 'done' && scanner.scanId) {
       const id = scanner.scanId;
@@ -176,15 +194,12 @@ export function TrackerDashboard({
       setScannerOpen(false);
       router.push({ pathname: '/(app)/food-scan/[id]', params: { id } } as Href);
     } else if (scanner.phase === 'failed' && !scannerOpen) {
-      // Nobody is looking at a failed scan any more, so it is cleared.
       scanner.reset();
       setScanPhotoUri(null);
     }
   }, [scanner, scannerOpen, router]);
 
-  const scansQuery = useFoodScans('meal', 3);
-  const planAnswers = usePlanAnswers();
-  const goalLabel = GOALS.find((g) => g.value === planAnswers.data?.goal)?.label ?? null;
+  const scansQuery = useFoodScans('meal', 30);
   const mealScans = useMemo(
     () => (scansQuery.data ?? []) as FoodScanView<MealScanResult>[],
     [scansQuery.data],
@@ -209,7 +224,6 @@ export function TrackerDashboard({
 
   const weekDays = useMemo(() => getCurrentWeek(), []);
 
-  // Use server-computed today totals when viewing today; aggregate from meal scans when inspecting another day this week.
   const activeDayData = useMemo(() => {
     if (selectedKey === day.date) {
       return { eaten: day.eaten, meals: day.meals, isToday: true };
@@ -239,37 +253,20 @@ export function TrackerDashboard({
   const left = target.calories - activeDayData.eaten.calories;
   const over = left < 0;
   const calFraction = share(activeDayData.eaten.calories, target.calories);
+  const selectedDayTitle = activeDayData.isToday
+    ? 'Today'
+    : (weekDays.find((w) => w.key === selectedKey)?.fullDay ?? 'Selected day');
 
   const macros = [
-    {
-      label: 'Protein',
-      eaten: activeDayData.eaten.protein_g,
-      target: target.protein_g,
-      color: t.protein,
-      icon: 'barbell' as const,
-    },
-    {
-      label: 'Carbs',
-      eaten: activeDayData.eaten.carbs_g,
-      target: target.carbs_g,
-      color: t.carbs,
-      icon: 'nutrition' as const,
-    },
-    {
-      label: 'Fats',
-      eaten: activeDayData.eaten.fat_g,
-      target: target.fat_g,
-      color: t.fat,
-      icon: 'water' as const,
-    },
+    { label: 'Protein', eaten: activeDayData.eaten.protein_g, target: target.protein_g, icon: 'barbell-outline' as const },
+    { label: 'Carbs', eaten: activeDayData.eaten.carbs_g, target: target.carbs_g, icon: 'nutrition-outline' as const },
+    { label: 'Fat', eaten: activeDayData.eaten.fat_g, target: target.fat_g, icon: 'water-outline' as const },
   ];
-
-  const dayRadius = (DAY_RING - DAY_STROKE) / 2;
 
   const dockLeft: DockItem[] = [
     {
       key: 'home',
-      label: 'Home',
+      label: 'Today',
       focused: tab === 'home',
       renderIcon: (color, focused) => <Ionicons name={focused ? 'home' : 'home-outline'} size={21} color={color} />,
       onPress: () => {
@@ -281,7 +278,7 @@ export function TrackerDashboard({
       key: 'progress',
       label: 'Progress',
       focused: tab === 'progress',
-      renderIcon: (color, focused) => <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={20} color={color} />,
+      renderIcon: (color, focused) => <Ionicons name={focused ? 'trending-up' : 'trending-up-outline'} size={20} color={color} />,
       onPress: () => {
         tapSelection();
         setTab('progress');
@@ -295,17 +292,18 @@ export function TrackerDashboard({
       label: 'Meals',
       accessibilityLabel: 'Meal history',
       focused: false,
-      renderIcon: (color) => <Ionicons name="list-outline" size={21} color={color} />,
+      renderIcon: (color) => <Ionicons name="restaurant-outline" size={20} color={color} />,
       onPress: () => {
         tapSelection();
         router.push('/(app)/calorie-tracker/meal-history' as Href);
       },
     },
     {
-      key: 'settings',
-      label: 'Settings',
+      key: 'plan',
+      label: 'Plan',
+      accessibilityLabel: 'Plan settings',
       focused: false,
-      renderIcon: (color) => <Ionicons name="settings-outline" size={20} color={color} />,
+      renderIcon: (color) => <Ionicons name="options-outline" size={20} color={color} />,
       onPress: () => {
         tapSelection();
         onSettings();
@@ -313,91 +311,91 @@ export function TrackerDashboard({
     },
   ];
 
+  const visibleMeals = recentFirst(activeDayData.meals, activeDayData.isToday);
+
   return (
     <View style={styles.root}>
       {tab === 'progress' ? (
-        <TrackerProgress tokens={t} mealScans={mealScans} goalLabel={goalLabel} />
+        <TrackerProgress
+          tokens={t}
+          loggedDayKeys={loggedDayKeys}
+          mealScans={mealScans}
+          onBack={() => setTab('home')}
+        />
       ) : (
         <ScrollView
           style={{ flex: 1, backgroundColor: t.bg }}
           contentContainerStyle={[
             styles.page,
-            { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 110 },
+            { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: insets.bottom + 110 },
           ]}
           showsVerticalScrollIndicator={false}>
-          {/* Header: Back and title */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Back"
-                hitSlop={8}
-                onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
-                style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}>
-                <Ionicons name="chevron-back" size={20} color={t.ink} />
-              </Pressable>
-              <Text style={styles.brandTitle}>Calorie tracker</Text>
-            </View>
+          {/* App Header */}
+          <View style={styles.appHeader}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              hitSlop={8}
+              onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
+              style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
+              <Ionicons name="chevron-back" size={20} color={t.accent} />
+            </Pressable>
+            <Text style={styles.headerTitle}>Calorie tracker</Text>
+            <View style={styles.headerSpacer} />
           </View>
 
-          {/* 7-day circular weekday strip */}
+          {/* Today introduction */}
+          <View style={styles.intro}>
+            <Text style={styles.eyebrow}>{formatSelectedEyebrow(selectedKey)}</Text>
+            <Text style={styles.pageTitle}>{selectedDayTitle}</Text>
+            <Text style={styles.pageSubtitle}>A simple view of what you&apos;ve logged.</Text>
+          </View>
+
+          {/* 7-day weekday strip */}
           <View style={styles.weekRow}>
             {weekDays.map((wd) => {
               const selected = wd.key === selectedKey;
-              const done = loggedDayKeys.has(wd.key);
-              const ringColor = selected ? t.ink : done ? t.dayDone : t.ringTrack;
               return (
                 <Pressable
                   key={wd.key}
                   accessibilityRole="button"
-                  accessibilityLabel={`${wd.label} ${wd.dateNum}`}
+                  accessibilityLabel={`${wd.fullDay} ${wd.dateNum}`}
                   accessibilityState={{ selected }}
                   onPress={() => {
                     tapSelection();
                     setSelectedKey(wd.key);
                   }}
-                  style={({ pressed }) => [styles.dayPill, selected && styles.dayPillSelected, pressed && styles.pressed]}>
-                  <Text style={[styles.dayLabel, selected && styles.dayLabelSelected]}>{wd.label}</Text>
-                  <View style={styles.dayCircleWrap}>
-                    <Svg width={DAY_RING} height={DAY_RING}>
-                      <Circle
-                        cx={DAY_RING / 2}
-                        cy={DAY_RING / 2}
-                        r={dayRadius}
-                        stroke={ringColor}
-                        strokeWidth={selected ? 2.5 : DAY_STROKE}
-                        strokeDasharray={selected || done ? undefined : '3 3'}
-                        fill="none"
-                      />
-                    </Svg>
-                    <View style={styles.dayNumCenter} pointerEvents="none">
-                      <Text style={[styles.dayNum, selected && styles.dayNumSelected]}>{wd.dateNum}</Text>
-                    </View>
-                  </View>
+                  style={({ pressed }) => [
+                    styles.dayPill,
+                    selected && styles.dayPillSelected,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={[styles.dayLetter, selected && styles.dayTextSelected]}>{wd.letter}</Text>
+                  <Text style={[styles.dayNum, selected && styles.dayTextSelected]}>{wd.dateNum}</Text>
                 </Pressable>
               );
             })}
           </View>
 
-          {/* Hero Calories Card */}
+          {/* Mint Hero Calorie Card */}
           <View style={styles.heroCard}>
             <View style={styles.heroTextCol}>
-              <Text style={[styles.heroValue, over && { color: t.danger }]}>{Math.abs(round(left))}</Text>
-              <Text style={styles.heroLabel}>{over ? 'Calories over' : 'Calories left'}</Text>
+              <Text style={[styles.eyebrow, over && { color: t.danger }]}>
+                {over ? 'CALORIES OVER' : 'CALORIES LEFT'}
+              </Text>
+              <Text style={[styles.heroValue, over && { color: t.danger }]}>
+                {Math.abs(round(left)).toLocaleString()}
+              </Text>
               <Text style={styles.heroSub}>
-                {round(activeDayData.eaten.calories)} of {target.calories} kcal eaten
+                {round(activeDayData.eaten.calories).toLocaleString()} of {target.calories.toLocaleString()} kcal logged
               </Text>
             </View>
 
-            <RingProgress
-              size={HERO_RING}
-              strokeWidth={HERO_STROKE}
+            <HeroRing
               fraction={calFraction}
-              color={over ? t.danger : t.ink}
+              color={over ? t.danger : t.accent}
               trackColor={t.ringTrack}
-              icon="flame"
-              iconColor={over ? t.danger : t.ink}
-              iconSize={24}
+              iconColor={over ? t.danger : t.accent}
             />
           </View>
 
@@ -408,116 +406,90 @@ export function TrackerDashboard({
               const isOver = rem < 0;
               return (
                 <View key={m.label} style={styles.macroCard}>
-                  <View style={styles.macroTop}>
-                    <Text style={[styles.macroValue, isOver && { color: t.danger }]}>{Math.abs(round(rem))}g</Text>
-                    <Text style={styles.macroLabel} numberOfLines={1}>
-                      {m.label} {isOver ? 'over' : 'left'}
-                    </Text>
+                  <View style={styles.macroIconTile}>
+                    <Ionicons name={m.icon} size={17} color={isOver ? t.danger : t.accent} />
                   </View>
-                  <View style={styles.macroRingCenter}>
-                    <RingProgress
-                      size={MACRO_RING}
-                      strokeWidth={MACRO_STROKE}
-                      fraction={share(m.eaten, m.target)}
-                      color={isOver ? t.danger : m.color}
-                      trackColor={t.ringTrack}
-                      icon={m.icon}
-                      iconColor={isOver ? t.danger : m.color}
-                      iconSize={16}
-                    />
-                  </View>
+                  <Text style={[styles.macroValue, isOver && { color: t.danger }]}>{Math.abs(round1(rem))} g</Text>
+                  <Text style={styles.macroName}>{m.label}</Text>
+                  <Text style={styles.macroRemaining}>{isOver ? 'over' : 'remaining'}</Text>
                 </View>
               );
             })}
           </View>
 
-          {/* Suggestion Card */}
-          {activeDayData.isToday && day.suggestion ? (
-            <View style={styles.suggestionCard}>
-              <View style={styles.suggestionHeader}>
-                <Ionicons name="sparkles-outline" size={16} color={t.ink} />
-                <Text style={styles.suggestionTitle}>Suggestion</Text>
-              </View>
-              <Text style={styles.suggestionBody}>{day.suggestion}</Text>
-            </View>
-          ) : null}
-
-          {/* Recently uploaded / Today's meals */}
+          {/* Meals Today Section */}
           <View style={styles.mealsSection}>
             <View style={styles.mealsHeader}>
-              <Text style={styles.sectionTitle}>
-                {activeDayData.isToday ? 'Recently uploaded' : 'Meals logged'}
-              </Text>
+              <Text style={styles.sectionTitle}>{activeDayData.isToday ? 'Meals today' : 'Meals logged'}</Text>
               <Pressable
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => {
                   tapSelection();
                   router.push('/(app)/calorie-tracker/meal-history' as Href);
-                }}>
-                <Text style={styles.seeAllText}>See all</Text>
+                }}
+                style={styles.historyLink}>
+                <Text style={styles.historyText}>History</Text>
+                <Ionicons name="arrow-forward" size={14} color={t.accent} />
               </Pressable>
             </View>
 
-            {scanner.phase === 'working' && scanPhotoUri && activeDayData.isToday ? (
-              <View style={{ marginBottom: 12 }}>
-                <AnalyzingMealCard photoUri={scanPhotoUri} />
-              </View>
-            ) : null}
+            <View style={styles.mealsCard}>
+              {scanPhotoUri ? <AnalyzingMealCard photoUri={scanPhotoUri} /> : null}
 
-            {activeDayData.meals.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>
-                  {activeDayData.isToday
-                    ? 'No meals yet today. Tap + to scan your meal.'
-                    : 'No meals logged on this day.'}
-                </Text>
-              </View>
-            ) : (
-              recentFirst(activeDayData.meals, activeDayData.isToday).map((meal) => (
-                <Pressable
-                  key={meal.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${meal.dish_name}`}
-                  onPress={() => {
-                    tapSelection();
-                    router.push({ pathname: '/(app)/food-scan/[id]', params: { id: meal.id } } as Href);
-                  }}
-                  style={({ pressed }) => [styles.mealCard, pressed && styles.pressed]}>
-                  <MealThumbnail id={meal.id} hasPhoto={photoMap.get(meal.id) ?? false} tokens={t} />
-                  <View style={styles.mealBody}>
-                    <View style={styles.mealTopRow}>
-                      <Text style={styles.mealName} numberOfLines={1}>
+              {visibleMeals.length === 0 ? (
+                <View style={styles.emptyRow}>
+                  <View style={styles.mealIconTile}>
+                    <Ionicons name="restaurant-outline" size={20} color={t.accent} />
+                  </View>
+                  <View style={styles.mealTextCol}>
+                    <Text style={styles.mealTitle}>No meals logged yet</Text>
+                    <Text style={styles.mealSub}>
+                      {activeDayData.isToday ? 'Scan your first meal to get started.' : 'No meals logged on this day.'}
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                visibleMeals.map((meal, index) => (
+                  <Pressable
+                    key={meal.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${meal.dish_name}`}
+                    onPress={() => {
+                      tapSelection();
+                      router.push({ pathname: '/(app)/food-scan/[id]', params: { id: meal.id } } as Href);
+                    }}
+                    style={({ pressed }) => [
+                      styles.mealRow,
+                      index > 0 && styles.mealRowBorder,
+                      pressed && styles.pressed,
+                    ]}>
+                    <MealThumbnail id={meal.id} hasPhoto={photoMap.get(meal.id) ?? false} tokens={t} />
+                    <View style={styles.mealTextCol}>
+                      <Text style={styles.mealTitle} numberOfLines={1}>
                         {meal.dish_name}
                       </Text>
-                      <View style={styles.timeBadge}>
-                        <Text style={styles.timeText}>{formatTime(meal.created_at)}</Text>
-                      </View>
+                      <Text style={styles.mealSub}>
+                        {round(meal.calories)} kcal · {formatTime(meal.created_at)}
+                      </Text>
                     </View>
+                    <Ionicons name="chevron-forward" size={16} color={t.inkMuted} />
+                  </Pressable>
+                ))
+              )}
 
-                    <View style={styles.mealKcalRow}>
-                      <Ionicons name="flame" size={14} color={t.ink} />
-                      <Text style={styles.mealKcal}>{round(meal.calories)} calories</Text>
-                    </View>
-
-                    <View style={styles.mealMacrosRow}>
-                      <View style={styles.mealMacroItem}>
-                        <Ionicons name="barbell" size={12} color={t.protein} />
-                        <Text style={styles.mealMacroText}>{round(meal.protein_g)}g</Text>
-                      </View>
-                      <View style={styles.mealMacroItem}>
-                        <Ionicons name="nutrition" size={12} color={t.carbs} />
-                        <Text style={styles.mealMacroText}>{round(meal.carbs_g)}g</Text>
-                      </View>
-                      <View style={styles.mealMacroItem}>
-                        <Ionicons name="water" size={12} color={t.fat} />
-                        <Text style={styles.mealMacroText}>{round(meal.fat_g)}g</Text>
-                      </View>
-                    </View>
-                  </View>
-                </Pressable>
-              ))
-            )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Log a meal"
+                onPress={() => {
+                  tapConfirm();
+                  setScannerOpen(true);
+                }}
+                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
+                <Ionicons name="add" size={18} color={t.inkInverse} />
+                <Text style={styles.primaryBtnText}>Log a meal</Text>
+              </Pressable>
+            </View>
           </View>
 
           <Disclaimer />
@@ -528,23 +500,30 @@ export function TrackerDashboard({
         left={dockLeft}
         right={dockRight}
         activeIndex={tab === 'home' ? 0 : 1}
-        centerLabel="Scan a meal"
-        centerIcon={<Ionicons name="add" size={30} color={t.inkInverse} />}
+        centerLabel="Log a meal"
+        centerIcon={<Ionicons name="add" size={28} color={t.inkInverse} />}
         onCenterPress={() => {
           tapConfirm();
           setScannerOpen(true);
         }}
         bottomInset={insets.bottom}
         colors={{
-          accent: t.ink,
+          accent: t.accent,
           inactive: t.inkMuted,
-          fabBg: t.ink,
+          fabBg: t.accent,
           surface: t.card,
           border: t.border,
         }}
       />
 
-      {scannerOpen ? <TrackerScannerModal visible scanner={scanner} onSubmitted={setScanPhotoUri} onClose={() => setScannerOpen(false)} /> : null}
+      {scannerOpen ? (
+        <TrackerScannerModal
+          visible
+          scanner={scanner}
+          onSubmitted={setScanPhotoUri}
+          onClose={() => setScannerOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -556,103 +535,96 @@ function makeStyles(t: TrackerTokens) {
       backgroundColor: t.bg,
     },
     page: {
-      paddingHorizontal: 18,
-      gap: 14,
+      paddingHorizontal: 22,
+      gap: 16,
     },
-    header: {
+    appHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    headerLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    circleBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: t.card,
-      borderWidth: 1,
-      borderColor: t.border,
+    backTile: {
+      width: 36,
+      height: 36,
+      borderRadius: 11,
+      backgroundColor: t.mint,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    brandTitle: {
-      fontFamily: Font.bold,
-      fontSize: 23,
-      lineHeight: 28,
-      letterSpacing: -0.5,
+    headerTitle: {
+      fontFamily: Font.semibold,
+      fontSize: 17,
+      lineHeight: 23,
       color: t.ink,
+    },
+    headerSpacer: {
+      width: 36,
+    },
+    intro: {
+      gap: 4,
+    },
+    eyebrow: {
+      fontFamily: Font.bold,
+      fontSize: 11,
+      lineHeight: 15,
+      letterSpacing: 1,
+      color: t.accent,
+    },
+    pageTitle: {
+      fontFamily: Font.bold,
+      fontSize: 31,
+      lineHeight: 36,
+      letterSpacing: -0.9,
+      color: t.ink,
+    },
+    pageSubtitle: {
+      fontFamily: Font.regular,
+      fontSize: 14,
+      lineHeight: 19,
+      color: t.inkMuted,
     },
     weekRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 4,
+      gap: 5,
     },
     dayPill: {
       flex: 1,
       alignItems: 'center',
-      paddingVertical: 8,
-      borderRadius: 18,
-      gap: 5,
-    },
-    dayPillSelected: {
-      backgroundColor: t.card,
-      shadowColor: t.shadow,
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 2,
-    },
-    dayLabel: {
-      fontFamily: Font.medium,
-      fontSize: 11.5,
-      lineHeight: 15,
-      color: t.inkMuted,
-    },
-    dayLabelSelected: {
-      fontFamily: Font.semibold,
-      color: t.ink,
-    },
-    dayCircleWrap: {
-      width: DAY_RING,
-      height: DAY_RING,
-      alignItems: 'center',
       justifyContent: 'center',
-    },
-    dayNumCenter: {
-      ...StyleSheet.absoluteFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    dayNum: {
-      fontFamily: Font.medium,
-      fontSize: 13,
-      lineHeight: 17,
-      color: t.inkMuted,
-    },
-    dayNumSelected: {
-      fontFamily: Font.bold,
-      color: t.ink,
-    },
-    heroCard: {
+      paddingVertical: 7,
+      borderRadius: 12,
       backgroundColor: t.card,
-      borderRadius: 24,
       borderWidth: 1,
       borderColor: t.border,
-      paddingHorizontal: 20,
-      paddingVertical: 18,
+      gap: 4,
+    },
+    dayPillSelected: {
+      backgroundColor: t.accent,
+      borderColor: t.accent,
+    },
+    dayLetter: {
+      fontFamily: Font.medium,
+      fontSize: 10,
+      lineHeight: 14,
+      color: t.inkMuted,
+    },
+    dayNum: {
+      fontFamily: Font.semibold,
+      fontSize: 13,
+      lineHeight: 18,
+      color: t.ink,
+    },
+    dayTextSelected: {
+      color: t.inkInverse,
+    },
+    heroCard: {
+      backgroundColor: t.mint,
+      borderRadius: 20,
+      padding: 16,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      shadowColor: t.shadow,
-      shadowOpacity: 0.04,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 2,
+      gap: 12,
     },
     heroTextCol: {
       flex: 1,
@@ -660,90 +632,60 @@ function makeStyles(t: TrackerTokens) {
     },
     heroValue: {
       fontFamily: Font.bold,
-      fontSize: 40,
-      lineHeight: 46,
-      letterSpacing: -1,
+      fontSize: 43,
+      lineHeight: 49,
+      letterSpacing: -1.3,
       color: t.ink,
-    },
-    heroLabel: {
-      fontFamily: Font.medium,
-      fontSize: 14,
-      lineHeight: 19,
-      color: t.inkMuted,
     },
     heroSub: {
       fontFamily: Font.regular,
-      fontSize: 12,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       color: t.inkMuted,
-      marginTop: 4,
     },
     macroRow: {
       flexDirection: 'row',
-      gap: 10,
+      gap: 8,
     },
     macroCard: {
       flex: 1,
       backgroundColor: t.card,
-      borderRadius: 20,
+      borderRadius: 14,
       borderWidth: 1,
       borderColor: t.border,
-      padding: 13,
-      gap: 10,
-      shadowColor: t.shadow,
-      shadowOpacity: 0.03,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 1,
+      padding: 10,
+      gap: 4,
     },
-    macroTop: {
-      gap: 1,
+    macroIconTile: {
+      width: 29,
+      height: 29,
+      borderRadius: 9,
+      backgroundColor: t.mintBadge,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
     },
     macroValue: {
       fontFamily: Font.bold,
-      fontSize: 19,
-      lineHeight: 24,
-      letterSpacing: -0.4,
+      fontSize: 18,
+      lineHeight: 23,
+      letterSpacing: -0.3,
       color: t.ink,
     },
-    macroLabel: {
-      fontFamily: Font.regular,
-      fontSize: 11.5,
-      lineHeight: 15,
-      color: t.inkMuted,
-    },
-    macroRingCenter: {
-      alignItems: 'center',
-      paddingVertical: 2,
-    },
-    suggestionCard: {
-      backgroundColor: t.card,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: t.border,
-      padding: 14,
-      gap: 6,
-    },
-    suggestionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    suggestionTitle: {
-      fontFamily: Font.semibold,
-      fontSize: 14,
-      lineHeight: 19,
+    macroName: {
+      fontFamily: Font.medium,
+      fontSize: 12,
+      lineHeight: 16,
       color: t.ink,
     },
-    suggestionBody: {
+    macroRemaining: {
       fontFamily: Font.regular,
-      fontSize: 13.5,
-      lineHeight: 19,
+      fontSize: 11,
+      lineHeight: 14,
       color: t.inkMuted,
     },
     mealsSection: {
       gap: 10,
-      marginTop: 2,
     },
     mealsHeader: {
       flexDirection: 'row',
@@ -752,161 +694,86 @@ function makeStyles(t: TrackerTokens) {
     },
     sectionTitle: {
       fontFamily: Font.bold,
-      fontSize: 18,
-      lineHeight: 23,
+      fontSize: 19,
+      lineHeight: 24,
       letterSpacing: -0.3,
       color: t.ink,
     },
-    seeAllText: {
-      fontFamily: Font.medium,
-      fontSize: 13.5,
+    historyLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    historyText: {
+      fontFamily: Font.semibold,
+      fontSize: 13,
       lineHeight: 18,
-      color: t.inkMuted,
+      color: t.accent,
     },
-    emptyCard: {
+    mealsCard: {
       backgroundColor: t.card,
       borderRadius: 20,
       borderWidth: 1,
       borderColor: t.border,
-      padding: 18,
+      padding: 16,
+      gap: 14,
     },
-    emptyText: {
-      fontFamily: Font.regular,
-      fontSize: 13.5,
-      lineHeight: 19,
-      color: t.inkMuted,
-      textAlign: 'center',
-    },
-    mealCard: {
-      backgroundColor: t.card,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: t.border,
-      padding: 12,
+    emptyRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      shadowColor: t.shadow,
-      shadowOpacity: 0.03,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 1,
     },
-    mealBody: {
-      flex: 1,
-      gap: 4,
+    mealIconTile: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: t.mintBadge,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    mealTopRow: {
+    mealRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
+      gap: 12,
     },
-    mealName: {
+    mealRowBorder: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.border,
+      paddingTop: 12,
+    },
+    mealTextCol: {
       flex: 1,
+      gap: 2,
+    },
+    mealTitle: {
       fontFamily: Font.semibold,
       fontSize: 15,
       lineHeight: 20,
       color: t.ink,
     },
-    timeBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 999,
-      backgroundColor: t.surfaceSoft,
-    },
-    timeText: {
-      fontFamily: Font.medium,
-      fontSize: 11,
-      lineHeight: 14,
+    mealSub: {
+      fontFamily: Font.regular,
+      fontSize: 13,
+      lineHeight: 18,
       color: t.inkMuted,
     },
-    mealKcalRow: {
+    primaryBtn: {
+      height: 48,
+      borderRadius: 15,
+      backgroundColor: t.accent,
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    mealKcal: {
-      fontFamily: Font.bold,
-      fontSize: 14,
-      lineHeight: 19,
-      color: t.ink,
-    },
-    mealMacrosRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginTop: 1,
-    },
-    mealMacroItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    mealMacroText: {
-      fontFamily: Font.medium,
-      fontSize: 12,
-      lineHeight: 16,
-      color: t.inkMuted,
-    },
-    bottomBarWrap: {
-      position: 'absolute',
-      left: 18,
-      right: 18,
-      bottom: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    floatingNav: {
-      flex: 1,
-      height: 58,
-      borderRadius: 29,
-      backgroundColor: t.navBg,
-      borderWidth: 1,
-      borderColor: t.border,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      paddingHorizontal: 8,
-      shadowColor: t.shadow,
-      shadowOpacity: 0.08,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 4,
-    },
-    navItem: {
-      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 2,
-      paddingVertical: 6,
+      gap: 8,
     },
-    navLabel: {
-      fontFamily: Font.medium,
-      fontSize: 11,
-      lineHeight: 14,
-      color: t.inkMuted,
-    },
-    navLabelActive: {
+    primaryBtnText: {
       fontFamily: Font.semibold,
-      color: t.ink,
-    },
-    scanFab: {
-      width: 58,
-      height: 58,
-      borderRadius: 29,
-      backgroundColor: t.ink,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: t.shadow,
-      shadowOpacity: 0.16,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 5,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.inkInverse,
     },
     pressed: {
-      opacity: 0.8,
+      opacity: 0.78,
     },
   });
 }
