@@ -17,7 +17,7 @@ import { useAnswerJourneyInvite, useStartJourney } from '../model/use-social-act
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
 import { JourneyMap } from './journey-map';
-import { StepsCard } from './steps-card';
+import { useAskForStepPermission } from '../model/use-step-tracking';
 import { FeatureHelpButton } from './feature-help';
 
 const NO_MEMBERS: SocialJourneyMember[] = [];
@@ -29,6 +29,7 @@ const THEME_ICON: Record<string, keyof typeof Ionicons.glyphMap> = { plains: 'su
 // distance made from the steps the phone counts, never a position. This screen lists the invitations, the journeys the person is on, and starts a new one
 // from a bottom drawer of maps.
 export function JourneysScreen() {
+  useAskForStepPermission();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
   const p = usePalette();
@@ -94,7 +95,6 @@ export function JourneysScreen() {
             </Pressable>
           </View>
 
-          <StepsCard />
 
           {invites.data && invites.data.length > 0 ? (
             <View style={styles.block}>

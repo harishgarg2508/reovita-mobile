@@ -14,12 +14,13 @@ import { MOVE_HOME, socialPodHref } from '../model/routes';
 import { useAnswerPodInvite, useCreatePod } from '../model/use-social-actions';
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
-import { StepsCard } from './steps-card';
+import { useAskForStepPermission } from '../model/use-step-tracking';
 import { FeatureHelpButton } from './feature-help';
 
 // Accountability pods: small private groups with one weekly target for everyone and a shared streak (the weeks in a row in which every member
 // reached it). This screen lists the invitations waiting for an answer and the pods the person is in, and makes a new pod.
 export function PodsScreen() {
+  useAskForStepPermission();
   // Back at the top each time the screen is opened again.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTopOnFocus(scrollRef);
@@ -96,7 +97,6 @@ export function PodsScreen() {
             </Pressable>
           </View>
 
-          <StepsCard />
 
           {/* Invitations */}
           {invites.data && invites.data.length > 0 ? (
