@@ -3,60 +3,51 @@ import type { ResolvedScheme } from '@shared/ui/theme/theme-context';
 export interface TrackerTokens {
   bg: string;
   card: string;
+  mint: string;
+  mintBadge: string;
   surfaceSoft: string;
   border: string;
   ink: string;
   inkMuted: string;
   inkInverse: string;
+  accent: string;
+  accentSoft: string;
   ringTrack: string;
-  protein: string;
-  carbs: string;
-  fat: string;
-  streak: string;
-  streakSoft: string;
-  dayDone: string;
   danger: string;
   shadow: string;
-  navBg: string;
 }
 
 export const TRACKER_TOKENS: Record<ResolvedScheme, TrackerTokens> = {
   light: {
-    bg: '#F6F6F9',
+    bg: '#FFFFFF',
     card: '#FFFFFF',
-    surfaceSoft: '#EFEFF4',
-    border: '#EAE8F0',
+    mint: '#EEF8F2',
+    mintBadge: '#E6F5EC',
+    surfaceSoft: '#F4F3F8',
+    border: '#E8E6EF',
     ink: '#14121C',
-    inkMuted: '#6E6A7C',
+    inkMuted: '#6E6A82',
     inkInverse: '#FFFFFF',
+    accent: '#1F6F3F',
+    accentSoft: '#E6F5EC',
     ringTrack: '#ECEAEF',
-    protein: '#E0605A',
-    carbs: '#E09A55',
-    fat: '#5B8FDE',
-    streak: '#F27D26',
-    streakSoft: '#FFF3E6',
-    dayDone: '#2E9E5B',
-    danger: '#E34255',
+    danger: '#D6384B',
     shadow: '#14121C',
-    navBg: 'rgba(255, 255, 255, 0.96)',
   },
   dark: {
-    bg: '#0D0C12',
-    card: '#171622',
-    surfaceSoft: '#222031',
-    border: '#2A283C',
-    ink: '#F6F5FA',
-    inkMuted: '#A49FB8',
-    inkInverse: '#14121C',
-    ringTrack: '#2A283C',
-    protein: '#E8746E',
-    carbs: '#E8A866',
-    fat: '#6FA0EB',
-    streak: '#FB923C',
-    streakSoft: '#2D1F12',
-    dayDone: '#4ADE80',
-    danger: '#F25C6E',
+    bg: '#0B0A12',
+    card: '#16142A',
+    mint: '#12261B',
+    mintBadge: '#183626',
+    surfaceSoft: '#22203A',
+    border: '#2B2846',
+    ink: '#FFFFFF',
+    inkMuted: '#A9A3C8',
+    inkInverse: '#0B0A12',
+    accent: '#6FD08C',
+    accentSoft: '#183626',
+    ringTrack: '#2B2846',
+    danger: '#FB7185',
     shadow: '#000000',
-    navBg: 'rgba(23, 22, 34, 0.96)',
   },
 };

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useScrollToTopOnFocus } from '@shared/lib';
@@ -11,7 +11,8 @@ import { ConfirmDialog, ScatterOut } from '@shared/ui';
 import { useDeleteReport } from '@entities/report';
 import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
 
-import { downloadReportFile, downloadReportZip } from '../model/download-report-file';
+import { downloadReportFile, downloadReportZip, fetchReportFileUri } from '../model/download-report-file';
+import { PdfViewer } from './pdf-viewer';
 import { useRecords, type RecordItem } from '../model/use-records';
 
 // Records: every uploaded report, newest first. Each card shows the file, its status, the collection date,
@@ -65,6 +66,8 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
   const processed = statusTone(record.status);
   const [downloading, setDownloading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // The record scatters away after the person confirms; the delete is sent when the animation ends.
   const [scattering, setScattering] = useState(false);
@@ -78,6 +81,26 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
       return;
     }
     void runDownload(() => downloadReportFile(record.id, file.position, file.mime_type, fileNameFor(record.id, file.position, file.mime_type)));
+  }
+
+  // Opens the PDF inside the app. The details drawer calls this and closes first.
+  async function openViewer() {
+    if (!file) return;
+    setDownloading(true);
+    try {
+      const uri = await fetchReportFileUri(record.id, file.position, fileNameFor(record.id, file.position, file.mime_type));
+      // Web has no in-app viewer: the PDF opens in a new browser tab.
+      if (Platform.OS === 'web') {
+        window.open(uri, '_blank');
+        return;
+      }
+      setViewerUri(uri);
+      setViewerOpen(true);
+    } catch {
+      Alert.alert('Could not open the report', 'Try again.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   async function runDownload(task: () => Promise<void>) {
@@ -94,9 +117,9 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
   return (
     <ScatterOut active={scattering} onDone={() => remove.mutate(record.id)}>
     <View style={styles.card}>
-      {/* The eye opens the rest of the record in a swipe-down drawer. */}
+      {/* The three dots open the details drawer; a PDF opens in the app from there. */}
       <Pressable accessibilityRole="button" accessibilityLabel="Show the details of this record" onPress={() => setOpen(true)} hitSlop={8} style={styles.eyeBtn}>
-        <Ionicons name="eye-outline" size={21} color={p.accent} />
+        <Ionicons name="ellipsis-horizontal" size={21} color={p.accent} />
       </Pressable>
       <View style={styles.head}>
         <View style={styles.fileIcon}>
@@ -129,6 +152,16 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
       />
 
       {/* The rest of the record: its status, dates, lab, the results read from it, and the download. */}
+      <PdfViewer
+        visible={viewerOpen}
+        uri={viewerUri}
+        title="PDF report"
+        onClose={() => setViewerOpen(false)}
+        onDetails={() => {
+          setViewerOpen(false);
+          setOpen(true);
+        }}
+      />
       <BottomSheet visible={open} onClose={() => setOpen(false)}>
         <Text style={styles.sheetTitle}>{file ? (isPdf ? 'PDF report' : 'Image report') : 'Report'}</Text>
         <Text style={styles.meta}>{formatDate(record.created_at)}</Text>
@@ -173,6 +206,20 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
         </ScrollView>
 
         <View style={styles.buttonRow}>
+          {isPdf && file ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View this report"
+              onPress={() => {
+                // The drawer closes first, then the PDF opens in the app.
+                setOpen(false);
+                void openViewer();
+              }}
+              style={[styles.downloadWide, downloading && { opacity: 0.5 }]}>
+              {downloading ? <ActivityIndicator color={p.accent} /> : <Ionicons name="document-text-outline" size={18} color={p.accent} />}
+              <Text style={styles.detailsText}>View file</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Download the uploaded file"

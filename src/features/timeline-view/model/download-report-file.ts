@@ -40,3 +40,17 @@ async function saveAndShare(data: ArrayBuffer, fileName: string, mimeType: strin
 
   await Sharing.shareAsync(file.uri, { mimeType, UTI: mimeType === 'application/pdf' ? 'com.adobe.pdf' : undefined, dialogTitle: 'Save report' });
 }
+
+// The file as a local copy in the app cache, so the in-app PDF viewer can open it. Native only.
+export async function fetchReportFileUri(reportId: string, position: number, fileName: string): Promise<string> {
+  const { data } = await api.get<ArrayBuffer>(`/v1/health/reports/${reportId}/files/${position}`, { responseType: 'arraybuffer' });
+  // On web the bytes become a blob address the page can show in a frame.
+  if (Platform.OS === 'web') return URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+  const file = new File(Paths.cache, fileName);
+  if (file.exists) file.delete();
+  file.create({ overwrite: true });
+  const writer = file.writableStream().getWriter();
+  await writer.write(new Uint8Array(data));
+  await writer.close();
+  return file.uri;
+}

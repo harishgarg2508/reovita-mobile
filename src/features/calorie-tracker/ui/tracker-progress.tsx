@@ -3,7 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 
 import type { FoodScanView, MealScanResult } from '@entities/food-scan';
 import { useMeasurements } from '@entities/measurement';
@@ -14,13 +14,11 @@ import type { TrackerTokens } from './tracker.tokens';
 
 type RangeKey = '90d' | '6m' | '1y' | 'all';
 const RANGES: { key: RangeKey; label: string; days: number | null }[] = [
-  { key: '90d', label: '90 Days', days: 90 },
-  { key: '6m', label: '6 Months', days: 180 },
-  { key: '1y', label: '1 Year', days: 365 },
+  { key: '90d', label: '90 days', days: 90 },
+  { key: '6m', label: '6 months', days: 180 },
+  { key: '1y', label: '1 year', days: 365 },
   { key: 'all', label: 'All time', days: null },
 ];
-
-const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function toLocalDateKey(iso: string): string {
   const d = new Date(iso);
@@ -32,68 +30,62 @@ function toLocalDateKey(iso: string): string {
 
 export function TrackerProgress({
   tokens: t,
+  loggedDayKeys,
   mealScans,
-  goalLabel,
+  onBack,
 }: {
   tokens: TrackerTokens;
-  goalLabel: string | null;
+  streak?: number;
+  loggedDayKeys: Set<string>;
   mealScans: FoodScanView<MealScanResult>[];
+  onBack: () => void;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const weights = useMeasurements('weight_kg');
-  const [range, setRange] = useState<RangeKey>('90d');
+  const [rangeIndex, setRangeIndex] = useState(0);
   const [nowMs] = useState(() => Date.now());
   const styles = useMemo(() => makeStyles(t), [t]);
 
+  const activeRange = RANGES[rangeIndex];
   const weightList = useMemo(() => weights.data ?? [], [weights.data]);
   const latestWeight = weightList[0]?.value ?? null;
 
   // Filter weight readings by selected timeframe and sort oldest -> newest for chart plotting.
   const chartWeights = useMemo(() => {
-    const days = RANGES.find((r) => r.key === range)?.days ?? null;
+    const days = activeRange.days;
     const cutoff = days ? nowMs - days * 86_400_000 : 0;
     return [...weightList]
       .filter((w) => new Date(w.measured_at).getTime() >= cutoff)
       .sort((a, b) => new Date(a.measured_at).getTime() - new Date(b.measured_at).getTime());
-  }, [weightList, range, nowMs]);
+  }, [weightList, activeRange.days, nowMs]);
 
-  // Current week Mon–Sun keys for the weekly nutrition bar chart.
-  const weekDays = useMemo(() => {
+  // Weekly calories & active days for the current Mon–Sun week.
+  const weeklySummary = useMemo(() => {
     const now = new Date();
     const mondayOffset = (now.getDay() + 6) % 7;
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
-    return Array.from({ length: 7 }, (_, i) => {
+    const weekSet = new Set<string>();
+    for (let i = 0; i < 7; i++) {
       const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return { letter: WEEK_LETTERS[i], key };
-    });
-  }, []);
-
-  // Daily calories & macros for the current Mon–Sun week from meal scans.
-  const weeklyNutrition = useMemo(() => {
-    const byKey = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+      weekSet.add(toLocalDateKey(d.toISOString()));
+    }
+    let totalCal = 0;
+    const activeDays = new Set<string>();
     for (const scan of mealScans) {
       const key = toLocalDateKey(scan.created_at);
-      const cur = byKey.get(key) ?? { calories: 0, protein: 0, carbs: 0, fat: 0 };
-      cur.calories += scan.result.total.calories;
-      cur.protein += scan.result.total.protein_g * 4;
-      cur.carbs += scan.result.total.carbs_g * 4;
-      cur.fat += scan.result.total.fat_g * 9;
-      byKey.set(key, cur);
+      if (weekSet.has(key)) {
+        totalCal += scan.result.total.calories;
+        activeDays.add(key);
+      }
     }
-    const bars = weekDays.map((wd) => {
-      const entry = byKey.get(wd.key) ?? { calories: 0, protein: 0, carbs: 0, fat: 0 };
-      return { ...wd, ...entry };
-    });
-    const totalCal = Math.round(bars.reduce((sum, b) => sum + b.calories, 0));
-    const activeDays = bars.filter((b) => b.calories > 0).length;
-    const dailyAvg = activeDays > 0 ? Math.round(totalCal / activeDays) : 0;
-    const maxCal = Math.max(1, ...bars.map((b) => b.calories));
-    return { bars, totalCal, dailyAvg, maxCal };
-  }, [mealScans, weekDays]);
+    for (const key of loggedDayKeys) {
+      if (weekSet.has(key)) activeDays.add(key);
+    }
+    return { totalCal: Math.round(totalCal), daysCount: activeDays.size };
+  }, [mealScans, loggedDayKeys]);
 
-  // Weight polyline points (width 280, height 100).
+  // Weight polyline points (width 280, height 88).
   const weightPoints = useMemo(() => {
     if (chartWeights.length < 2) return null;
     const vals = chartWeights.map((w) => w.value);
@@ -101,8 +93,8 @@ export function TrackerProgress({
     const max = Math.max(...vals);
     const span = Math.max(1, max - min);
     const W = 280;
-    const H = 96;
-    const padY = 12;
+    const H = 88;
+    const padY = 10;
     const pts = chartWeights.map((w, idx) => {
       const x = (idx / (chartWeights.length - 1)) * (W - 16) + 8;
       const y = H - padY - ((w.value - min) / span) * (H - padY * 2);
@@ -119,69 +111,87 @@ export function TrackerProgress({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 110 }]}
+      contentContainerStyle={[
+        styles.page,
+        { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: insets.bottom + 110 },
+      ]}
       showsVerticalScrollIndicator={false}>
-      <Text style={styles.screenTitle}>Progress</Text>
-
-      <View style={styles.topRow}>
-        <View style={[styles.card, styles.fullCard]}>
-          <Text style={styles.cardMuted}>My Weight</Text>
-          <View style={styles.weightRow}>
-            <Text style={styles.bigNumber}>{latestWeight !== null ? `${latestWeight} kg` : 'Not logged'}</Text>
-            {goalLabel ? (
-              <View style={styles.goalBlock}>
-                <Text style={styles.goalLabel}>Goal</Text>
-                <Text style={styles.goalValue}>{goalLabel}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              tapSelection();
-              router.push('/(app)/measurements' as Href);
-            }}
-            style={({ pressed }) => [styles.darkPillBtn, pressed && styles.pressed]}>
-            <Text style={styles.darkPillText}>Log weight</Text>
-            <Ionicons name="arrow-forward" size={14} color={t.inkInverse} />
-          </Pressable>
-        </View>
+      {/* App Header */}
+      <View style={styles.appHeader}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to Today"
+          hitSlop={8}
+          onPress={() => {
+            tapSelection();
+            onBack();
+          }}
+          style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
+          <Ionicons name="chevron-back" size={20} color={t.accent} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Progress</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
+      {/* Intro */}
+      <View style={styles.intro}>
+        <Text style={styles.eyebrow}>PERSONAL TRENDS</Text>
+        <Text style={styles.pageTitle}>Progress</Text>
+        <Text style={styles.pageSubtitle}>Review your recorded weight and nutrition over time.</Text>
+      </View>
+
+      {/* Latest Weight Mint Hero Card */}
+      <View style={styles.mintCard}>
+        <View style={styles.weightTopRow}>
+          <View style={styles.weightCol}>
+            <Text style={styles.eyebrow}>LATEST WEIGHT</Text>
+            <Text style={styles.weightValue}>{latestWeight !== null ? `${latestWeight} kg` : 'Not logged'}</Text>
+          </View>
+          <View style={styles.scaleTile}>
+            <Ionicons name="speedometer-outline" size={20} color={t.accent} />
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            tapSelection();
+            router.push('/(app)/measurements' as Href);
+          }}
+          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
+          <Ionicons name="add" size={18} color={t.inkInverse} />
+          <Text style={styles.primaryBtnText}>Log weight</Text>
+        </Pressable>
+      </View>
+
+      {/* Weight Trend White Card */}
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <Text style={styles.sectionTitle}>Goal Progress</Text>
-          <Text style={styles.cardMuted}>{chartWeights.length} readings</Text>
-        </View>
-
-        <View style={styles.segmentRow}>
-          {RANGES.map((r) => {
-            const active = r.key === range;
-            return (
-              <Pressable
-                key={r.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  tapSelection();
-                  setRange(r.key);
-                }}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}>
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{r.label}</Text>
-              </Pressable>
-            );
-          })}
+          <Text style={styles.sectionTitle}>Weight trend</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change weight trend range"
+            onPress={() => {
+              tapSelection();
+              setRangeIndex((i) => (i + 1) % RANGES.length);
+            }}
+            style={styles.mintPill}>
+            <Text style={styles.mintPillText}>{activeRange.label}</Text>
+          </Pressable>
         </View>
 
         {weightPoints ? (
           <View style={styles.chartWrap}>
-            <Svg width="100%" height={106} viewBox="0 0 280 96">
-              <Polyline fill="none" stroke={t.ink} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={weightPoints.polyline} />
-              <Circle cx={weightPoints.last.x} cy={weightPoints.last.y} r={4.5} fill={t.ink} />
+            <Svg width="100%" height={94} viewBox="0 0 280 88">
+              <Line x1={0} y1={14} x2={280} y2={14} stroke={t.border} strokeWidth={1} strokeDasharray="4 4" />
+              <Line x1={0} y1={44} x2={280} y2={44} stroke={t.border} strokeWidth={1} strokeDasharray="4 4" />
+              <Line x1={0} y1={74} x2={280} y2={74} stroke={t.border} strokeWidth={1} strokeDasharray="4 4" />
+              <Polyline fill="none" stroke={t.accent} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" points={weightPoints.polyline} />
+              <Circle cx={weightPoints.last.x} cy={weightPoints.last.y} r={4.5} fill={t.accent} />
             </Svg>
             <View style={styles.chartAxisRow}>
-              <Text style={styles.cardMuted}>Low {weightPoints.min} kg</Text>
-              <Text style={styles.cardMuted}>High {weightPoints.max} kg</Text>
+              <Text style={styles.axisText}>Low {weightPoints.min} kg</Text>
+              <Text style={styles.axisText}>{chartWeights.length} readings</Text>
+              <Text style={styles.axisText}>High {weightPoints.max} kg</Text>
             </View>
           </View>
         ) : (
@@ -189,47 +199,20 @@ export function TrackerProgress({
         )}
       </View>
 
+      {/* Nutrition Summary Card */}
       <View style={styles.card}>
         <View style={styles.cardHeaderRow}>
-          <Text style={styles.sectionTitle}>Nutritions</Text>
-          <Text style={styles.cardMuted}>This week</Text>
-        </View>
-
-        <View style={styles.nutritionStatsRow}>
-          <View>
-            <Text style={styles.statValue}>{weeklyNutrition.totalCal.toLocaleString()}</Text>
-            <Text style={styles.cardMuted}>Total calories</Text>
-          </View>
-          <View style={styles.statRight}>
-            <Text style={styles.statValue}>{weeklyNutrition.dailyAvg.toLocaleString()}</Text>
-            <Text style={styles.cardMuted}>Daily avg.</Text>
+          <Text style={styles.sectionTitle}>Nutrition</Text>
+          <View style={styles.mintPill}>
+            <Text style={styles.mintPillText}>This week</Text>
           </View>
         </View>
 
-        <View style={styles.barChartWrap}>
-          {weeklyNutrition.bars.map((bar, idx) => {
-            const totalH = Math.max(4, Math.round((bar.calories / weeklyNutrition.maxCal) * 76));
-            const macroSum = Math.max(1, bar.protein + bar.carbs + bar.fat);
-            const pH = Math.round((bar.protein / macroSum) * totalH);
-            const cH = Math.round((bar.carbs / macroSum) * totalH);
-            const fH = Math.max(0, totalH - pH - cH);
-            return (
-              <View key={`${bar.key}-${idx}`} style={styles.barCol}>
-                <View style={styles.barTrack}>
-                  {bar.calories > 0 ? (
-                    <Svg width={14} height={76}>
-                      <Rect x={0} y={76 - totalH} width={14} height={fH} rx={3} fill={t.fat} />
-                      <Rect x={0} y={76 - pH - cH} width={14} height={cH} rx={3} fill={t.carbs} />
-                      <Rect x={0} y={76 - pH} width={14} height={pH} rx={3} fill={t.protein} />
-                    </Svg>
-                  ) : (
-                    <View style={styles.barEmpty} />
-                  )}
-                </View>
-                <Text style={styles.weekDotLetter}>{bar.letter}</Text>
-              </View>
-            );
-          })}
+        <View style={styles.nutritionRow}>
+          <Text style={styles.nutritionValue}>{weeklySummary.totalCal.toLocaleString()} kcal logged</Text>
+          <Text style={styles.axisText}>
+            {weeklySummary.daysCount} {weeklySummary.daysCount === 1 ? 'day' : 'days'} logged
+          </Text>
         </View>
       </View>
     </ScrollView>
@@ -239,92 +222,106 @@ export function TrackerProgress({
 function makeStyles(t: TrackerTokens) {
   return StyleSheet.create({
     page: {
-      paddingHorizontal: 18,
-      gap: 14,
+      paddingHorizontal: 22,
+      gap: 16,
     },
-    screenTitle: {
-      fontFamily: Font.bold,
-      fontSize: 28,
-      lineHeight: 34,
-      letterSpacing: -0.6,
+    appHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    backTile: {
+      width: 36,
+      height: 36,
+      borderRadius: 11,
+      backgroundColor: t.mint,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      fontFamily: Font.semibold,
+      fontSize: 17,
+      lineHeight: 23,
       color: t.ink,
     },
-    topRow: {
-      flexDirection: 'row',
+    headerSpacer: {
+      width: 36,
+    },
+    intro: {
+      gap: 5,
+    },
+    eyebrow: {
+      fontFamily: Font.bold,
+      fontSize: 11,
+      lineHeight: 15,
+      letterSpacing: 1,
+      color: t.accent,
+    },
+    pageTitle: {
+      fontFamily: Font.bold,
+      fontSize: 31,
+      lineHeight: 36,
+      letterSpacing: -0.9,
+      color: t.ink,
+    },
+    pageSubtitle: {
+      fontFamily: Font.regular,
+      fontSize: 14,
+      lineHeight: 19,
+      color: t.inkMuted,
+    },
+    mintCard: {
+      backgroundColor: t.mint,
+      borderRadius: 20,
+      padding: 16,
       gap: 12,
+    },
+    weightTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    weightCol: {
+      flex: 1,
+      gap: 3,
+    },
+    weightValue: {
+      fontFamily: Font.bold,
+      fontSize: 33,
+      lineHeight: 38,
+      letterSpacing: -0.9,
+      color: t.ink,
+    },
+    scaleTile: {
+      width: 46,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: t.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    primaryBtn: {
+      height: 48,
+      borderRadius: 15,
+      backgroundColor: t.accent,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    primaryBtnText: {
+      fontFamily: Font.semibold,
+      fontSize: 15,
+      lineHeight: 20,
+      color: t.inkInverse,
     },
     card: {
       backgroundColor: t.card,
-      borderRadius: 22,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: t.border,
       padding: 16,
       gap: 10,
-      shadowColor: t.shadow,
-      shadowOpacity: 0.04,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 2,
-    },
-    weightRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      justifyContent: 'space-between',
-    },
-    goalBlock: {
-      alignItems: 'flex-end',
-    },
-    goalLabel: {
-      fontFamily: Font.regular,
-      fontSize: 12.5,
-      lineHeight: 16,
-      color: t.inkMuted,
-    },
-    goalValue: {
-      fontFamily: Font.semibold,
-      fontSize: 14,
-      lineHeight: 18,
-      color: t.ink,
-    },
-    fullCard: {
-      flex: 1,
-      justifyContent: 'space-between',
-    },
-    cardMuted: {
-      fontFamily: Font.regular,
-      fontSize: 12.5,
-      lineHeight: 17,
-      color: t.inkMuted,
-    },
-    bigNumber: {
-      fontFamily: Font.bold,
-      fontSize: 22,
-      lineHeight: 28,
-      letterSpacing: -0.4,
-      color: t.ink,
-    },
-    darkPillBtn: {
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: t.ink,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      marginTop: 4,
-    },
-    darkPillText: {
-      fontFamily: Font.semibold,
-      fontSize: 12.5,
-      lineHeight: 16,
-      color: t.inkInverse,
-    },
-    weekDotLetter: {
-      fontFamily: Font.medium,
-      fontSize: 11,
-      lineHeight: 14,
-      color: t.inkMuted,
     },
     cardHeaderRow: {
       flexDirection: 'row',
@@ -337,83 +334,51 @@ function makeStyles(t: TrackerTokens) {
       lineHeight: 22,
       color: t.ink,
     },
-    segmentRow: {
-      flexDirection: 'row',
-      backgroundColor: t.surfaceSoft,
-      borderRadius: 14,
-      padding: 3,
-      gap: 2,
+    mintPill: {
+      backgroundColor: t.mintBadge,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
     },
-    segmentBtn: {
-      flex: 1,
-      paddingVertical: 6,
-      borderRadius: 11,
-      alignItems: 'center',
-    },
-    segmentBtnActive: {
-      backgroundColor: t.card,
-    },
-    segmentText: {
-      fontFamily: Font.medium,
+    mintPillText: {
+      fontFamily: Font.semibold,
       fontSize: 12,
       lineHeight: 16,
-      color: t.inkMuted,
-    },
-    segmentTextActive: {
-      fontFamily: Font.semibold,
-      color: t.ink,
+      color: t.accent,
     },
     chartWrap: {
-      gap: 6,
+      gap: 8,
       paddingTop: 4,
     },
     chartAxisRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
     },
+    axisText: {
+      fontFamily: Font.regular,
+      fontSize: 12.5,
+      lineHeight: 17,
+      color: t.inkMuted,
+    },
     emptyText: {
       fontFamily: Font.regular,
       fontSize: 13.5,
-      lineHeight: 20,
+      lineHeight: 19,
       color: t.inkMuted,
-      paddingVertical: 12,
+      paddingVertical: 10,
     },
-    nutritionStatsRow: {
+    nutritionRow: {
       flexDirection: 'row',
+      alignItems: 'baseline',
       justifyContent: 'space-between',
-      alignItems: 'flex-end',
+      gap: 8,
     },
-    statRight: {
-      alignItems: 'flex-end',
-    },
-    statValue: {
+    nutritionValue: {
       fontFamily: Font.bold,
-      fontSize: 22,
-      lineHeight: 27,
+      fontSize: 21,
+      lineHeight: 26,
       letterSpacing: -0.4,
-      color: t.ink,
-    },
-    barChartWrap: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      justifyContent: 'space-between',
-      paddingTop: 8,
-      paddingHorizontal: 6,
-    },
-    barCol: {
-      alignItems: 'center',
-      gap: 6,
-    },
-    barTrack: {
-      height: 76,
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-    },
-    barEmpty: {
-      width: 14,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: t.surfaceSoft,
+      color: t.accent,
     },
     pressed: {
       opacity: 0.78,

@@ -2,7 +2,8 @@
   import { useQueryClient } from '@tanstack/react-query';
   import { useFocusEffect, useRouter } from 'expo-router';
   import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-  import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+  import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+  import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
   import { queryKeys } from '@shared/api';
@@ -19,6 +20,7 @@
   import { ProgressBar } from '@shared/ui/progress-bar';
   import { Skeleton } from '@shared/ui/skeleton';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { StackIn } from '@shared/ui/stack-in';
   import { Gap, Rule, Type, useResolvedScheme } from '@shared/ui/theme';
   import { PremiumBadge, useSubscription } from '@entities/subscription';
 
@@ -346,7 +348,7 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
         contentContainerStyle={[
           styles.container,
           // Offline, the banner above already sits below the status bar, so the header starts right under it.
-          { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 110 },
+          { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 16) + 84 },
         ]}>
         <PullIndicator pull={pullRefresh.pull} busy={pullRefresh.busy} />
         {banner}
@@ -488,7 +490,6 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
           </View>
 
           <View style={designStyles.overviewSection}>
-            <Text style={[designStyles.sectionHeading, { color: p.text }]}>Health overview</Text>
             <View style={designStyles.overviewRow}>
             {PART_CARDS.map((part) => {
               const score = data?.health_score_parts?.[part.key] ?? null;
@@ -527,6 +528,8 @@ import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
           </View>
           </>
         )}
+
+        <DashboardFooter p={p} scheme={scheme} />
 
         <Modal visible={scoreInfoOpen} animationType="fade" transparent onRequestClose={() => setScoreInfoOpen(false)}>
           <Pressable style={styles.infoBackdrop} onPress={() => setScoreInfoOpen(false)}>
@@ -590,13 +593,13 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const router = useRouter();
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
   const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
-  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void) => (
-    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
+  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false) => (
+    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
         <Ionicons name={icon} size={20} color={tileIcon} />
       </View>
       <View style={designStyles.flex}>
-        <Text style={[designStyles.tileTitle, { color: p.text }]}>{title}</Text>
+        <Text style={[designStyles.tileTitle, { color: p.text }, tall ? { fontSize: 17 } : null]}>{title}</Text>
         {subtitle ? <Text style={[Type.small, { color: p.muted }]}>{subtitle}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={18} color={p.muted} />
@@ -631,7 +634,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           {row('Vitals', null, 'pulse-outline', () => router.push('/(app)/measurements'))}
         </View>
       </View>
-      {familyView || offline ? null : row('Calorie tracker', 'Plan, log and track calories', 'flame-outline', () => router.push((locked ? '/(app)/subscription' : '/(app)/calorie-tracker') as never))}
+      {familyView || offline ? null : row('Calorie tracker', null, 'flame-outline', () => router.push((locked ? '/(app)/subscription' : '/(app)/calorie-tracker') as never), true)}
     </View>
   );
 }
@@ -640,6 +643,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, reportsCount }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean; openPremium: (route: string) => void; reportsCount: number }) {
     const router = useRouter();
     return (
+      <StackIn>
       <>
               <View style={styles.groupFlat}>
               <BmiToolCard p={p} scheme={scheme} />
@@ -703,6 +707,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
 
         </View>
       </>
+      </StackIn>
     );
   }
 
@@ -979,4 +984,73 @@ const designStyles = StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 8 },
   tileIcon: { width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontSize: 13, fontWeight: '600' },
+});
+
+function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
+  const markRgb = scheme === 'dark' ? '#FFFFFF' : '#14121C';
+  const { width: windowWidth } = useWindowDimensions();
+  const [wrapWidth, setWrapWidth] = useState(Math.max(240, windowWidth - 44));
+  const activeWidth = wrapWidth > 0 ? wrapWidth : Math.max(240, windowWidth - 44);
+  const svgHeight = Math.max(44, Math.round(activeWidth * (70 / 400)));
+  const markFont = Platform.select({
+    ios: 'System',
+    android: 'sans-serif',
+    default: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  });
+
+  return (
+    <View style={[footerStyles.footer, { borderTopColor: p.border }]}>
+      <Text style={[footerStyles.legal, { color: p.muted }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
+      <Text style={[footerStyles.legal, { color: p.muted }]}>
+        Reovita helps you understand your health information. It does not provide medical diagnosis or replace advice from your doctor.
+      </Text>
+      <View
+        style={[footerStyles.markWrap, { height: svgHeight }]}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && Math.abs(w - wrapWidth) > 1) setWrapWidth(w);
+        }}>
+        <Svg width={activeWidth} height={svgHeight} viewBox="0 0 400 70">
+          <Defs>
+            <LinearGradient id="reovitaFade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.13' : '0.09'} />
+              <Stop offset="0.55" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.07' : '0.045'} />
+              <Stop offset="1" stopColor={markRgb} stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <SvgText
+            x="200"
+            y="74"
+            textAnchor="middle"
+            fontFamily={markFont}
+            fontSize="94"
+            fontWeight="800"
+            letterSpacing="-3"
+            fill="url(#reovitaFade)">
+            Reovita
+          </SvgText>
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
+const footerStyles = StyleSheet.create({
+  footer: {
+    marginTop: 0,
+    paddingTop: 22,
+    paddingBottom: 0,
+    borderTopWidth: 1,
+    gap: 12,
+  },
+  legal: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  markWrap: {
+    marginTop: 8,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
 });

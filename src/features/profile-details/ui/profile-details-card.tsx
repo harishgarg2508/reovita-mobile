@@ -65,7 +65,7 @@ export function ProfileDetailsCard() {
       <Section
         step={2}
         icon="medkit-outline"
-        title="Health log"
+        title="Medical history"
         query={history}
         rows={() => historyRows(history.data ?? {})}
         emptyText="You have not added your health log yet."

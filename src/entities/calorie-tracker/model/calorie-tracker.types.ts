@@ -6,7 +6,7 @@ export type DietFocus = 'eat_healthier' | 'more_energy' | 'stay_consistent' | 'f
 export interface DietaryPlanInput {
   goal: DietaryGoal;
   diet_type: DietType;
-  focus: DietFocus;
+  focus?: DietFocus;
 }
 
 // The answers the current plan was made from. focus is null for plans made before it was saved.
