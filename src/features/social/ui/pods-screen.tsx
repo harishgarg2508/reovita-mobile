@@ -14,7 +14,6 @@ import { MOVE_HOME, socialPodHref } from '../model/routes';
 import { useAnswerPodInvite, useCreatePod } from '../model/use-social-actions';
 import { MoveJoinPanel } from './move-join-panel';
 import { useMoveAccess } from '../model/use-move';
-import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 import { FeatureHelpButton } from './feature-help';
 
@@ -54,18 +53,16 @@ export function PodsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
+      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
-        <View style={styles.iconBtn} />
       </View>
       <View style={[styles.heading, styles.headingRow]}>
         <Text numberOfLines={2} style={[SOCIAL_TYPE.display, { color: p.text, flexShrink: 1 }]}>Pods</Text>
         <FeatureHelpButton topic="pods" />
       </View>
 
-      <StepsBanner />
 
       {me.needsJoin ? (
         <View style={styles.gutter}>
@@ -170,7 +167,9 @@ export function PodsScreen() {
             {pods.isError ? <Text style={[styles.note, { color: p.muted }]}>Could not load your pods. Try again in a moment.</Text> : null}
             {pods.data?.length === 0 ? (
               <View style={[styles.emptyBox, { backgroundColor: p.card, borderColor: p.border }]}>
-                <Ionicons name="shield-outline" size={28} color={p.muted} />
+                <View style={[styles.emptyIconCircle, { backgroundColor: p.accentSoft }]}>
+                  <Ionicons name="shield-outline" size={20} color={p.accent} />
+                </View>
                 <Text style={[styles.emptyTitle, { color: p.text }]}>No pods yet</Text>
                 <Text style={[styles.emptySubtitle, { color: p.muted }]}>Create an accountability squad and invite up to 4 friends.</Text>
               </View>
@@ -295,21 +294,21 @@ export function PodsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  backBtn: { width: 28, height: 32, alignItems: 'flex-start', justifyContent: 'center' },
+  heading: { paddingHorizontal: SOCIAL_SPACE.edge, paddingBottom: 10 },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   spacer: { width: 40, height: 40 },
   title: { fontSize: 18, fontWeight: '800' },
   gutter: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  body: { paddingHorizontal: 16, paddingTop: 8, gap: 18 },
-  heroCard: { gap: 14, paddingBottom: 4 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroIconBox: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  body: { paddingHorizontal: 16, paddingTop: 4, gap: 14 },
+  heroCard: { gap: 12, paddingBottom: 4 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroIconBox: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   heroText: { flex: 1, minWidth: 0, gap: 2 },
-  heroTitle: { fontSize: 15, fontWeight: '800' },
-  heroBody: { fontSize: 12.5, lineHeight: 17 },
+  heroTitle: { fontSize: 14, fontWeight: '700' },
+  heroBody: { fontSize: 12, lineHeight: 17 },
   block: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
@@ -317,7 +316,8 @@ const styles = StyleSheet.create({
   badgePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
   badgePillText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
   note: { fontSize: 13, textAlign: 'center', marginVertical: 8 },
-  emptyBox: { borderWidth: 1, borderRadius: 18, padding: 24, alignItems: 'center', gap: 6, marginVertical: 4 },
+  emptyBox: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 18, alignItems: 'center', gap: 6, marginVertical: 4 },
+  emptyIconCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   emptyTitle: { fontSize: 15, fontWeight: '800', marginTop: 2 },
   emptySubtitle: { fontSize: 13, textAlign: 'center' },
   card: { borderBottomWidth: SOCIAL_RULE, paddingVertical: 16, gap: 12 },
@@ -345,6 +345,6 @@ const styles = StyleSheet.create({
   stepperContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepper: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   goalValue: { width: 22, textAlign: 'center', fontSize: 17, fontWeight: '800' },
-  newPod: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, borderWidth: 1.5 },
-  newPodText: { fontSize: 15, fontWeight: '800' },
+  newPod: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 12, borderWidth: 1.5 },
+  newPodText: { fontSize: 13.5, fontWeight: '700' },
 });

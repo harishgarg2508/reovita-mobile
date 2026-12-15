@@ -478,17 +478,19 @@ export function TrackerDashboard({
                 ))
               )}
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Log a meal"
-                onPress={() => {
-                  tapConfirm();
-                  setScannerOpen(true);
-                }}
-                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
-                <Ionicons name="add" size={18} color={t.inkInverse} />
-                <Text style={styles.primaryBtnText}>Log a meal</Text>
-              </Pressable>
+              {visibleMeals.length === 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Log a meal"
+                  onPress={() => {
+                    tapConfirm();
+                    setScannerOpen(true);
+                  }}
+                  style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
+                  <Ionicons name="add" size={18} color={t.inkInverse} />
+                  <Text style={styles.primaryBtnText}>Log a meal</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 

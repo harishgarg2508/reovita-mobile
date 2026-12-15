@@ -16,7 +16,6 @@ import { HelpSheet, type HelpKey } from './feature-help';
 import { MoveJoinPanel } from './move-join-panel';
 // Room under the list for the bottom tabs.
 const SOCIAL_DOCK_SPACE = 96;
-import { StepsBanner } from './steps-banner';
 import { StepsCard } from './steps-card';
 
 const HABIT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -86,14 +85,12 @@ export function MoveScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
+      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}
-          onPress={() => goBackOr(router, '/dashboard')} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
+          onPress={() => goBackOr(router, '/dashboard')} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
       </View>
-
-      <StepsBanner />
 
       {me.needsJoin && me.data ? (
         <View style={styles.gutter}>
@@ -108,21 +105,23 @@ export function MoveScreen() {
             </Pressable>
           </View>
 
-          {/* Today: the streak as the figure, the habits as marks, one action */}
-          <View style={styles.today}>
-            <View style={styles.figureRow}>
-              <Ionicons name="flame" size={30} color={streak > 0 ? '#E8762B' : p.muted} />
-              <Text style={[SOCIAL_TYPE.figure, { color: p.text }]}>{streak}</Text>
-              <Text style={[SOCIAL_TYPE.body, { color: p.muted }]}>day streak</Text>
-            </View>
-            <Text style={[SOCIAL_TYPE.body, { color: p.muted }]}>
-              {completed.length} of {SOCIAL_TOPICS.length} habits checked in today
-            </Text>
-            <Text style={[SOCIAL_TYPE.small, { color: p.muted }]}>Your streak counts calendar days, India time. Check in before midnight to keep it.</Text>
-            <View style={styles.marks}>
-              {SOCIAL_TOPICS.map((t) => (
-                <View key={t.value} style={[styles.mark, { backgroundColor: completed.includes(t.value) ? p.accent : p.border }]} />
-              ))}
+          {/* Today: soft-tinted streak summary card + check-in button */}
+          <View style={styles.todayWrap}>
+            <View style={[styles.streakCard, { backgroundColor: p.accentSoft }]}>
+              <View style={styles.figureRow}>
+                <Ionicons name="flame" size={24} color={streak > 0 ? '#E8762B' : p.accent} />
+                <Text style={[SOCIAL_TYPE.figure, { color: p.text }]}>{streak}</Text>
+                <Text style={[SOCIAL_TYPE.body, { color: p.muted }]}>day streak</Text>
+              </View>
+              <Text style={[styles.habitsCount, { color: p.text }]}>
+                {completed.length} of {SOCIAL_TOPICS.length} habits checked in today
+              </Text>
+              <Text style={[SOCIAL_TYPE.small, { color: p.muted }]}>Your streak counts calendar days, India time. Check in before midnight to keep it.</Text>
+              <View style={styles.marks}>
+                {SOCIAL_TOPICS.map((t) => (
+                  <View key={t.value} style={[styles.mark, { backgroundColor: completed.includes(t.value) ? p.accent : p.border }]} />
+                ))}
+              </View>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -131,7 +130,7 @@ export function MoveScreen() {
                 tapSelection();
                 setHabitsOpen(true);
               }}
-              style={[styles.primary, { backgroundColor: p.accent }]}>
+              style={({ pressed }) => [styles.primary, { backgroundColor: p.accent }, pressed && { opacity: 0.88 }]}>
               <Text style={[SOCIAL_TYPE.bodyStrong, { color: '#FFFFFF' }]}>Check in today</Text>
             </Pressable>
           </View>
@@ -250,19 +249,20 @@ const styles = StyleSheet.create({
   habitSpinner: { width: 15, height: 15, transform: [{ scale: 0.7 }] },
   info: { padding: 2 },
   screen: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 0 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
+  backBtn: { width: 28, height: 32, alignItems: 'flex-start', justifyContent: 'center' },
   gutter: { flex: 1, paddingHorizontal: SOCIAL_SPACE.edge, paddingTop: SOCIAL_SPACE.inner },
-  body: { paddingHorizontal: SOCIAL_SPACE.edge, gap: SOCIAL_SPACE.group },
-  // The body puts 24 between its parts; the heading and today belong together, so the heading pulls the streak up to 8 below it.
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: -(SOCIAL_SPACE.group - 8) },
-  today: { gap: SOCIAL_SPACE.inner },
+  body: { paddingHorizontal: SOCIAL_SPACE.edge, gap: 16 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  todayWrap: { gap: 10 },
+  streakCard: { borderRadius: 16, padding: 14, gap: 8 },
+  habitsCount: { fontSize: 13, fontWeight: '700' },
   figureRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  marks: { flexDirection: 'row', gap: 6 },
-  mark: { flex: 1, height: 6, borderRadius: 3 },
-  primary: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  marks: { flexDirection: 'row', gap: 4, marginTop: 2 },
+  mark: { flex: 1, height: 4, borderRadius: 2 },
+  primary: { height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   list: { borderTopWidth: SOCIAL_RULE },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 18, borderBottomWidth: SOCIAL_RULE },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: SOCIAL_RULE },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   drawerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   drawerClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },

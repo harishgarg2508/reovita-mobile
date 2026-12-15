@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -70,6 +70,15 @@ export function ScanScreen() {
   };
   const toDashboard = () => router.replace('/(app)/(tabs)/dashboard');
   const onHeaderBack = () => (phase.kind === 'scanning' ? toDashboard() : resetToScan());
+
+  // The camera runs only while this screen is in focus. Leaving the screen (even when it stays mounted under another route) unmounts the camera, so it is released.
+  const [cameraLive, setCameraLive] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setCameraLive(true);
+      return () => setCameraLive(false);
+    }, []),
+  );
 
   // Opens one medical history file of the approved subject. Shows an alert if the download fails.
   async function viewFile(requestId: string, file: AccessFile) {
@@ -506,15 +515,17 @@ export function ScanScreen() {
 
   return (
     <View style={styles.cameraScreen}>
-      <CameraView
-        facing="back"
-        style={StyleSheet.absoluteFill}
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        // The first code found is held: the overlay locks on it and scatters, and only then is access asked for.
-        onBarcodeScanned={({ data }) => {
-          if (captured === null && !busy.current) setCaptured(data);
-        }}
-      />
+      {cameraLive ? (
+        <CameraView
+          facing="back"
+          style={StyleSheet.absoluteFill}
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          // The first code found is held: the overlay locks on it and scatters, and only then is access asked for.
+          onBarcodeScanned={({ data }) => {
+            if (captured === null && !busy.current) setCaptured(data);
+          }}
+        />
+      ) : null}
       <QrScanOverlay
         locked={captured !== null}
         onFinished={() => {
