@@ -191,6 +191,14 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
         <ProfileMenuButton
           p={p}
           styles={styles}
+          icon="chatbubble-ellipses-outline"
+          title="Ask AI"
+          subtitle="Offline questions on this phone"
+          onPress={() => router.push('/(app)/ask-ai' as never)}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
           icon="hardware-chip-outline"
           title="AI Models"
           subtitle="Download models to this phone"

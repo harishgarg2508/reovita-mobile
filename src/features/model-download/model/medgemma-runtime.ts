@@ -14,7 +14,7 @@ const MAX_ANSWER_TOKENS = 400;
 
 type LlamaContext = {
   completion: (params: {
-    messages: { role: 'system' | 'user'; content: string }[];
+    messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
     n_predict: number;
     temperature: number;
   }) => Promise<{ text: string }>;
@@ -52,13 +52,13 @@ async function loadMedGemma(): Promise<LlamaContext> {
   return loading;
 }
 
-export async function askMedGemma(question: string): Promise<string> {
+export type ChatTurn = { role: 'user' | 'assistant'; content: string };
+
+// Answers the last question in the chat. Earlier turns are sent too, so follow-up questions have context.
+export async function askMedGemma(history: ChatTurn[]): Promise<string> {
   const ctx = await loadMedGemma();
   const result = await ctx.completion({
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: question },
-    ],
+    messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
     n_predict: MAX_ANSWER_TOKENS,
     temperature: 0.3,
   });

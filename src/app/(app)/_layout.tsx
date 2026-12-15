@@ -116,6 +116,7 @@ export default function AppLayout() {
       {/* View-only screens for a family member's health (lifestyle, conditions, reports). */}
       <Drawer.Screen name="health-view/[part]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="medical-history-entry" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="ask-ai" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="subscription" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="meal-scan" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="calorie-tracker" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
