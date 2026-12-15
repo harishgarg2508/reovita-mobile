@@ -2,8 +2,8 @@
   import { useQueryClient } from '@tanstack/react-query';
   import { useFocusEffect, useRouter } from 'expo-router';
   import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-  import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
+import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
   import { queryKeys } from '@shared/api';
@@ -531,7 +531,7 @@ import { StackIn } from '@shared/ui/stack-in';
           </>
         )}
 
-        <DashboardFooter bg={p.bg} />
+        <DashboardFooter p={p} scheme={scheme} />
 
         <Modal visible={scoreInfoOpen} animationType="fade" transparent onRequestClose={() => setScoreInfoOpen(false)}>
           <Pressable style={styles.infoBackdrop} onPress={() => setScoreInfoOpen(false)}>
@@ -671,6 +671,28 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 subtitle="Visits, medicines and reports"
                 onPress={() => router.push('/(app)/medical-history')}
               />
+              {familyView || offline ? null : (
+                <ToolCard
+                  p={p}
+                  icon="barbell-outline"
+                  iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'}
+                  iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
+                  title="Fit me"
+                  subtitle="Workouts and training plans"
+                  onPress={() => router.push('/(app)/fit-me' as never)}
+                />
+              )}
+              {offline ? null : (
+                <ToolCard
+                  p={p}
+                  icon="medkit-outline"
+                  iconBg={scheme === 'dark' ? '#2A200B' : '#FEF3C7'}
+                  iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
+                  title="Medication check"
+                  subtitle="Check your medicines for interactions"
+                  onPress={() => router.push('/(app)/medication-interactions' as never)}
+                />
+              )}
 
               {offline ? (
                 <Text style={[styles.cardText, { color: p.muted }]}>Move, scans and recent reports need a connection. They return when you are online.</Text>
@@ -1010,46 +1032,73 @@ const designStyles = StyleSheet.create({
 });
 
 // The CSS monospace stack (ui-monospace, Menlo, Consolas, ...) as the platform's own monospace font: React Native takes one family name.
-const FOOTER_MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 // Ink footer from the Reovita website: the wordmark, three link columns and the legal lines. The colours are the site's, fixed in both themes.
-const FOOTER_INK = '#171717';
-const FOOTER_GOLD = '#d4a64f';
-function DashboardFooter({ bg }: { bg: string }) {
-  // The word is sized from the width it has, so the whole 'Reovita' shows on every screen.
-  const [markWidth, setMarkWidth] = useState(0);
-  const markSize = markWidth > 0 ? markWidth / 4.4 : 84;
+function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
+  const markRgb = scheme === 'dark' ? '#FFFFFF' : '#14121C';
+  const { width: windowWidth } = useWindowDimensions();
+  const [wrapWidth, setWrapWidth] = useState(Math.max(240, windowWidth - 44));
+  const activeWidth = wrapWidth > 0 ? wrapWidth : Math.max(240, windowWidth - 44);
+  const svgHeight = Math.max(44, Math.round(activeWidth * (70 / 400)));
+  const markFont = Platform.select({
+    ios: 'System',
+    android: 'sans-serif',
+    default: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  });
+
   return (
-    <View style={footerStyles.footer}>
-      <View style={footerStyles.bottom}>
-        <Text style={footerStyles.legal}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
-        <Text style={footerStyles.legal}>Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.</Text>
-      </View>
-      <View style={footerStyles.markWrap} onLayout={(e) => setMarkWidth(e.nativeEvent.layout.width)}>
-        <Text style={[footerStyles.bigMark, { fontSize: markSize, lineHeight: markSize * 0.87, marginBottom: -markSize * 0.22 }]} numberOfLines={1}>
-          Reovita
-        </Text>
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <SvgGradient id="footer-smoke" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={bg} stopOpacity="0" />
-                <Stop offset="0.45" stopColor={bg} stopOpacity="0" />
-                <Stop offset="1" stopColor={bg} stopOpacity="1" />
-              </SvgGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#footer-smoke)" />
-          </Svg>
-        </View>
+    <View style={[footerStyles.footer, { borderTopColor: p.border }]}>
+      <Text style={[footerStyles.legal, { color: p.muted }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
+      <Text style={[footerStyles.legal, { color: p.muted }]}>
+        Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
+      </Text>
+      <View
+        style={[footerStyles.markWrap, { height: svgHeight }]}
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && Math.abs(w - wrapWidth) > 1) setWrapWidth(w);
+        }}>
+        <Svg width={activeWidth} height={svgHeight} viewBox="0 0 400 70">
+          <Defs>
+            <LinearGradient id="reovitaFade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.13' : '0.09'} />
+              <Stop offset="0.55" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.07' : '0.045'} />
+              <Stop offset="1" stopColor={markRgb} stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <SvgText
+            x="200"
+            y="74"
+            textAnchor="middle"
+            fontFamily={markFont}
+            fontSize="94"
+            fontWeight="800"
+            letterSpacing="-3"
+            fill="url(#reovitaFade)">
+            Reovita
+          </SvgText>
+        </Svg>
       </View>
     </View>
   );
 }
 
 const footerStyles = StyleSheet.create({
-  footer: { marginTop: 28, paddingHorizontal: 22, overflow: 'hidden' },
-  bottom: { gap: 8, marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-  legal: { color: 'rgba(255,255,255,0.45)', fontSize: 12, lineHeight: 18 },
-  markWrap: { overflow: 'hidden', alignSelf: 'stretch' },
-  bigMark: { color: 'rgba(255,255,255,0.07)', fontSize: 110, lineHeight: 96, fontFamily: FOOTER_MONO, fontWeight: '900', letterSpacing: -4, marginTop: 18, marginBottom: -24, alignSelf: 'center' },
+  footer: {
+    marginTop: 0,
+    paddingTop: 22,
+    paddingBottom: 0,
+    borderTopWidth: 1,
+    gap: 12,
+  },
+  legal: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  markWrap: {
+    marginTop: 8,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
 });

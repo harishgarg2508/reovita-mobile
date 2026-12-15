@@ -30,7 +30,7 @@ export function AskMedGemmaSheet({ visible, onClose }: { visible: boolean; onClo
     setError(null);
     setAnswer(null);
     try {
-      setAnswer(await askMedGemma(trimmed));
+      setAnswer(await askMedGemma([{ role: 'user', content: trimmed }]));
     } catch {
       setError('The model could not answer. Check that the download finished, then try again.');
     } finally {
