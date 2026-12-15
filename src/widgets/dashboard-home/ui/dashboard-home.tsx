@@ -1002,7 +1002,7 @@ function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }
     <View style={[footerStyles.footer, { borderTopColor: p.border }]}>
       <Text style={[footerStyles.legal, { color: p.muted }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
       <Text style={[footerStyles.legal, { color: p.muted }]}>
-        Reovita helps you understand your health information. It does not provide medical diagnosis or replace advice from your doctor.
+        Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
       </Text>
       <View
         style={[footerStyles.markWrap, { height: svgHeight }]}

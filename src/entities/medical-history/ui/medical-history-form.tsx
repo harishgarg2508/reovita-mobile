@@ -287,7 +287,7 @@ export function MedicalHistoryForm({
               ) : (
                 <View style={[styles.input, styles.row, invalid.time ? styles.inputError : null]}>
                   <Pressable accessibilityRole="button" accessibilityLabel="Choose time" onPress={() => setShowTime((open) => !open)} style={styles.rowGrow}>
-                    <Text style={time ? styles.valueText : styles.placeholderText}>{time || 'Add a time'}</Text>
+                    <Text style={time ? styles.valueText : styles.placeholderText}>{time || '—:—'}</Text>
                   </Pressable>
                   {time ? (
                     <Pressable accessibilityRole="button" accessibilityLabel="Clear time" onPress={() => setTime('')} hitSlop={8}>
@@ -368,6 +368,7 @@ export function MedicalHistoryForm({
           <FieldMessage text={invalid.medicines} styles={styles} />
           {medicines.length < MAX_MEDICINES ? (
             <Pressable accessibilityRole="button" onPress={() => setMedicines((all) => [...all, { name: '', dose: '' }])} style={styles.linkBtn}>
+              <Ionicons name="add" size={16} color={p.accent} />
               <Text style={styles.linkText}>Add another medicine</Text>
             </Pressable>
           ) : null}
@@ -466,14 +467,15 @@ function openWebPicker(e: { currentTarget: HTMLInputElement }) {
 // Plain browser input styled like the app's inputs. Used on web, where the native date and time pickers do not exist.
 function webField(p: Palette, invalid: boolean | undefined): CSSProperties {
   return {
-    height: 50,
+    height: 44,
     width: '100%',
     boxSizing: 'border-box',
-    borderRadius: 14,
+    borderRadius: 12,
     border: `${invalid ? 1.5 : 1}px solid ${invalid ? p.red : p.border}`,
-    background: p.bg,
-    padding: '0 14px',
-    fontSize: 15,
+    background: p.card,
+    padding: '0 12px',
+    fontSize: 14,
+    fontWeight: 500,
     color: p.textStrong,
     fontFamily: 'inherit',
   };
@@ -483,49 +485,49 @@ function makeStyles(p: Palette) {
   return StyleSheet.create({
     dialog: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
-    dialogContent: { padding: Gap.edge, paddingBottom: 24 },
-    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-    dialogTitle: { ...Type.display, fontSize: 26, lineHeight: 32, color: p.textStrong, flexShrink: 1 },
-    resetBtn: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
-    resetText: { ...Type.label, color: p.accent },
+    dialogContent: { paddingHorizontal: 24, paddingVertical: 18, paddingBottom: 24 },
+    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, marginBottom: 4 },
+    dialogTitle: { fontSize: 23, lineHeight: 30, fontWeight: '700', letterSpacing: -0.69, color: p.textStrong, flexShrink: 1 },
+    resetBtn: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
+    resetText: { fontSize: 13, fontWeight: '600', color: p.accent },
     // Each group has a title and a hairline above it. The page is one column; nothing is boxed.
-    section: { gap: 10, paddingTop: 20, marginTop: 16, borderTopWidth: Rule, borderTopColor: p.border },
+    section: { gap: 10, paddingTop: 17, marginTop: 17, borderTopWidth: Rule, borderTopColor: p.border },
     sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    sectionTitle: { ...Type.bodyStrong, fontSize: 17, color: p.textStrong },
-    label: { ...Type.label, color: p.textStrong },
-    labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    optional: { ...Type.small, color: p.muted },
+    sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: p.textStrong },
+    label: { fontSize: 12, lineHeight: 17, fontWeight: '600', color: p.textStrong },
+    labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+    optional: { fontSize: 12, lineHeight: 17, fontWeight: '500', color: p.muted },
     // Date and time sit side by side: the date takes the wider share.
-    whenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    whenDate: { flex: 1.3, gap: 6 },
-    whenTime: { flex: 1, gap: 6 },
-    freeText: { height: 120, paddingTop: 12, paddingBottom: 28, lineHeight: 21 },
-    counter: { position: 'absolute', right: 12, bottom: 8, ...Type.small, color: p.muted },
-    input: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.bg, paddingHorizontal: 14, ...Type.body, color: p.textStrong },
+    whenRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    whenDate: { flex: 1.25, gap: 5 },
+    whenTime: { flex: 1, gap: 5 },
+    freeText: { minHeight: 104, borderRadius: 14, paddingTop: 12, paddingBottom: 28, lineHeight: 19, fontSize: 13 },
+    counter: { position: 'absolute', right: 12, bottom: 10, fontSize: 11, fontWeight: '500', color: p.muted },
+    input: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingHorizontal: 12, fontSize: 14, color: p.textStrong },
     inputError: { borderColor: p.red, borderWidth: 1.5 },
     fieldError: { ...Type.small, color: p.red },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    rowGrow: { flex: 1, justifyContent: 'center', minHeight: 48 },
-    valueText: { ...Type.body, color: p.textStrong },
-    placeholderText: { ...Type.body, color: p.muted },
-    medRow: { flexDirection: 'row', gap: 8 },
+    rowGrow: { flex: 1, justifyContent: 'center', minHeight: 44 },
+    valueText: { fontSize: 14, fontWeight: '500', color: p.textStrong },
+    placeholderText: { fontSize: 14, color: p.muted },
+    medRow: { flexDirection: 'row', gap: 10 },
     flex: { flex: 1 },
-    doseInput: { width: 104 },
-    linkBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-    linkText: { ...Type.label, color: p.accent },
+    doseInput: { width: 100 },
+    linkBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, justifyContent: 'center' },
+    linkText: { fontSize: 13, fontWeight: '600', color: p.accent },
     // A file is a row on a hairline, with its kind as plain text.
     fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, borderBottomWidth: Rule, borderBottomColor: p.border },
     fileName: { ...Type.body, color: p.textStrong },
     kindPill: { ...Type.small, color: p.muted },
-    fileButtons: { flexDirection: 'row', gap: 10, marginTop: 4 },
-    fileBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 24, borderWidth: 1.5, borderColor: p.accent },
-    fileBtnText: { ...Type.label, color: p.accent },
-    hint: { ...Type.small, color: p.muted },
+    fileButtons: { flexDirection: 'row', gap: 8 },
+    fileBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: p.accent },
+    fileBtnText: { fontSize: 12, fontWeight: '600', color: p.accent },
+    hint: { fontSize: 12, lineHeight: 18, color: p.muted },
     error: { ...Type.small, color: p.red, marginTop: 16 },
-    footer: { flexDirection: 'row', gap: 10, paddingHorizontal: Gap.edge, paddingTop: 12, borderTopWidth: Rule, borderTopColor: p.border, backgroundColor: p.bg },
-    cancelBtn: { flex: 1, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: p.accent, alignItems: 'center', justifyContent: 'center' },
-    cancelText: { ...Type.bodyStrong, color: p.accent },
-    saveBtn: { flex: 1, height: 52, borderRadius: 26, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
-    saveText: { ...Type.bodyStrong, color: '#FFFFFF' },
+    footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 24, paddingVertical: 12, borderTopWidth: Rule, borderTopColor: p.border, backgroundColor: p.bg },
+    cancelBtn: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1, borderColor: p.accent, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' },
+    cancelText: { fontSize: 15, fontWeight: '600', color: p.accent },
+    saveBtn: { flex: 1, height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
+    saveText: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
   });
 }

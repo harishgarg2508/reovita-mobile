@@ -126,12 +126,16 @@ function EntryCard({
     }
   }
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, label ? styles.cardLatest : null]}>
       <View style={styles.cardHead}>
         <Text style={styles.cardTitle}>{entry.title}</Text>
-        {label ? <Text style={styles.badge}>{label}</Text> : null}
-        <Pressable accessibilityRole="button" accessibilityLabel="More actions for this entry" onPress={() => setActionsOpen(true)} hitSlop={8}>
-          <Ionicons name="ellipsis-horizontal" size={20} color={p.accent} />
+        {label ? (
+          <View style={styles.badgeWrap}>
+            <Text style={styles.badge}>{label}</Text>
+          </View>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="More actions for this entry" onPress={() => setActionsOpen(true)} hitSlop={8} style={styles.menuBtn}>
+          <Ionicons name="ellipsis-horizontal" size={18} color={p.accent} />
         </Pressable>
       </View>
       {/* The actions for this entry, in a drawer that slides up from the bottom. */}
@@ -146,7 +150,7 @@ function EntryCard({
         {formatDate(entry.occurred_on)}
         {entry.occurred_time ? ` · ${entry.occurred_time}` : ''}
       </Text>
-      <Text style={styles.cardDate}>{entryStamp(entry)}</Text>
+      <Text style={styles.cardStamp}>{entryStamp(entry)}</Text>
       {(entry.files ?? []).length > 0 ? (
         <View style={styles.fileList}>
           {(entry.files ?? []).map((file) => (
@@ -176,7 +180,7 @@ function EntryCard({
             </Text>
           ))
         ) : (
-          <Text style={styles.medLine}>No medicines recorded</Text>
+          <Text style={[styles.medLine, { color: p.accent }]}>No medicines recorded</Text>
         )
       ) : null}
     </View>
@@ -192,19 +196,23 @@ type Styles = ReturnType<typeof makeStyles>;
 
 function makeStyles(p: Palette) {
   return StyleSheet.create({
-    wrap: { gap: 10, marginTop: 8 },
-    sub: { fontSize: 13, fontWeight: '700', color: p.muted },
-    empty: { fontSize: 13, color: p.muted },
-    list: { gap: 8 },
-    card: { backgroundColor: p.card, borderRadius: 16, borderWidth: 1, borderColor: p.border, padding: 14, gap: 4 },
-    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    wrap: { gap: 13 },
+    sub: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: p.muted },
+    empty: { fontSize: 14, color: p.muted },
+    list: { gap: 9 },
+    card: { backgroundColor: p.card, borderRadius: 16, borderWidth: 1, borderColor: p.border, paddingHorizontal: 14, paddingVertical: 13, gap: 5 },
+    cardLatest: { backgroundColor: p.accentSoft, borderWidth: 0 },
+    cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+    menuBtn: { width: 27, height: 27, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     sheetTitle: { fontSize: 15, fontWeight: '700', color: p.textStrong, paddingBottom: 8 },
     sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border },
     sheetRowText: { fontSize: 15, fontWeight: '600' },
-    cardTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: p.textStrong },
-    badge: { fontSize: 11, fontWeight: '700', color: p.accent, backgroundColor: p.accentSoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-    cardDate: { fontSize: 12.5, color: p.muted },
-    medLine: { fontSize: 13, color: p.text },
+    cardTitle: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: p.textStrong },
+    badgeWrap: { backgroundColor: p.card, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+    badge: { fontSize: 11, lineHeight: 15, fontWeight: '600', color: p.accent },
+    cardDate: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: p.textStrong },
+    cardStamp: { fontSize: 12, lineHeight: 17, color: p.muted },
+    medLine: { fontSize: 12, lineHeight: 17, fontWeight: '500', color: p.text },
     fileList: { gap: 6, marginTop: 4 },
     fileItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card },
     fileIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft },

@@ -162,50 +162,69 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
           setOpen(true);
         }}
       />
-      <BottomSheet visible={open} onClose={() => setOpen(false)}>
-        <Text style={styles.sheetTitle}>{file ? (isPdf ? 'PDF report' : 'Image report') : 'Report'}</Text>
-        <Text style={styles.meta}>{formatDate(record.created_at)}</Text>
-
-        <View style={styles.grid}>
-          <View style={styles.gridCell}>
-            <Text style={styles.label}>Status</Text>
-            <View style={styles.valueRow}>
-              <Ionicons name={processed.icon} size={15} color={processed.fg} />
-              <Text style={[styles.value, { color: processed.fg }]}>{processed.label}</Text>
-            </View>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} dragHandleOnly>
+        <View style={styles.drawerHeader}>
+          <View style={[styles.drawerIconBadge, { backgroundColor: p.accentSoft }]}>
+            <Ionicons name={file ? (isPdf ? 'document-text-outline' : 'image-outline') : 'document-outline'} size={22} color={p.accent} />
           </View>
-          <View style={styles.gridCell}>
-            <Text style={styles.label}>Collected on</Text>
-            <Text style={styles.value}>{record.collected_on ? formatDate(record.collected_on) : 'Not given'}</Text>
-          </View>
-          <View style={styles.gridCell}>
-            <Text style={styles.label}>Interpreted</Text>
-            <Text style={[styles.value, { color: record.has_interpretation ? p.accent : p.muted }]}>{record.has_interpretation ? 'Yes' : 'No'}</Text>
-          </View>
-          <View style={styles.gridCell}>
-            <Text style={styles.label}>Lab</Text>
-            <Text style={styles.value}>{record.lab_id ?? 'Not given'}</Text>
+          <View style={styles.drawerHeaderText}>
+            <Text style={styles.sheetTitle}>{file ? (isPdf ? 'PDF report' : 'Image report') : 'Report'}</Text>
+            <Text style={styles.meta}>Uploaded {formatDate(record.created_at)}</Text>
           </View>
         </View>
 
-        <Text style={styles.sheetSection}>Results</Text>
+        <View style={styles.metaList}>
+          <View style={styles.metaItem}>
+            <Text style={styles.label}>Collected on</Text>
+            <Text style={styles.metaValue}>{record.collected_on ? formatDate(record.collected_on) : 'Not given'}</Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Text style={styles.label}>Interpreted</Text>
+            <Text style={[styles.metaValue, { color: record.has_interpretation ? p.accent : p.muted }]}>
+              {record.has_interpretation ? 'Yes' : 'No'}
+            </Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Text style={styles.label}>Lab</Text>
+            <Text style={[styles.metaValue, styles.metaValueRight]} numberOfLines={2}>
+              {record.lab_id ?? 'Not given'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.resultsHeader}>
+          <Text style={styles.sheetSection}>Results</Text>
+          {(record.observations ?? []).length > 0 ? (
+            <Text style={styles.meta}>
+              {(record.observations ?? []).length} {(record.observations ?? []).length === 1 ? 'biomarker' : 'biomarkers'}
+            </Text>
+          ) : null}
+        </View>
         <ScrollView style={styles.obsScroll} showsVerticalScrollIndicator={false}>
           {(record.observations ?? []).length === 0 ? (
             <Text style={styles.meta}>No results were read from this report.</Text>
           ) : (
-            (record.observations ?? []).map((o) => (
-              <View key={`${o.biomarker_code}-${o.collected_on}`} style={styles.obsRow}>
+            (record.observations ?? []).map((o, idx) => (
+              <View
+                key={`${o.biomarker_code}-${o.collected_on}`}
+                style={[styles.obsRow, idx === (record.observations ?? []).length - 1 && styles.obsRowLast]}>
                 <Text style={[styles.obsName, styles.flex]}>{o.name}</Text>
-                <Text style={styles.obsValue}>
-                  {o.value} {o.unit}
-                </Text>
-                <Text style={styles.obsRange}>{o.ref_low !== null && o.ref_high !== null ? `${o.ref_low}-${o.ref_high}` : ''}</Text>
+                <View style={styles.obsNums}>
+                  <Text style={styles.obsValue}>
+                    {o.value} {o.unit}
+                  </Text>
+                  {o.ref_low !== null && o.ref_high !== null ? (
+                    <Text style={styles.obsRange}>
+                      {o.ref_low}–{o.ref_high}
+                    </Text>
+                  ) : null}
+                </View>
               </View>
             ))
           )}
         </ScrollView>
 
-        <View style={styles.buttonRow}>
+        <View style={styles.drawerActions}>
           {isPdf && file ? (
             <Pressable
               accessibilityRole="button"
@@ -215,35 +234,37 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
                 setOpen(false);
                 void openViewer();
               }}
-              style={[styles.downloadWide, downloading && { opacity: 0.5 }]}>
-              {downloading ? <ActivityIndicator color={p.accent} /> : <Ionicons name="document-text-outline" size={18} color={p.accent} />}
-              <Text style={styles.detailsText}>View file</Text>
+              style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }, downloading && { opacity: 0.5 }]}>
+              {downloading ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />}
+              <Text style={styles.primaryActionText}>View file</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Download the uploaded file"
-            disabled={!file || downloading}
-            onPress={() => {
-              // Several files open a picker of their own, on top of this drawer, which stays open under it.
-              onDownload();
-            }}
-            style={[styles.downloadWide, (!file || downloading) && { opacity: 0.5 }]}>
-            {downloading ? <ActivityIndicator color={p.accent} /> : <Ionicons name="download-outline" size={18} color={p.accent} />}
-            <Text style={styles.detailsText}>Download file</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Delete this report"
-            onPress={() => {
-              // The drawer closes first so the confirmation is not drawn under it.
-              setOpen(false);
-              setConfirmDelete(true);
-            }}
-            style={styles.deleteWide}>
-            <Ionicons name="trash-outline" size={18} color="#C22F43" />
-            <Text style={styles.deleteText}>Delete report</Text>
-          </Pressable>
+          <View style={styles.secondaryActionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Download the uploaded file"
+              disabled={!file || downloading}
+              onPress={() => {
+                // Several files open a picker of their own, on top of this drawer, which stays open under it.
+                onDownload();
+              }}
+              style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: 0.8 }, (!file || downloading) && { opacity: 0.5 }]}>
+              {downloading ? <ActivityIndicator color={p.accent} /> : <Ionicons name="download-outline" size={17} color={p.accent} />}
+              <Text style={styles.secondaryActionText}>Download</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete this report"
+              onPress={() => {
+                // The drawer closes first so the confirmation is not drawn under it.
+                setOpen(false);
+                setConfirmDelete(true);
+              }}
+              style={({ pressed }) => [styles.deleteAction, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="trash-outline" size={17} color="#C22F43" />
+              <Text style={styles.deleteText}>Delete</Text>
+            </Pressable>
+          </View>
         </View>
         <Modal visible={pickerOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPickerOpen(false)}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setPickerOpen(false)}>
@@ -359,15 +380,29 @@ function makeStyles(p: Palette) {
     fileTileSmall: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#1F7A3E', alignItems: 'center', justifyContent: 'center' },
     zipBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 26, backgroundColor: p.accent, marginTop: 4 },
     zipBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-    sheetSection: { ...Type.heading, color: p.textStrong, marginTop: Gap.inner },
-    obsScroll: { maxHeight: 260 },
-    buttonRow: { flexDirection: 'column', gap: 10 },
-    downloadWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 25, borderWidth: 1.5, borderColor: p.accent },
-    detailsText: { ...Type.bodyStrong, color: p.accent },
+    sheetSection: { ...Type.heading, color: p.textStrong },
+    drawerHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    drawerIconBadge: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    drawerHeaderText: { flex: 1, gap: 2 },
+    metaList: { borderTopWidth: Rule, borderBottomWidth: Rule, borderColor: p.border, paddingVertical: 10, gap: 8 },
+    metaItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
+    metaValue: { ...Type.bodyStrong, color: p.textStrong },
+    metaValueRight: { flex: 1, textAlign: 'right' },
+    resultsHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+    obsScroll: { maxHeight: 220 },
+    drawerActions: { gap: 10, paddingTop: 4 },
+    primaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 25, backgroundColor: p.accent },
+    primaryActionText: { ...Type.bodyStrong, color: '#FFFFFF' },
+    secondaryActionsRow: { flexDirection: 'row', gap: 10 },
+    secondaryAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 46, borderRadius: 23, backgroundColor: p.bg, borderWidth: 1, borderColor: p.border },
+    secondaryActionText: { ...Type.label, color: p.accent },
+    deleteAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 46, borderRadius: 23, backgroundColor: 'rgba(194, 47, 67, 0.08)', borderWidth: 1, borderColor: 'rgba(194, 47, 67, 0.28)' },
     obsWrap: { borderTopWidth: Rule, borderTopColor: p.border, paddingTop: 10, gap: 8 },
-    obsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    obsName: { fontSize: 13, color: p.textStrong },
-    obsValue: { fontSize: 13, fontWeight: '700', color: p.textStrong },
-    obsRange: { fontSize: 12, color: p.muted, minWidth: 64, textAlign: 'right' },
+    obsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: Rule, borderBottomColor: p.border },
+    obsRowLast: { borderBottomWidth: 0 },
+    obsName: { fontSize: 13.5, fontWeight: '500', color: p.textStrong },
+    obsNums: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    obsValue: { fontSize: 13.5, fontWeight: '700', color: p.textStrong, fontVariant: ['tabular-nums'] },
+    obsRange: { fontSize: 12, color: p.muted, minWidth: 52, textAlign: 'right', fontVariant: ['tabular-nums'] },
   });
 }
