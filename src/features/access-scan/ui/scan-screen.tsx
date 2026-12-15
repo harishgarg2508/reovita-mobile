@@ -22,7 +22,6 @@ import { useSummaryLists } from '../model/use-summary-lists';
 import { fetchAccessStatus, fetchAccessSummary, openAccessFile, requestAccess, type AccessFile, type AccessSummary } from '../model/access-api';
 
 type Phase =
-  | { kind: 'choose' }
   | { kind: 'code' }
   | { kind: 'scanning' }
   | { kind: 'waiting'; id: string }
@@ -30,13 +29,12 @@ type Phase =
   | { kind: 'message'; text: string }
   | { kind: 'denied' };
 
-// Scan a subject's QR code. The subject is asked to approve. Nothing is shown until they do.
+// Scan a subject's QR code. Opens directly into the camera, with a button to enter a code instead.
 type ScanParams = { qr?: string; code?: string };
 
 function phaseFromParams(params: ScanParams): Phase {
-  if (params.qr === 'true') return { kind: 'scanning' };
   if (params.code === 'true') return { kind: 'code' };
-  return { kind: 'choose' };
+  return { kind: 'scanning' };
 }
 
 export function ScanScreen() {
@@ -61,13 +59,17 @@ export function ScanScreen() {
     setSeenUrlKey(urlKey);
     setPhase(phaseFromParams(params));
   }
-  // Back to the two options: clears the query, so the address shows /scan again.
-  const resetToChoose = () => {
-    setPhase({ kind: 'choose' });
+  // Back to the camera scanner: clears ?code so the address shows /scan again.
+  const resetToScan = () => {
+    setPhase({ kind: 'scanning' });
     router.setParams({ qr: undefined, code: undefined });
   };
+  const openCodeInput = () => {
+    setPhase({ kind: 'code' });
+    router.setParams({ code: 'true', qr: undefined });
+  };
   const toDashboard = () => router.replace('/(app)/(tabs)/dashboard');
-  const onHeaderBack = () => (phase.kind === 'choose' ? toDashboard() : resetToChoose());
+  const onHeaderBack = () => (phase.kind === 'scanning' ? toDashboard() : resetToScan());
 
   // Opens one medical history file of the approved subject. Shows an alert if the download fails.
   async function viewFile(requestId: string, file: AccessFile) {
@@ -178,36 +180,6 @@ export function ScanScreen() {
     </View>
   );
 
-  if (phase.kind === 'choose') {
-    return (
-      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.topRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={toDashboard} style={styles.backCircle}>
-            <Ionicons name="chevron-back" size={22} color={p.accent} />
-          </Pressable>
-          <Text style={styles.brand}>Reovita</Text>
-        </View>
-        <View style={styles.hero}>
-          <View style={styles.heroCircle}>
-            <Ionicons name="qr-code-outline" size={56} color={p.accent} />
-          </View>
-        </View>
-        <Text style={styles.heroTitle}>Scan a code</Text>
-        <Text style={styles.heroSub}>How do you want to find the subject?</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.setParams({ qr: 'true', code: undefined })} style={styles.bigPrimary}>
-          <Ionicons name="scan-outline" size={26} color="#FFFFFF" />
-          <Text style={styles.bigPrimaryText}>Scan QR code</Text>
-          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.setParams({ code: 'true', qr: undefined })} style={styles.bigSecondary}>
-          <Ionicons name="keypad-outline" size={26} color={p.accent} />
-          <Text style={styles.bigSecondaryText}>Enter code</Text>
-          <Ionicons name="chevron-forward" size={20} color={p.accent} />
-        </Pressable>
-      </ScrollView>
-    );
-  }
-
   if (phase.kind === 'code') {
     const trimmed = typedCode.trim();
     // Shared by the button and the keyboard's Enter key. Does nothing while a request is running or the field is empty.
@@ -221,52 +193,66 @@ export function ScanScreen() {
       }
     };
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView
+        style={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.codeContainer, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.topRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onHeaderBack} style={styles.backCircle}>
-            <Ionicons name="chevron-back" size={22} color={p.accent} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to scanner" onPress={resetToScan} style={styles.backCircle}>
+            <Ionicons name="chevron-back" size={22} color={p.textStrong} />
           </Pressable>
-          <Text style={styles.brand}>Reovita</Text>
+          <Text style={styles.brand}>Enter code</Text>
         </View>
-        <View style={styles.hero}>
-          <View style={styles.heroCircle}>
-            <Ionicons name="keypad-outline" size={56} color={p.accent} />
+
+        <View style={styles.codeHero}>
+          <View style={styles.codeBadge}>
+            <Ionicons name="keypad-outline" size={26} color={p.accent} />
           </View>
+          <Text style={styles.codeTitle}>Enter subject code</Text>
+          <Text style={styles.codeSub}>Type the 10-character code shown on their profile, such as VT-1234-AB.</Text>
         </View>
-        <Text style={styles.heroTitle}>Enter code</Text>
-        <Text style={styles.heroSub}>Type the subject&apos;s code, for example VT-1234-AB.</Text>
-        <View style={styles.codeInputWrap}>
-          <TextInput
-            value={typedCode}
-            onChangeText={setTypedCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            // A code is always VT-NNNN-XX: 10 characters.
-            maxLength={10}
-            placeholder="VT-1234-AB"
-            placeholderTextColor={p.muted}
-            returnKeyType="send"
-            onSubmitEditing={submitCode}
-            blurOnSubmit
-            style={styles.bigCodeInput}
-          />
-          {typedCode.length > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear code" onPress={() => setTypedCode('')} hitSlop={8} style={styles.clearBtn}>
-              <Ionicons name="close" size={18} color={p.accent} />
-            </Pressable>
-          ) : null}
+
+        <View style={styles.codeForm}>
+          <View style={styles.codeInputWrap}>
+            <TextInput
+              value={typedCode}
+              onChangeText={setTypedCode}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoFocus
+              // A code is always VT-NNNN-XX: 10 characters.
+              maxLength={10}
+              placeholder="VT-1234-AB"
+              placeholderTextColor={p.muted}
+              returnKeyType="send"
+              onSubmitEditing={submitCode}
+              blurOnSubmit
+              style={styles.bigCodeInput}
+            />
+            {typedCode.length > 0 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear code" onPress={() => setTypedCode('')} hitSlop={8} style={styles.clearBtn}>
+                <Ionicons name="close" size={16} color={p.accent} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {codeError ? <Text style={styles.codeErrorText}>{codeError}</Text> : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: asking, disabled: trimmed.length === 0 || asking }}
+            disabled={trimmed.length === 0 || asking}
+            onPress={submitCode}
+            style={({ pressed }) => [styles.codeSubmitBtn, pressed && { opacity: 0.86 }, (trimmed.length === 0 || asking) && styles.disabled]}>
+            {asking ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="lock-open-outline" size={20} color="#FFFFFF" />}
+            <Text style={styles.codeSubmitText}>{asking ? 'Asking...' : 'Ask for access'}</Text>
+          </Pressable>
+
+          <Pressable accessibilityRole="button" onPress={resetToScan} style={({ pressed }) => [styles.switchBtn, pressed && { opacity: 0.8 }]}>
+            <Ionicons name="qr-code-outline" size={18} color={p.accent} />
+            <Text style={styles.switchBtnText}>Scan QR code instead</Text>
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy: asking, disabled: trimmed.length === 0 || asking }}
-          disabled={trimmed.length === 0 || asking}
-          onPress={submitCode}
-          style={[styles.bigPrimary, (trimmed.length === 0 || asking) && styles.disabled]}>
-          {asking ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="lock-open-outline" size={24} color="#FFFFFF" />}
-          <Text style={styles.bigPrimaryText}>{asking ? 'Asking...' : 'Ask for access'}</Text>
-          {asking ? null : <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />}
-        </Pressable>
-        {codeError ? <Text style={styles.codeErrorText}>{codeError}</Text> : null}
       </ScrollView>
     );
   }
@@ -422,7 +408,7 @@ export function ScanScreen() {
           <LoadMore visible={lists.hasMore('medical_history')} loading={lists.loading === 'medical_history'} onPress={() => void lists.loadMore('medical_history')} p={p} styles={styles} />
         </View>
 
-        <Pressable accessibilityRole="button" onPress={resetToChoose} style={styles.primaryBtn}>
+        <Pressable accessibilityRole="button" onPress={resetToScan} style={styles.primaryBtn}>
           <Text style={styles.primaryText}>Scan Another</Text>
         </Pressable>
       </ScrollView>
@@ -466,7 +452,7 @@ export function ScanScreen() {
         </View>
         <Text style={styles.heroTitle}>{denied ? 'Access denied' : 'Request ended'}</Text>
         <Text style={styles.heroSub}>{denied ? 'The subject denied this request. Scan their code again to ask once more.' : phase.text}</Text>
-        <Pressable accessibilityRole="button" onPress={resetToChoose} style={styles.fitBtn}>
+        <Pressable accessibilityRole="button" onPress={resetToScan} style={styles.fitBtn}>
           <Ionicons name="refresh-outline" size={22} color="#FFFFFF" />
           <Text style={styles.fitBtnText} numberOfLines={1}>Scan again</Text>
         </Pressable>
@@ -509,9 +495,9 @@ export function ScanScreen() {
             <Ionicons name={blocked ? "settings-outline" : "camera-outline"} size={18} color="#FFFFFF" />
             <Text style={styles.primaryText}>{blocked ? 'Open settings' : 'Allow camera'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setPhase({ kind: 'code' })} style={styles.permSecondary}>
+          <Pressable accessibilityRole="button" onPress={openCodeInput} style={styles.permSecondary}>
             <Ionicons name="keypad-outline" size={17} color={p.accent} />
-            <Text style={styles.permSecondaryText}>Enter the code instead</Text>
+            <Text style={styles.permSecondaryText}>Enter code instead</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -519,28 +505,41 @@ export function ScanScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
-      {header}
-      <View style={styles.cameraBox}>
-        <CameraView
-          facing="back"
-          style={StyleSheet.absoluteFill}
-          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-          // The first code found is held: the overlay locks on it and scatters, and only then is access asked for.
-          onBarcodeScanned={({ data }) => {
-            if (captured === null && !busy.current) setCaptured(data);
-          }}
-        />
-        <QrScanOverlay
-          locked={captured !== null}
-          onFinished={() => {
-            const data = captured;
-            setCaptured(null);
-            if (data !== null) void onScanned(data);
-          }}
-        />
+    <View style={styles.cameraScreen}>
+      <CameraView
+        facing="back"
+        style={StyleSheet.absoluteFill}
+        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+        // The first code found is held: the overlay locks on it and scatters, and only then is access asked for.
+        onBarcodeScanned={({ data }) => {
+          if (captured === null && !busy.current) setCaptured(data);
+        }}
+      />
+      <QrScanOverlay
+        locked={captured !== null}
+        onFinished={() => {
+          const data = captured;
+          setCaptured(null);
+          if (data !== null) void onScanned(data);
+        }}
+      />
+      <View style={[styles.cameraTopBar, { paddingTop: insets.top + 10 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={toDashboard} style={styles.cameraBackBtn}>
+          <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+        </Pressable>
+        <Text style={styles.cameraTitle}>Scan QR code</Text>
+        <View style={styles.cameraTopSpacer} />
       </View>
-      <Text style={styles.body}>Point the camera at the QR code on the subject&apos;s phone.</Text>
+      <View style={[styles.cameraBottomBar, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+        <Text style={styles.cameraHint}>Point the camera at the QR code on the subject&apos;s phone</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={openCodeInput}
+          style={({ pressed }) => [styles.enterCodeBtn, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="keypad-outline" size={19} color="#FFFFFF" />
+          <Text style={styles.enterCodeBtnText}>Enter code instead</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -809,10 +808,29 @@ function makeStyles(p: Palette) {
     entryDate: { fontSize: 12, fontFamily: 'Poppins_600SemiBold', color: p.accent, textAlign: 'left' },
     historyTitle: { fontSize: 15, fontFamily: 'Poppins_600SemiBold', color: p.textStrong, textAlign: 'left' },
     timelineText: { fontSize: 12.5, color: p.muted, flexShrink: 1, textAlign: 'right' },
-    codeErrorText: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: p.red, textAlign: 'center' },
+    codeErrorText: { fontSize: 13.5, fontFamily: 'Poppins_600SemiBold', color: p.red, textAlign: 'left' },
+    codeContainer: { paddingHorizontal: 22, gap: 22, flexGrow: 1 },
+    codeHero: { gap: 8, marginTop: 8 },
+    codeBadge: { width: 56, height: 56, borderRadius: 18, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+    codeTitle: { fontSize: 28, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
+    codeSub: { fontSize: 14.5, lineHeight: 21, color: p.muted },
+    codeForm: { gap: 14 },
     codeInputWrap: { position: 'relative', justifyContent: 'center' },
-    clearBtn: { position: 'absolute', right: 16, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft },
-    bigCodeInput: { height: 62, borderRadius: 31, borderWidth: 1.5, borderColor: p.accent, backgroundColor: p.card, paddingLeft: 24, paddingRight: 52, fontSize: 18, color: p.textStrong, letterSpacing: 1, textAlign: 'center' },
+    clearBtn: { position: 'absolute', right: 14, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft },
+    bigCodeInput: { height: 60, borderRadius: 18, borderWidth: 1.5, borderColor: p.accent, backgroundColor: p.card, paddingLeft: 20, paddingRight: 52, fontSize: 20, fontWeight: '700', color: p.textStrong, letterSpacing: 2, fontVariant: ['tabular-nums'] },
+    codeSubmitBtn: { height: 54, borderRadius: 18, backgroundColor: p.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+    codeSubmitText: { fontSize: 16, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
+    switchBtn: { height: 48, borderRadius: 16, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    switchBtnText: { fontSize: 14.5, fontFamily: 'Poppins_600SemiBold', color: p.accent },
+    cameraScreen: { flex: 1, backgroundColor: '#000000' },
+    cameraTopBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    cameraBackBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(15, 12, 24, 0.56)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' },
+    cameraTitle: { fontSize: 17, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
+    cameraTopSpacer: { width: 42 },
+    cameraBottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 22, gap: 12, alignItems: 'center' },
+    cameraHint: { fontSize: 13.5, color: 'rgba(255, 255, 255, 0.85)', textAlign: 'center', backgroundColor: 'rgba(15, 12, 24, 0.52)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, overflow: 'hidden' },
+    enterCodeBtn: { alignSelf: 'stretch', height: 54, borderRadius: 27, backgroundColor: 'rgba(15, 12, 24, 0.72)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.24)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+    enterCodeBtnText: { fontSize: 15.5, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
     centerBlock: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 },
     codeSubmit: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 0 },
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },

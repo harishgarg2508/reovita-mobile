@@ -28,36 +28,35 @@ export function MedicalHistoryScreen() {
       style={styles.scroll}
       contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
-          <Ionicons name="chevron-back" size={26} color={p.text} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={18} color={p.accent} />
         </Pressable>
         <Text style={[styles.title, styles.flex]}>Health log</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="What the health log is for" hitSlop={10} onPress={() => setInfoOpen(true)}>
-          <Ionicons name="information-circle-outline" size={24} color={p.muted} />
+        <Pressable accessibilityRole="button" accessibilityLabel="What the health log is for" hitSlop={10} onPress={() => setInfoOpen(true)} style={styles.infoBtn}>
+          <Ionicons name="information-circle-outline" size={20} color={p.accent} />
         </Pressable>
       </View>
 
       <View style={styles.toggle}>
         <Pressable accessibilityRole="button" onPress={() => setView('list')} style={[styles.toggleBtn, view === 'list' && styles.toggleOn]}>
-          <Ionicons name="list-outline" size={16} color={view === 'list' ? '#FFFFFF' : '#1F6F3F'} />
+          <Ionicons name="list-outline" size={16} color={view === 'list' ? '#FFFFFF' : p.accent} />
           <Text style={[styles.toggleText, view === 'list' && styles.toggleTextOn]}>List</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => setView('calendar')} style={[styles.toggleBtn, view === 'calendar' && styles.toggleOn]}>
-          <Ionicons name="calendar-outline" size={16} color={view === 'calendar' ? '#FFFFFF' : '#1F6F3F'} />
+          <Ionicons name="calendar-outline" size={16} color={view === 'calendar' ? '#FFFFFF' : p.accent} />
           <Text style={[styles.toggleText, view === 'calendar' && styles.toggleTextOn]}>Calendar</Text>
         </Pressable>
       </View>
 
-      <View style={styles.card}>
-        <View style={styles.cardHead}>
-          <Text style={[styles.cardTitle, styles.cardTitleGrow]}>Health log entries</Text>
-          {/* Adds a new entry, on today's date. */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Add health log entry" onPress={openAdd} hitSlop={8}>
-            <Ionicons name="add-circle-outline" size={24} color={p.accent} />
-          </Pressable>
-        </View>
-        {view === 'list' ? <MedicalHistoryList /> : <MedicalHistoryCalendar />}
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>Health log entries</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add health log entry" onPress={openAdd} style={({ pressed }) => [styles.addEntryBtn, pressed && { opacity: 0.86 }]}>
+          <Ionicons name="add" size={16} color="#FFFFFF" />
+          <Text style={styles.addEntryText}>Add entry</Text>
+        </Pressable>
       </View>
+
+      {view === 'list' ? <MedicalHistoryList /> : <MedicalHistoryCalendar />}
 
       <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
         <View style={styles.info}>
@@ -79,23 +78,25 @@ export function MedicalHistoryScreen() {
 function makeStyles(p: Palette) {
   return StyleSheet.create({
     scroll: { flex: 1, backgroundColor: p.bg },
-    container: { paddingHorizontal: 18, gap: 14 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    title: { fontSize: 26, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
+    container: { paddingHorizontal: 24, gap: 18 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
+    backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    infoBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    title: { fontSize: 25, lineHeight: 32, fontWeight: '700', letterSpacing: -0.75, color: p.textStrong },
     flex: { flex: 1 },
     info: { gap: 10, paddingBottom: 8 },
     infoTitle: { fontSize: 18, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
     infoHead: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: p.textStrong, marginTop: 6 },
     infoBody: { fontSize: 14, lineHeight: 21, color: p.text },
     infoNote: { fontSize: 12.5, lineHeight: 18, color: p.muted, marginTop: 6 },
-    card: { backgroundColor: p.card, borderRadius: 20, borderWidth: 1, borderColor: p.border, padding: 16, gap: 10 },
-    cardTitle: { fontSize: 16, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
-    cardTitleGrow: { flex: 1 },
-    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    toggle: { flexDirection: 'row', gap: 8, backgroundColor: p.card, borderRadius: 16, borderWidth: 1, borderColor: p.border, padding: 4 },
-    toggleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 38, borderRadius: 12 },
-    toggleOn: { backgroundColor: '#1F6F3F' },
-    toggleText: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: '#1F6F3F' },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    sectionTitle: { flex: 1, fontSize: 20, lineHeight: 27, fontWeight: '700', color: p.textStrong },
+    addEntryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: p.accent },
+    addEntryText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#FFFFFF' },
+    toggle: { flexDirection: 'row', gap: 4, backgroundColor: p.surface, borderRadius: 16, borderWidth: 1, borderColor: p.border, padding: 4 },
+    toggleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 40, borderRadius: 12 },
+    toggleOn: { backgroundColor: p.accent },
+    toggleText: { fontSize: 14, fontWeight: '600', color: p.accent },
     toggleTextOn: { color: '#FFFFFF' },
   });
 }

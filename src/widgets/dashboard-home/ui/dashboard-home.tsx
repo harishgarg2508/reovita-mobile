@@ -1023,7 +1023,7 @@ function DashboardFooter({ bg }: { bg: string }) {
     <View style={footerStyles.footer}>
       <View style={footerStyles.bottom}>
         <Text style={footerStyles.legal}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
-        <Text style={footerStyles.legal}>Reovita helps you understand your health information. It does not provide medical diagnosis or replace advice from your doctor.</Text>
+        <Text style={footerStyles.legal}>Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.</Text>
       </View>
       <View style={footerStyles.markWrap} onLayout={(e) => setMarkWidth(e.nativeEvent.layout.width)}>
         <Text style={[footerStyles.bigMark, { fontSize: markSize, lineHeight: markSize * 0.87, marginBottom: -markSize * 0.22 }]} numberOfLines={1}>

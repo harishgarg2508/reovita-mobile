@@ -71,60 +71,65 @@ export function MedicalHistoryCalendar() {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={8}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-        <Text style={styles.monthLabel}>{monthLabel}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} hitSlop={8}>
-          <Ionicons name="chevron-forward" size={20} color={p.text} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={goToday} hitSlop={8} style={styles.todayBtn}>
-          <Text style={styles.todayText}>Today</Text>
-        </Pressable>
-      </View>
+      <View style={styles.calendarCard}>
+        <View style={styles.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={8} style={styles.navBtn}>
+            <Ionicons name="chevron-back" size={18} color={p.accent} />
+          </Pressable>
+          <Text style={styles.monthLabel}>{monthLabel}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} hitSlop={8} style={styles.navBtn}>
+            <Ionicons name="chevron-forward" size={18} color={p.accent} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={goToday} hitSlop={8} style={styles.todayBtn}>
+            <Text style={styles.todayText}>Today</Text>
+          </Pressable>
+        </View>
 
-      <View style={styles.weekRow}>
-        {WEEKDAYS.map((d) => (
-          <Text key={d} style={styles.weekday}>
-            {d}
-          </Text>
-        ))}
-      </View>
+        <View style={styles.weekRow}>
+          {WEEKDAYS.map((d) => (
+            <Text key={d} style={styles.weekday}>
+              {d}
+            </Text>
+          ))}
+        </View>
 
-      <View style={styles.grid}>
-        {cells.map((cell, i) => {
-          if (!cell) return <View key={`empty-${i}`} style={styles.cell} />;
-          const dayEntries = byDay.get(cell.iso) ?? [];
-          const isToday = cell.iso === todayIso;
-          const isSelected = selected === cell.iso;
-          // Dates after today cannot have entries, so they are shown dimmed and cannot be tapped.
-          const future = cell.iso > todayIso;
-          return (
-            <Pressable
-              key={cell.iso}
-              accessibilityRole="button"
-              accessibilityLabel={`Add an entry for day ${cell.day}`}
-              accessibilityState={{ disabled: future }}
-              disabled={future}
-              onPress={() => tapDay(cell.iso)}
-              style={[styles.cell, isSelected && styles.cellSelected, future && styles.cellFuture]}>
-              <View style={[styles.dayCircle, isToday && styles.dayCircleToday]}>
-                <Text style={[styles.dayText, isToday && styles.dayTextToday]}>{cell.day}</Text>
-              </View>
-              {dayEntries.length > 0 ? (
-                <View style={styles.chip}>
-                  <Text style={styles.chipText} numberOfLines={1}>
-                    {dayEntries.length > 1 ? `${dayEntries[0].title} +${dayEntries.length - 1}` : dayEntries[0].title}
-                  </Text>
+        <View style={styles.grid}>
+          {cells.map((cell, i) => {
+            if (!cell) return <View key={`empty-${i}`} style={styles.cell} />;
+            const dayEntries = byDay.get(cell.iso) ?? [];
+            const isToday = cell.iso === todayIso;
+            const isSelected = selected === cell.iso;
+            // Dates after today cannot have entries, so they are shown dimmed and cannot be tapped.
+            const future = cell.iso > todayIso;
+            return (
+              <Pressable
+                key={cell.iso}
+                accessibilityRole="button"
+                accessibilityLabel={`Add an entry for day ${cell.day}`}
+                accessibilityState={{ disabled: future }}
+                disabled={future}
+                onPress={() => tapDay(cell.iso)}
+                style={[styles.cell, isSelected && styles.cellSelected, future && styles.cellFuture]}>
+                <View style={[styles.dayCircle, isToday && styles.dayCircleToday]}>
+                  <Text style={[styles.dayText, future && styles.dayTextFuture, isToday && styles.dayTextToday]}>{cell.day}</Text>
                 </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
+                {dayEntries.length > 0 ? (
+                  <View style={styles.chip}>
+                    <Text style={styles.chipText} numberOfLines={1}>
+                      {dayEntries.length > 1 ? `${dayEntries[0].title} +${dayEntries.length - 1}` : dayEntries[0].title}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      <Text style={styles.sub}>{selected ? formatLong(selected) : 'Tap a date to add an entry'}</Text>
+      <View style={styles.guidanceBanner}>
+        <Ionicons name="information-circle-outline" size={17} color={p.accent} />
+        <Text style={styles.guidanceText}>{selected ? formatLong(selected) : 'Tap a date to add an entry'}</Text>
+      </View>
 
       <BottomSheet visible={dayChoice !== null} onClose={() => setDayChoice(null)}>
         {dayChoice ? (
@@ -179,21 +184,26 @@ function formatLong(iso: string): string {
 
 function makeStyles(p: Palette) {
   return StyleSheet.create({
-    wrap: { gap: 10, marginTop: 4 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    monthLabel: { flex: 1, fontSize: 15, fontWeight: '800', color: p.textStrong, textAlign: 'center' },
-    todayBtn: { paddingHorizontal: 10, paddingVertical: 4 },
-    todayText: { fontSize: 13, fontWeight: '700', color: p.accent },
-    weekRow: { flexDirection: 'row' },
-    weekday: { flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: '700', color: p.muted },
-    grid: { flexDirection: 'row', flexWrap: 'wrap' },
-    cell: { width: '14.2857%', minHeight: 62, alignItems: 'center', paddingTop: 4, gap: 3, borderRadius: 10 },
+    wrap: { gap: 16 },
+    calendarCard: { borderRadius: 20, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingHorizontal: 13, paddingVertical: 14, gap: 10 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    navBtn: { width: 35, height: 35, borderRadius: 12, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    monthLabel: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '700', color: p.textStrong, paddingLeft: 2 },
+    todayBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: p.accentSoft },
+    todayText: { fontSize: 12, lineHeight: 17, fontWeight: '600', color: p.accent },
+    weekRow: { flexDirection: 'row', gap: 2 },
+    weekday: { flex: 1, textAlign: 'center', fontSize: 11, lineHeight: 16, fontWeight: '600', color: p.muted },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 3 },
+    cell: { width: '14.2857%', minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 3, gap: 3, borderRadius: 10 },
     cellSelected: { backgroundColor: p.accentSoft },
-    dayCircle: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    dayCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
     dayCircleToday: { backgroundColor: p.accent },
-    dayText: { fontSize: 13, color: p.textStrong },
+    dayText: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: p.textStrong },
+    dayTextFuture: { color: p.muted },
     dayTextToday: { color: '#FFFFFF', fontWeight: '700' },
-    cellFuture: { opacity: 0.35 },
+    cellFuture: { opacity: 0.7 },
+    guidanceBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.accentSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13 },
+    guidanceText: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: '500', color: p.accent },
     sheet: { gap: 10 },
     sheetTitle: { fontSize: 16, fontWeight: '800', color: p.textStrong },
     sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.surface },
