@@ -19,6 +19,13 @@ import {
   type ModelStatus,
 } from '../model/model-store';
 
+// Percent, bytes done, and bytes left, so the person can see how much of the download is still pending.
+function progressText(bytes: number, total: number | null) {
+  if (!total) return `${formatBytes(bytes)} downloaded`;
+  const percent = Math.floor(Math.min(100, (bytes / total) * 100));
+  return `${percent}% · ${formatBytes(bytes)} of ${formatBytes(total)} · ${formatBytes(Math.max(0, total - bytes))} left`;
+}
+
 function formatBytes(bytes: number) {
   if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
   if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
@@ -119,7 +126,7 @@ function ModelRow({
           <Bar p={p} styles={styles} bytes={status.bytes} total={status.total} />
           <View style={styles.progressRow}>
             <Text style={styles.size}>
-              {status.total ? `${formatBytes(status.bytes)} of ${formatBytes(status.total)}` : `${formatBytes(status.bytes)} downloaded`}
+              {progressText(status.bytes, status.total)}
             </Text>
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Pause download of ${spec.name}`} onPress={() => pauseModelDownload(spec)} style={styles.linkBtn}>
@@ -139,7 +146,7 @@ function ModelRow({
           <Bar p={p} styles={styles} bytes={status.bytes} total={status.total} />
           <View style={styles.progressRow}>
             <Text style={styles.size}>
-              {status.total ? `Paused at ${formatBytes(status.bytes)} of ${formatBytes(status.total)}` : `Paused at ${formatBytes(status.bytes)}`}
+              {`Paused · ${progressText(status.bytes, status.total)}`}
             </Text>
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Resume download of ${spec.name}`} onPress={() => void startModelDownload(spec)} style={styles.linkBtn}>

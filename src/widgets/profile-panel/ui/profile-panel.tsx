@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConsentGrants, useGrantConsentType, useRevokeConsent, type ConsentType } from '@entities/consent';
 import { useCurrentSubject } from '@entities/subject';
 import { useDeactivateAccount } from '@features/account-deactivate';
-import { ModelDownloadsSheet } from '@features/model-download';
 import { ProfileDetailsCard } from '@features/profile-details';
 import { AddProfileSheet, ProfileMenu } from '@features/profile-switch';
 import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
@@ -53,7 +52,7 @@ const PERMISSIONS: { type: ConsentType; title: string; body: string; icon: keyof
   },
 ];
 
-type ActiveSheet = null | 'code' | 'details' | 'models' | 'plan' | 'permissions' | 'danger';
+type ActiveSheet = null | 'code' | 'details' | 'plan' | 'permissions' | 'danger';
 
 // Profile tab: big section buttons that open each detail group in a focused sheet.
 export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () => void; signingOut?: boolean }) {
@@ -202,7 +201,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
           icon="hardware-chip-outline"
           title="AI Models"
           subtitle="Download models to this phone"
-          onPress={() => setActiveSheet('models')}
+          onPress={() => router.push('/(app)/ai-models' as never)}
         />
         <ProfileMenuButton
           p={p}
@@ -306,18 +305,6 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
         <ScrollView style={styles.detailsScroll} contentContainerStyle={styles.detailsScrollContent} showsVerticalScrollIndicator={false}>
           <ProfileDetailsCard />
         </ScrollView>
-      </BottomSheet>
-
-      {/* AI Models sheet: download and manage on-device models */}
-      <BottomSheet visible={activeSheet === 'models'} onClose={() => setActiveSheet(null)}>
-        <Text style={styles.sheetTitle}>AI Models</Text>
-        <Text style={styles.sectionLine}>Models are stored on this phone. Your health records are not uploaded when you download one.</Text>
-        <ModelDownloadsSheet
-          onUseModel={() => {
-            setActiveSheet(null);
-            setTimeout(() => router.push('/(app)/ask-ai' as never), 200);
-          }}
-        />
       </BottomSheet>
 
       {/* Subscription & Plan sheet */}
