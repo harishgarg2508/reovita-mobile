@@ -25,8 +25,8 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 // What a field may hold. The same limits are checked here before anything is sent.
 const TITLE_MIN = 2;
 const TITLE_MAX = 80;
-const NAME_MAX = 80;
-const DOSE_MAX = 30;
+const NAME_MAX = 40;
+const DOSE_MAX = 20;
 const MAX_MEDICINES = 10;
 const MAX_FILES = 10;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -131,6 +131,8 @@ export function MedicalHistoryForm({
   const [medicines, setMedicines] = useState<{ name: string; dose: string }[]>(initialMedicines);
   const [files, setFiles] = useState<MedicalHistoryFile[]>(entry?.files ?? []);
   const [pending, setPending] = useState<PendingFile[]>([]);
+  // An entry that already exists can be updated only once something has changed.
+  const nothingChanged = !!entry && title === entry.title && date === entry.occurred_on && time === (entry.occurred_time ?? '') && pending.length === 0 && JSON.stringify(medicines) === JSON.stringify(initialMedicines);
   const [showDate, setShowDate] = useState(false);
   const [showTime, setShowTime] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -243,7 +245,7 @@ export function MedicalHistoryForm({
           </Pressable>
         </View>
 
-        <Section title="When" styles={styles}>
+        <Section title="" styles={styles}>
           <View style={styles.whenRow}>
             <View style={styles.whenDate}>
               <Text style={styles.label}>Date</Text>
@@ -367,6 +369,16 @@ export function MedicalHistoryForm({
                 placeholderTextColor={p.muted}
                 style={[styles.input, styles.doseInput]}
               />
+              {i > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove medicine ${i + 1}`}
+                  hitSlop={8}
+                  onPress={() => setMedicines((all) => { const next = all.filter((_, j) => j !== i); return next.length > 0 ? next : [{ name: '', dose: '' }]; })}
+                  style={styles.medDelete}>
+                  <Ionicons name="trash-outline" size={20} color={p.muted} />
+                </Pressable>
+              ) : null}
             </View>
           ))}
           <FieldMessage text={invalid.medicines} styles={styles} />
@@ -427,8 +439,8 @@ export function MedicalHistoryForm({
         <Pressable accessibilityRole="button" onPress={onClose} style={styles.cancelBtn}>
           <Text style={styles.cancelText}>Cancel</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={styles.saveBtn}>
-          <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save entry'}</Text>
+        <Pressable accessibilityRole="button" disabled={saving || nothingChanged} onPress={() => void save()} style={[styles.saveBtn, nothingChanged && styles.saveBtnDisabled]}>
+          <Text style={styles.saveText}>{saving ? 'Saving...' : entry ? 'Update' : 'Save'}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -439,10 +451,12 @@ export function MedicalHistoryForm({
 function Section({ title, optional, children, styles }: { title: string; optional?: boolean; children: ReactNode; styles: ReturnType<typeof makeStyles> }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        {optional ? <Text style={styles.optional}>optional</Text> : null}
-      </View>
+      {title ? (
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>{title}</Text>
+          {optional ? <Text style={styles.optional}>optional</Text> : null}
+        </View>
+      ) : null}
       {children}
     </View>
   );
@@ -490,12 +504,12 @@ function makeStyles(p: Palette) {
     dialog: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
     dialogContent: { paddingHorizontal: 24, paddingVertical: 18, paddingBottom: 24 },
-    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, marginBottom: 4 },
+    dialogHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
     dialogTitle: { fontSize: 23, lineHeight: 30, fontWeight: '700', letterSpacing: -0.69, color: p.textStrong, flexShrink: 1 },
     resetBtn: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
     resetText: { fontSize: 13, fontWeight: '600', color: p.accent },
     // Each group has a title and a hairline above it. The page is one column; nothing is boxed.
-    section: { gap: 10, paddingTop: 17, marginTop: 17, borderTopWidth: Rule, borderTopColor: p.border },
+    section: { gap: 10, paddingTop: 14, marginTop: 12, borderTopWidth: Rule, borderTopColor: p.border },
     sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
     sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: p.textStrong },
     label: { fontSize: 12, lineHeight: 17, fontWeight: '600', color: p.textStrong },
@@ -515,6 +529,7 @@ function makeStyles(p: Palette) {
     valueText: { fontSize: 14, fontWeight: '500', color: p.textStrong },
     placeholderText: { fontSize: 14, color: p.muted },
     medRow: { flexDirection: 'row', gap: 10 },
+    medDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     flex: { flex: 1 },
     doseInput: { width: 100 },
     linkBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, justifyContent: 'center' },
@@ -533,5 +548,6 @@ function makeStyles(p: Palette) {
     cancelText: { fontSize: 15, fontWeight: '600', color: p.accent },
     saveBtn: { flex: 1, height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
     saveText: { fontSize: 15, fontWeight: '600', color: p.onAccent },
+    saveBtnDisabled: { opacity: 0.4 },
   });
 }
