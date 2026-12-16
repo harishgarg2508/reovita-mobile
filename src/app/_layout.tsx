@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { AppProviders } from '@app-root/providers/app-providers';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthGuard } from '@app-root/providers/auth-guard';
 import { OfflineBanner } from '@app-root/providers/offline-banner';
 import { useIsOffline } from '@shared/lib/network-status';
@@ -88,14 +89,16 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <AppProviders>
-      <ThemeBridge>
-        <AuthGuard>
-          <OfflineBanner />
-          <OfflineAwareStack />
-        </AuthGuard>
-      </ThemeBridge>
-    </AppProviders>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AppProviders>
+        <ThemeBridge>
+          <AuthGuard>
+            <OfflineBanner />
+            <OfflineAwareStack />
+          </AuthGuard>
+        </ThemeBridge>
+      </AppProviders>
+    </GestureHandlerRootView>
   );
 }
 

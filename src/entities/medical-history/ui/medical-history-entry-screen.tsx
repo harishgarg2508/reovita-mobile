@@ -18,7 +18,8 @@ export function MedicalHistoryEntryScreen({ entryId, initialDate }: { entryId?: 
   if (!entryId) {
     // The key changes with the date, so opening the form for another day starts it empty instead of keeping the old values.
     const day = initialDate ?? todayIso();
-    return <MedicalHistoryForm key={`add-${day}`} initialDate={day} onClose={back} />;
+    // After a new entry is saved, the page opens again as a fresh add form.
+    return <MedicalHistoryForm key={`add-${day}`} initialDate={day} onClose={back} onSaved={() => router.replace('/(app)/medical-history-entry' as never)} />;
   }
 
   if (list.isPending) {
