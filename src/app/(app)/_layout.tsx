@@ -107,6 +107,7 @@ export default function AppLayout() {
       {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
       {/* Move draws its own header with a back button, and opens from a dashboard tile. */}
       <Drawer.Screen name="move" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="meal-scan" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       {/* The calendar draws its own header with a back button, and opens from the home header. */}
       <Drawer.Screen name="calendar" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="metrics" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />

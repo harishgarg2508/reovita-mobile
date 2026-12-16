@@ -11,7 +11,7 @@ export function PdfViewer({ visible, uri, title, onClose, onDetails }: { visible
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={[styles.root, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+      <View style={[styles.root, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close the report" onPress={onClose} hitSlop={8} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={24} color={p.text} />

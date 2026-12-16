@@ -205,7 +205,7 @@ export function ScanScreen() {
       <ScrollView
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.codeContainer, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+        contentContainerStyle={[styles.codeContainer, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.topRow}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back to scanner" onPress={resetToScan} style={styles.backCircle}>
             <Ionicons name="chevron-back" size={22} color={p.textStrong} />
@@ -253,7 +253,7 @@ export function ScanScreen() {
             disabled={trimmed.length === 0 || asking}
             onPress={submitCode}
             style={({ pressed }) => [styles.codeSubmitBtn, pressed && { opacity: 0.86 }, (trimmed.length === 0 || asking) && styles.disabled]}>
-            {asking ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="lock-open-outline" size={20} color="#FFFFFF" />}
+            {asking ? <ActivityIndicator color={p.onAccent} /> : <Ionicons name="lock-open-outline" size={20} color={p.onAccent} />}
             <Text style={styles.codeSubmitText}>{asking ? 'Asking...' : 'Ask for access'}</Text>
           </Pressable>
 
@@ -534,7 +534,7 @@ export function ScanScreen() {
           if (data !== null) void onScanned(data);
         }}
       />
-      <View style={[styles.cameraTopBar, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.cameraTopBar, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={toDashboard} style={styles.cameraBackBtn}>
           <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </Pressable>
@@ -830,7 +830,7 @@ function makeStyles(p: Palette) {
     clearBtn: { position: 'absolute', right: 14, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft },
     bigCodeInput: { height: 60, borderRadius: 18, borderWidth: 1.5, borderColor: p.accent, backgroundColor: p.card, paddingLeft: 20, paddingRight: 52, fontSize: 20, fontWeight: '700', color: p.textStrong, letterSpacing: 2, fontVariant: ['tabular-nums'] },
     codeSubmitBtn: { height: 54, borderRadius: 18, backgroundColor: p.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-    codeSubmitText: { fontSize: 16, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
+    codeSubmitText: { fontSize: 16, fontFamily: 'Poppins_600SemiBold', color: p.onAccent },
     switchBtn: { height: 48, borderRadius: 16, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
     switchBtnText: { fontSize: 14.5, fontFamily: 'Poppins_600SemiBold', color: p.accent },
     cameraScreen: { flex: 1, backgroundColor: '#000000' },

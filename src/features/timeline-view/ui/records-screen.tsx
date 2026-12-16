@@ -28,7 +28,7 @@ export function RecordsScreen() {
   const items = records.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + Gap.group }]}>
+    <View style={[styles.container, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <Text style={styles.title}>Records</Text>
       <Text style={styles.subtitle}>Your uploaded reports and the results taken from each one.</Text>
       {records.isPending ? (
@@ -235,7 +235,7 @@ function RecordCard({ record, styles, p }: { record: RecordItem; styles: Styles;
                 void openViewer();
               }}
               style={({ pressed }) => [styles.primaryAction, pressed && { opacity: 0.85 }, downloading && { opacity: 0.5 }]}>
-              {downloading ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="document-text-outline" size={18} color="#FFFFFF" />}
+              {downloading ? <ActivityIndicator color={p.onAccent} /> : <Ionicons name="document-text-outline" size={18} color={p.onAccent} />}
               <Text style={styles.primaryActionText}>View file</Text>
             </Pressable>
           ) : null}
@@ -392,7 +392,7 @@ function makeStyles(p: Palette) {
     obsScroll: { maxHeight: 220 },
     drawerActions: { gap: 10, paddingTop: 4 },
     primaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 25, backgroundColor: p.accent },
-    primaryActionText: { ...Type.bodyStrong, color: '#FFFFFF' },
+    primaryActionText: { ...Type.bodyStrong, color: p.onAccent },
     secondaryActionsRow: { flexDirection: 'row', gap: 10 },
     secondaryAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 46, borderRadius: 23, backgroundColor: p.bg, borderWidth: 1, borderColor: p.border },
     secondaryActionText: { ...Type.label, color: p.accent },

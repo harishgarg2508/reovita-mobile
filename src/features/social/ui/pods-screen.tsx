@@ -53,7 +53,7 @@ export function PodsScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
       <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={p.text} />
@@ -92,8 +92,8 @@ export function PodsScreen() {
                 setCreating(true);
               }}
               style={[styles.newPod, { backgroundColor: p.accent, borderColor: p.accent }]}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-              <Text style={[styles.newPodText, { color: '#FFFFFF' }]}>Make a pod</Text>
+              <Ionicons name="add" size={20} color={p.onAccent} />
+              <Text style={[styles.newPodText, { color: p.onAccent }]}>Make a pod</Text>
             </Pressable>
           </View>
 
@@ -138,7 +138,7 @@ export function PodsScreen() {
                         answer.mutate({ id: invite.id, accept: true });
                       }}
                       style={[styles.btn, { backgroundColor: p.accent }]}>
-                      <Text style={styles.btnText}>Join Squad</Text>
+                      <Text style={[styles.btnText, { color: p.onAccent }]}>Join Squad</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -280,7 +280,7 @@ export function PodsScreen() {
               disabled={!name.trim() || create.isPending}
               onPress={submit}
               style={[styles.btn, { backgroundColor: p.accent }, !name.trim() && { opacity: 0.5 }]}>
-              {create.isPending ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.btnText}>Create Squad</Text>}
+              {create.isPending ? <ActivityIndicator size="small" color={p.onAccent} /> : <Text style={[styles.btnText, { color: p.onAccent }]}>Create Squad</Text>}
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => setCreating(false)} style={[styles.btn, { borderColor: p.border, borderWidth: 1 }]}>
               <Text style={[styles.btnText, { color: p.text }]}>Cancel</Text>

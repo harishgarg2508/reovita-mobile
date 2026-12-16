@@ -28,7 +28,7 @@ export function MedicalHistoryScreen() {
       style={styles.scroll}
       stickyHeaderIndices={[0]}
       contentContainerStyle={[styles.container, { paddingTop: 0, paddingBottom: insets.bottom + 24 }]}>
-      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: insets.top + 12 }]}>
+      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={18} color={p.accent} />
         </Pressable>
@@ -40,11 +40,11 @@ export function MedicalHistoryScreen() {
 
       <View style={styles.toggle}>
         <Pressable accessibilityRole="button" onPress={() => setView('list')} style={[styles.toggleBtn, view === 'list' && styles.toggleOn]}>
-          <Ionicons name="list-outline" size={16} color={view === 'list' ? '#FFFFFF' : p.accent} />
+          <Ionicons name="list-outline" size={16} color={view === 'list' ? p.onAccent : p.accent} />
           <Text style={[styles.toggleText, view === 'list' && styles.toggleTextOn]}>List</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => setView('calendar')} style={[styles.toggleBtn, view === 'calendar' && styles.toggleOn]}>
-          <Ionicons name="calendar-outline" size={16} color={view === 'calendar' ? '#FFFFFF' : p.accent} />
+          <Ionicons name="calendar-outline" size={16} color={view === 'calendar' ? p.onAccent : p.accent} />
           <Text style={[styles.toggleText, view === 'calendar' && styles.toggleTextOn]}>Calendar</Text>
         </Pressable>
       </View>
@@ -52,7 +52,7 @@ export function MedicalHistoryScreen() {
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>Health log entries</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Add health log entry" onPress={openAdd} style={({ pressed }) => [styles.addEntryBtn, pressed && { opacity: 0.86 }]}>
-          <Ionicons name="add" size={16} color="#FFFFFF" />
+          <Ionicons name="add" size={16} color={p.onAccent} />
           <Text style={styles.addEntryText}>Add entry</Text>
         </Pressable>
       </View>
@@ -93,12 +93,12 @@ function makeStyles(p: Palette) {
     sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     sectionTitle: { flex: 1, fontSize: 20, lineHeight: 27, fontWeight: '700', color: p.textStrong },
     addEntryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: p.accent },
-    addEntryText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: '#FFFFFF' },
+    addEntryText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: p.onAccent },
     toggle: { flexDirection: 'row', gap: 4, backgroundColor: p.surface, borderRadius: 16, borderWidth: 1, borderColor: p.border, padding: 4 },
     toggleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 40, borderRadius: 12 },
     toggleOn: { backgroundColor: p.accent },
     toggleText: { fontSize: 14, fontWeight: '600', color: p.accent },
-    toggleTextOn: { color: '#FFFFFF' },
+    toggleTextOn: { color: p.onAccent },
   });
 }
 

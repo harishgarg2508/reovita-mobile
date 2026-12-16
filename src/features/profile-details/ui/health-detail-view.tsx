@@ -100,7 +100,7 @@ export function HealthDetailView({ part, familyView }: { part: HealthPart; famil
   })();
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
           <Ionicons name="chevron-back" size={26} color={p.text} />
