@@ -1,6 +1,7 @@
 import * as NavigationBar from 'expo-navigation-bar';
 import * as SystemUI from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, type PropsWithChildren } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
@@ -9,6 +10,18 @@ import { PALETTES } from '@shared/ui/theme/palette';
 import { ThemeSchemeProvider, type ResolvedScheme } from '@shared/ui/theme/theme-context';
 
 import { useAppSelector } from '../store';
+
+const APP_DARK_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: PALETTES.dark.bg,
+    card: PALETTES.dark.card,
+    border: PALETTES.dark.border,
+    primary: PALETTES.dark.accent,
+    text: PALETTES.dark.text,
+  },
+};
 
 // Resolves the user's theme choice (system, light or dark) and provides it to navigation and shared UI.
 export function ThemeBridge({ children }: PropsWithChildren) {
@@ -26,7 +39,8 @@ export function ThemeBridge({ children }: PropsWithChildren) {
 
   return (
     <ThemeSchemeProvider value={scheme}>
-      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>{children}</ThemeProvider>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <ThemeProvider value={scheme === 'dark' ? APP_DARK_THEME : DefaultTheme}>{children}</ThemeProvider>
     </ThemeSchemeProvider>
   );
 }

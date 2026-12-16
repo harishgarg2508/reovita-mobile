@@ -528,6 +528,6 @@ function makeStyles(p: Palette) {
     cancelBtn: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1, borderColor: p.accent, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' },
     cancelText: { fontSize: 15, fontWeight: '600', color: p.accent },
     saveBtn: { flex: 1, height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
-    saveText: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
+    saveText: { fontSize: 15, fontWeight: '600', color: p.onAccent },
   });
 }

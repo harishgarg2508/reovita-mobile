@@ -113,7 +113,7 @@ export function TrackerProgress({
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={[
         styles.page,
-        { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: insets.bottom + 110 },
+        { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 110 },
       ]}
       showsVerticalScrollIndicator={false}>
       {/* App Header */}

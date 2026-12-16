@@ -158,7 +158,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
     <ScrollView
       ref={scrollRef}
       style={styles.scroll}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + Gap.group, paddingBottom: insets.bottom + 120 }]}>
+      contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 120 }]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Profile</Text>
@@ -291,7 +291,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
                   <Text style={styles.outlineBtnText}>{copied ? 'Copied' : 'Copy code'}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={shareCode} disabled={!codename} style={styles.solidBtn}>
-                  <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
+                  <Ionicons name="share-social-outline" size={16} color={p.onAccent} />
                   <Text style={styles.solidBtnText}>Share code</Text>
                 </Pressable>
               </View>
@@ -312,7 +312,12 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
       <BottomSheet visible={activeSheet === 'models'} onClose={() => setActiveSheet(null)}>
         <Text style={styles.sheetTitle}>AI Models</Text>
         <Text style={styles.sectionLine}>Models are stored on this phone. Your health records are not uploaded when you download one.</Text>
-        <ModelDownloadsSheet />
+        <ModelDownloadsSheet
+          onUseModel={() => {
+            setActiveSheet(null);
+            setTimeout(() => router.push('/(app)/ask-ai' as never), 200);
+          }}
+        />
       </BottomSheet>
 
       {/* Subscription & Plan sheet */}
@@ -489,7 +494,7 @@ function makeStyles(p: Palette) {
     outlineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: p.accent },
     outlineBtnText: { ...Type.label, color: p.accent },
     solidBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, backgroundColor: p.accent },
-    solidBtnText: { ...Type.label, color: '#FFFFFF' },
+    solidBtnText: { ...Type.label, color: p.onAccent },
     sectionLine: { ...Type.small, color: p.muted },
     permList: { marginTop: Gap.inner, borderTopWidth: Rule, borderTopColor: p.border },
     permRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, borderBottomWidth: Rule, borderBottomColor: p.border },

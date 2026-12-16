@@ -12,8 +12,10 @@ import {
   pauseModelDownload,
   refreshModelStatuses,
   removeModel,
+  selectModel,
   startModelDownload,
   useModelStatuses,
+  useSelectedModelId,
   type ModelStatus,
 } from '../model/model-store';
 
@@ -24,10 +26,11 @@ function formatBytes(bytes: number) {
 }
 
 // Lists the on-device models with download, pause, resume, cancel and remove. Downloads keep going when this sheet is closed.
-export function ModelDownloadsSheet() {
+export function ModelDownloadsSheet({ onUseModel }: { onUseModel?: (spec: ModelSpec) => void } = {}) {
   const p = usePalette();
   const styles = useMemo(() => makeStyles(p), [p]);
   const statuses = useModelStatuses();
+  const selectedId = useSelectedModelId();
 
   useEffect(() => {
     void refreshModelStatuses();
@@ -36,17 +39,48 @@ export function ModelDownloadsSheet() {
   return (
     <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
       {MODEL_CATALOG.map((spec) => (
-        <ModelRow key={spec.id} spec={spec} status={statuses[spec.id]} p={p} styles={styles} />
+        <ModelRow
+          key={spec.id}
+          spec={spec}
+          status={statuses[spec.id]}
+          selected={selectedId === spec.id}
+          onUseModel={onUseModel}
+          p={p}
+          styles={styles}
+        />
       ))}
     </ScrollView>
   );
 }
 
-function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelStatus; p: Palette; styles: ReturnType<typeof makeStyles> }) {
+function ModelRow({
+  spec,
+  status,
+  selected,
+  onUseModel,
+  p,
+  styles,
+}: {
+  spec: ModelSpec;
+  status: ModelStatus;
+  selected: boolean;
+  onUseModel?: (spec: ModelSpec) => void;
+  p: Palette;
+  styles: ReturnType<typeof makeStyles>;
+}) {
   const [infoOpen, setInfoOpen] = useState(false);
   const router = useRouter();
-  // The on-device runtime only exists on the phone. "Use" opens Ask AI once the file is installed.
-  const canUse = Platform.OS !== 'web' && spec.id === 'medgemma-4b' && status.kind === 'installed';
+  // The on-device runtime only exists on the phone. "Use" selects this model and opens Ask AI once installed.
+  const canUse = Platform.OS !== 'web' && status.kind === 'installed';
+
+  function handleUse() {
+    selectModel(spec.id);
+    if (onUseModel) {
+      onUseModel(spec);
+    } else {
+      router.push('/(app)/ask-ai' as never);
+    }
+  }
 
   function confirmRemove() {
     Alert.alert('Remove this model?', `${spec.name} will be deleted from this phone. You can download it again later.`, [
@@ -75,7 +109,7 @@ function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelS
 
       {status.kind === 'missing' ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Download ${spec.name}`} onPress={() => void startModelDownload(spec)} style={styles.solidBtn}>
-          <Ionicons name="cloud-download-outline" size={18} color="#FFFFFF" />
+          <Ionicons name="cloud-download-outline" size={18} color={p.onAccent} />
           <Text style={styles.solidBtnText}>Download</Text>
         </Pressable>
       ) : null}
@@ -127,8 +161,8 @@ function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelS
           </View>
           <View style={styles.actions}>
             {canUse ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Use ${spec.name} in Ask AI`} onPress={() => router.push('/(app)/ask-ai' as never)} style={styles.linkBtn}>
-                <Text style={[styles.linkText, { color: p.accent }]}>Use</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Use ${spec.name} in Ask AI`} onPress={handleUse} style={styles.linkBtn}>
+                <Text style={[styles.linkText, { color: p.accent }]}>{selected ? 'Active · Open' : 'Use'}</Text>
               </Pressable>
             ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${spec.name}`} onPress={confirmRemove} style={styles.linkBtn}>
@@ -172,7 +206,7 @@ function makeStyles(p: Palette) {
     note: { fontFamily: Font.regular, fontSize: 13, lineHeight: 18, color: p.muted },
     error: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18, color: p.red },
     solidBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, backgroundColor: p.accent },
-    solidBtnText: { fontFamily: Font.semibold, fontSize: 15, color: '#FFFFFF' },
+    solidBtnText: { fontFamily: Font.semibold, fontSize: 15, color: p.onAccent },
     progressBlock: { gap: 8 },
     progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
     progressFill: { height: 6, borderRadius: 3 },

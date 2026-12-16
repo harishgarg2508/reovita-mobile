@@ -1,6 +1,6 @@
   import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
   import { useQueryClient } from '@tanstack/react-query';
-  import { useFocusEffect, useRouter } from 'expo-router';
+  import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
   import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
   import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
   import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
@@ -10,6 +10,7 @@
   import { useHome } from '@entities/home';
   import { useProfileCompleteness, type OnboardingStepKey } from '@entities/profile';
   import { stepHref, type OnboardingStepNumber } from '@features/onboarding-step';
+import { QUICK_ACCESS_LIMIT, QuickAccessPicker, quickAccessItem, useQuickAccess, type QuickAccessItem } from '@features/quick-access';
   import { bmi, FamilyHealthSummary, useProfileStepSaved } from '@features/profile-details';
   import { useAccountProfiles, useActiveProfile, useIsFamilyView } from '@features/profile-switch';
   import { PullIndicator, usePullToRefresh } from '@shared/ui/pull-to-refresh';
@@ -26,18 +27,18 @@ import { StackIn } from '@shared/ui/stack-in';
 
   // Colours for the two themes, taken from the dashboard designs.
   const DARK = {
-    bg: '#0B0A12',
-    card: '#16142A',
-    border: '#2B2846',
+    bg: '#0F1115',
+    card: '#181B20',
+    border: '#2A2E37',
     text: '#FFFFFF',
-    muted: '#A9A3C8',
-    iconBg: '#22203A',
+    muted: '#9CA3AF',
+    iconBg: '#21252C',
     purple: '#1F6F3F',
     lime: '#D4FF3F',
     red: '#E34255',
-    redSoft: '#2E1624',
-    redBorder: '#5A2440',
-    track: '#2B2846',
+    redSoft: '#2C161B',
+    redBorder: '#57222B',
+    track: '#2A2E37',
   };
   const LIGHT = {
     bg: '#FFFFFF',
@@ -593,6 +594,12 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const router = useRouter();
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
   const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
+  // The tiles the person chose on the Metrics and tools screen, hidden when this view cannot show them.
+  const quickIds = useQuickAccess();
+  const quickItems = quickIds
+    .map((id) => quickAccessItem(id))
+    .filter((item): item is QuickAccessItem => !!item && !(familyView && !!item.hideWhenFamily) && !(offline && !!item.hideWhenOffline));
+  const openQuick = (item: QuickAccessItem) => router.push((item.premium && locked ? '/(app)/subscription' : item.route) as never);
   const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false) => (
     <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
@@ -614,27 +621,36 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           <Ionicons name="arrow-forward" size={14} color={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN} />
         </Pressable>
       </View>
-      <View style={designStyles.bento}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Health log" onPress={() => router.push('/(app)/medical-history')} style={[designStyles.bentoBig, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
-          <View style={designStyles.bentoTop}>
-            <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
-              <Ionicons name="journal-outline" size={20} color={tileIcon} />
-            </View>
-            <View style={designStyles.diagArrow}>
-              <Ionicons name="arrow-up-outline" size={17} color={p.muted} />
-            </View>
+      {quickItems.length === 0 ? (
+        <Text style={[Type.small, { color: p.muted }]}>No tiles are showing. Tap Edit on Metrics and tools to choose up to 4.</Text>
+      ) : (
+        <>
+          <View style={designStyles.bento}>
+            {quickItems[0] ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={quickItems[0].title} onPress={() => openQuick(quickItems[0])} style={[designStyles.bentoBig, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
+                <View style={designStyles.bentoTop}>
+                  <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
+                    <Ionicons name={quickItems[0].icon} size={20} color={tileIcon} />
+                  </View>
+                  <View style={designStyles.diagArrow}>
+                    <Ionicons name="arrow-up-outline" size={17} color={p.muted} />
+                  </View>
+                </View>
+                <View>
+                  <Text style={[designStyles.bigTitle, { color: p.text }]}>{quickItems[0].title}</Text>
+                  <Text style={[Type.small, { color: p.muted }]}>{quickItems[0].subtitle}</Text>
+                </View>
+              </Pressable>
+            ) : null}
+            {quickItems.length > 1 ? (
+              <View style={designStyles.bentoSide}>
+                {quickItems.slice(1, 3).map((item) => row(item.title, null, item.icon, () => openQuick(item)))}
+              </View>
+            ) : null}
           </View>
-          <View>
-            <Text style={[designStyles.bigTitle, { color: p.text }]}>Health log</Text>
-            <Text style={[Type.small, { color: p.muted }]}>Your health entries</Text>
-          </View>
-        </Pressable>
-        <View style={designStyles.bentoSide}>
-          {familyView || offline ? null : row('Move', null, 'walk-outline', () => router.push('/(app)/move' as never))}
-          {row('Vitals', null, 'pulse-outline', () => router.push('/(app)/measurements'))}
-        </View>
-      </View>
-      {familyView || offline ? null : row('Calorie tracker', null, 'flame-outline', () => router.push((locked ? '/(app)/subscription' : '/(app)/calorie-tracker') as never), true)}
+          {quickItems[3] ? row(quickItems[3].title, null, quickItems[3].icon, () => openQuick(quickItems[3]), true) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -687,8 +703,8 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 subtitle="Your uploaded reports"
                 right={
                   reportsCount > 0 ? (
-                    <View style={[styles.toolCountPill, { backgroundColor: scheme === 'dark' ? '#1F1D33' : '#F1F5F9' }]}>
-                      <Text style={[styles.toolCountText, { color: scheme === 'dark' ? '#A9A3C8' : '#475569' }]}>{countLabel(reportsCount)}</Text>
+                    <View style={[styles.toolCountPill, { backgroundColor: scheme === 'dark' ? '#21252C' : '#F1F5F9' }]}>
+                      <Text style={[styles.toolCountText, { color: scheme === 'dark' ? '#9CA3AF' : '#475569' }]}>{countLabel(reportsCount)}</Text>
                     </View>
                   ) : null
                 }
@@ -722,17 +738,33 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     const plan = useSubscription();
     const home = useHome();
     const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
+    // Edit lives in the URL (?edit=true) so it survives reloads and can be shared.
+    const params = useLocalSearchParams<{ edit?: string }>();
+    const editing = params.edit === 'true';
+    // True while a tile is being dragged, so the page does not scroll with it.
+    const [reordering, setReordering] = useState(false);
+    const quickSelected = useQuickAccess();
+    const quickReady = quickSelected.length === QUICK_ACCESS_LIMIT;
     return (
-      <ScrollView
-        contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
-        <View style={styles.screenHead}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as never)} hitSlop={8} style={styles.screenBack}>
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
+        {/* The header stays fixed at the top; only the list below scrolls. */}
+        <View style={[styles.screenHead, { paddingTop: Math.max(insets.top, 20) + 8, paddingHorizontal: 22, paddingBottom: 12, marginBottom: 0 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (editing ? router.replace('/(app)/metrics' as never) : goBackOr(router, '/(app)/(tabs)/dashboard' as never))} hitSlop={8} style={styles.screenBack}>
             <Ionicons name="chevron-back" size={26} color={p.text} />
           </Pressable>
           <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
+          <View style={styles.flexSpacer} />
+          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Done editing quick access' : 'Edit quick access'} onPress={() => (editing ? router.replace('/(app)/metrics' as never) : router.setParams({ edit: 'true' }))} hitSlop={10} disabled={editing && !quickReady} accessibilityState={{ disabled: editing && !quickReady }} style={[styles.editButton, editing && !quickReady && { opacity: 0.4 }]}>
+            <Text style={[styles.editText, { color: scheme === 'dark' ? '#6FD08C' : BRAND_GREEN }]}>{editing ? 'Done' : 'Edit'}</Text>
+          </Pressable>
         </View>
-        <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />
-      </ScrollView>
+        <ScrollView
+          style={{ flex: 1 }}
+          scrollEnabled={!reordering}
+          contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
+          {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
+        </ScrollView>
+      </View>
     );
   }
 
@@ -844,6 +876,9 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     screenHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
     screenBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
     screenTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
+    editButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+    editText: { fontSize: 15, fontWeight: '600' },
+    flexSpacer: { flex: 1 },
     screenSub: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
     groupFlat: { marginTop: 4 },
     groupLabel: { fontSize: 13, fontWeight: '600', marginTop: 14, marginBottom: 2 },
@@ -976,10 +1011,11 @@ const designStyles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   bento: { flexDirection: 'row', gap: 7 },
+  quickList: { gap: 7 },
   bentoBig: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 10, justifyContent: 'space-between', minHeight: 104 },
   bentoTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   diagArrow: { transform: [{ rotate: '45deg' }] },
-  bentoSide: { width: 152, gap: 7 },
+  bentoSide: { width: 168, gap: 7 },
   bigTitle: { fontSize: 18, fontWeight: '600' },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 8 },
   tileIcon: { width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

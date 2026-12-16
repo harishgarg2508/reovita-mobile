@@ -27,12 +27,31 @@ const totals = new Map<string, number>();
 const running = new Map<string, 'run' | 'pause' | 'cancel'>();
 const aborts = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
+let selectedModelId: string | null = null;
 let version = 0;
 
 function emit(id: string, status: ModelStatus) {
   statuses.set(id, status);
+  if (status.kind === 'installed' && (!selectedModelId || statuses.get(selectedModelId)?.kind !== 'installed')) {
+    selectedModelId = id;
+  } else if (status.kind !== 'installed' && selectedModelId === id) {
+    const fallback = MODEL_CATALOG.find((m) => m.id !== id && statuses.get(m.id)?.kind === 'installed');
+    selectedModelId = fallback?.id ?? null;
+  }
   version += 1;
   listeners.forEach((listen) => listen());
+}
+
+export function selectModel(id: string) {
+  if (statuses.get(id)?.kind !== 'installed') return;
+  selectedModelId = id;
+  version += 1;
+  listeners.forEach((listen) => listen());
+}
+
+export function useSelectedModelId(): string | null {
+  useSyncExternalStore(subscribe, () => version, () => version);
+  return selectedModelId;
 }
 
 function modelsDir() {

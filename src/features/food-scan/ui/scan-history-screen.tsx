@@ -44,7 +44,7 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
   const mint = dark ? '#12261B' : '#EEF8F2';
   const mintBadge = dark ? '#183626' : '#E6F5EC';
   const accent = dark ? '#6FD08C' : '#1F6F3F';
-  const onAccent = dark ? '#0B0A12' : '#FFFFFF';
+  const onAccent = dark ? '#0F1115' : '#FFFFFF';
 
   const router = useRouter();
   const insets = useSafeAreaInsets();

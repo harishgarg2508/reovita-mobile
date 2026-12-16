@@ -55,7 +55,7 @@ export function JourneysScreen() {
   const ended = (journeys.data ?? []).filter((j) => j.status === 'ended');
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
       <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={20} color={p.text} />
@@ -90,8 +90,8 @@ export function JourneysScreen() {
                 setChoosing(true);
               }}
               style={[styles.startBtn, { backgroundColor: p.accent }]}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-              <Text style={styles.startText}>Start a journey</Text>
+              <Ionicons name="add" size={20} color={p.onAccent} />
+              <Text style={[styles.startText, { color: p.onAccent }]}>Start a journey</Text>
             </Pressable>
           </View>
 
@@ -367,9 +367,9 @@ function CustomMapForm({ previewWidth, onBack, onClose }: { previewWidth: number
             { backgroundColor: nameOk ? p.accent : p.accentSoft },
           ]}>
           {start.isPending ? (
-            <ActivityIndicator color={nameOk ? '#FFFFFF' : p.accent} />
+            <ActivityIndicator color={nameOk ? p.onAccent : p.accent} />
           ) : (
-            <Text style={[styles.btnText, !nameOk && { color: p.muted }]}>Create map</Text>
+            <Text style={[styles.btnText, { color: nameOk ? p.onAccent : p.muted }]}>Create map</Text>
           )}
         </Pressable>
       </ScrollView>

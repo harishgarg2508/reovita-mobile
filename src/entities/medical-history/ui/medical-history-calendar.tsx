@@ -200,7 +200,7 @@ function makeStyles(p: Palette) {
     dayCircleToday: { backgroundColor: p.accent },
     dayText: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: p.textStrong },
     dayTextFuture: { color: p.muted },
-    dayTextToday: { color: '#FFFFFF', fontWeight: '700' },
+    dayTextToday: { color: p.onAccent, fontWeight: '700' },
     cellFuture: { opacity: 0.7 },
     guidanceBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.accentSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13 },
     guidanceText: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: '500', color: p.accent },

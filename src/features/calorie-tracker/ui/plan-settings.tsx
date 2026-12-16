@@ -51,7 +51,7 @@ export function PlanSettings({
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       {/* Header stays fixed at the top; only the content below scrolls. */}
-      <View style={[styles.page, { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: 0 }]}>
+      <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
         <View style={styles.appHeader}>
           <Pressable
             accessibilityRole="button"

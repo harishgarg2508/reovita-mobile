@@ -85,7 +85,7 @@ export function MoveScreen() {
   ];
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
       <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}
           onPress={() => goBackOr(router, '/dashboard')} style={styles.backBtn}>
@@ -132,7 +132,7 @@ export function MoveScreen() {
                 setHabitsOpen(true);
               }}
               style={({ pressed }) => [styles.primary, { backgroundColor: p.accent }, pressed && { opacity: 0.88 }]}>
-              <Text style={[SOCIAL_TYPE.bodyStrong, { color: '#FFFFFF' }]}>Check in today</Text>
+              <Text style={[SOCIAL_TYPE.bodyStrong, { color: p.onAccent }]}>Check in today</Text>
             </Pressable>
           </View>
 

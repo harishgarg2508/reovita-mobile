@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DietFocus, DietaryGoal, DietType } from '@entities/calorie-tracker';
 import { Button } from '@shared/ui';
@@ -92,6 +93,7 @@ export interface QuizStart {
 // editing: opened from a plan setting. Only that one question shows, with no progress bar, and its button updates the plan at once.
 export function GoalQuiz({ initial, startStep = 0, onClose, editing = false }: { initial?: QuizStart; startStep?: number; onClose?: () => void; editing?: boolean }) {
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   const plan = useDietaryPlanRequest();
   const [step, setStep] = useState(startStep);
   const [goal, setGoal] = useState<DietaryGoal | undefined>(initial?.goal);
@@ -137,7 +139,7 @@ export function GoalQuiz({ initial, startStep = 0, onClose, editing = false }: {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}>
+    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <TrackerHeader title={editing ? 'Edit plan' : 'Your plan'} onBack={editing || step === 0 ? onClose : back} />
       {editing ? null : (
         <View style={[styles.track, { backgroundColor: p.border }]}>

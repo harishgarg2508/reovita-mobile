@@ -48,7 +48,7 @@ export function ScoreHistoryScreen() {
         if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 200) loadMore();
       }}
       scrollEventThrottle={200}>
-      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: insets.top + 4 }]}>
+      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
