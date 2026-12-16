@@ -133,6 +133,7 @@ export default function AppLayout() {
       <Drawer.Screen name="health-view/[part]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="medical-history-entry" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="ask-ai" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="ai-models" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       {/* Food: each screen draws its own header with a back button, and none is a menu item (the dashboard has the cards). */}
       <Drawer.Screen name="subscription" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="calorie-tracker" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />

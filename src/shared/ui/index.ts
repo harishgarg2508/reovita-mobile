@@ -32,6 +32,7 @@ export {
   TabProfileIcon,
 } from './icons';
 export { goBackOr } from './screen-back/screen-back-button';
+export { ScreenHeader } from './screen-header';
 export { BottomSheet } from './bottom-sheet';
 export { ConfirmDialog } from './confirm-dialog/confirm-dialog';
 export * from './profile-switcher';

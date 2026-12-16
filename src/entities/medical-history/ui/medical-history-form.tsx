@@ -226,7 +226,7 @@ export function MedicalHistoryForm({
         setFiles((all) => [...all, uploaded]);
       }
       void queryClient.invalidateQueries({ queryKey: ['medical-histories'] });
-      if (!entry && onSaved) onSaved();
+      if (onSaved) onSaved();
       else onClose();
     } catch (err) {
       setError(isApiError(err) ? err.message : 'Could not save this entry. Try again.');
