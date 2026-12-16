@@ -85,6 +85,10 @@ export function TrackerScannerModal({
     if (!ok) return;
     onSubmitted(photo.uri);
     scanner.scan(photo);
+    // The analysis carries on in the dashboard, so the scanner closes as soon as it starts.
+    setCaptured(null);
+    setLocalError(null);
+    onClose();
   }
 
   async function handleSnap() {
