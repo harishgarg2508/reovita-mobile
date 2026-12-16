@@ -32,7 +32,7 @@ export function MedicalHistoryScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={18} color={p.accent} />
         </Pressable>
-        <Text style={[styles.title, styles.flex]}>Health log</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, styles.flex]}>Health log</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="What the health log is for" hitSlop={10} onPress={() => setInfoOpen(true)} style={styles.infoBtn}>
           <Ionicons name="information-circle-outline" size={20} color={p.accent} />
         </Pressable>
@@ -83,7 +83,7 @@ function makeStyles(p: Palette) {
     header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
     backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' },
     infoBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    title: { fontSize: 25, lineHeight: 32, fontWeight: '700', letterSpacing: -0.75, color: p.textStrong },
+    title: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.6, color: p.textStrong },
     flex: { flex: 1 },
     info: { gap: 10, paddingBottom: 8 },
     infoTitle: { fontSize: 18, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },

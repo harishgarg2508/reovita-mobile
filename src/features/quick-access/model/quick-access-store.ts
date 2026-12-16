@@ -62,6 +62,12 @@ export function moveQuickAccess(from: number, to: number) {
   save(next);
 }
 
+// Saves a new order for the showing tiles. Used by the drag-and-drop list.
+export function setQuickAccessOrder(ids: QuickAccessId[]) {
+  if (ids.length !== current.length) return;
+  save(ids);
+}
+
 export function removeQuickAccess(id: QuickAccessId) {
   save(current.filter((item) => item !== id));
 }

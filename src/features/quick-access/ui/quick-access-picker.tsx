@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutAnimation, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 
 import { Type, usePalette, type Palette } from '@shared/ui/theme';
 
@@ -13,38 +14,35 @@ import {
 } from '../model/quick-access-items';
 import {
   addQuickAccess,
-  moveQuickAccess,
   removeQuickAccess,
   resetQuickAccess,
+  setQuickAccessOrder,
   useQuickAccess,
 } from '../model/quick-access-store';
 
-// Slides the list below when a tile is added, removed, moved or reset.
+// Slides the list below when a tile is added, removed or reset.
 const animateChange = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 
-// Height of one showing row. Drag distance is converted to slots with this.
+// Height of one showing row.
 const ROW_HEIGHT = 64;
 // How long a finger must rest on a tile before it lifts for dragging.
 const LONG_PRESS_MS = 350;
 
-type Drag = { from: number; to: number; dy: number };
-
-const clampSlot = (value: number, total: number) => Math.min(total - 1, Math.max(0, value));
-
-// Where a row sits while another tile is dragged: rows between the old and new slot slide one step.
-function shiftFor(index: number, drag: Drag | null) {
-  if (!drag || drag.from === index) return 0;
-  if (drag.to > drag.from && index > drag.from && index <= drag.to) return -ROW_HEIGHT;
-  if (drag.to < drag.from && index >= drag.to && index < drag.from) return ROW_HEIGHT;
-  return 0;
-}
-
 // Shown inline on the Metrics and tools screen. At most QUICK_ACCESS_LIMIT tiles can be chosen at one time.
-export function QuickAccessPicker({ familyView, offline, onReorderChange }: { familyView: boolean; offline: boolean; onReorderChange?: (reordering: boolean) => void }) {
+export function QuickAccessPicker({
+  familyView,
+  offline,
+  onReorderChange,
+  onReset,
+}: {
+  familyView: boolean;
+  offline: boolean;
+  onReorderChange?: (reordering: boolean) => void;
+  onReset?: () => void;
+}) {
   const p = usePalette();
   const styles = useMemo(() => makeStyles(p), [p]);
   const selected = useQuickAccess();
-  const [drag, setDrag] = useState<Drag | null>(null);
   const full = selected.length >= QUICK_ACCESS_LIMIT;
 
   // Only the tiles this account can see right now are offered.
@@ -53,43 +51,37 @@ export function QuickAccessPicker({ familyView, offline, onReorderChange }: { fa
   const canAdd = offered.filter((item) => !selected.includes(item.id));
   const isDefault = selected.length === DEFAULT_QUICK_ACCESS.length && DEFAULT_QUICK_ACCESS.every((id, index) => selected[index] === id);
 
-  const handleDragStart = (index: number) => {
-    setDrag({ from: index, to: index, dy: 0 });
-    onReorderChange?.(true);
-  };
-
-  const handleDragMove = (index: number, dy: number) =>
-    setDrag((current) =>
-      current && current.from === index
-        ? { ...current, dy, to: clampSlot(index + Math.round(dy / ROW_HEIGHT), showing.length) }
-        : current,
-    );
-
-  const handleDragEnd = (index: number, dy: number) => {
-    const to = clampSlot(index + Math.round(dy / ROW_HEIGHT), showing.length);
-    setDrag(null);
-    onReorderChange?.(false);
-    if (to !== index) {
-      animateChange();
-      moveQuickAccess(index, to);
-    }
-  };
-
-  // While a tile is lifted, this overlay takes every touch, so the page cannot scroll under the finger.
-  const overlay = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponderCapture: () => true,
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_event, gesture) => {
-      if (drag) handleDragMove(drag.from, gesture.dy);
-    },
-    onPanResponderRelease: (_event, gesture) => {
-      if (drag) handleDragEnd(drag.from, gesture.dy);
-    },
-    onPanResponderTerminate: (_event, gesture) => {
-      if (drag) handleDragEnd(drag.from, gesture.dy);
-    },
-  });
+  // A long press on the tile lifts it; the list handles the drag and the slide of the other tiles.
+  // The remove control sits beside the long-press area, so no button is nested inside another.
+  const renderShowing = ({ item, drag, isActive }: RenderItemParams<QuickAccessItem>) => (
+    <View style={[styles.row, styles.showingRow, isActive && styles.lifted]}>
+      <Pressable
+        onLongPress={drag}
+        delayLongPress={LONG_PRESS_MS}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title}. Long press and drag to reorder`}
+        style={styles.grip}>
+        <View style={styles.rowIcon}>
+          <Ionicons name={item.icon} size={18} color={p.accent} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>{item.title}</Text>
+          <Text style={styles.rowSub}>{item.subtitle}</Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${item.title} from quick access`}
+        hitSlop={10}
+        onPress={() => {
+          animateChange();
+          removeQuickAccess(item.id);
+        }}
+        style={styles.action}>
+        <Ionicons name="remove-circle-outline" size={24} color={p.red} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <View style={styles.wrap}>
@@ -101,31 +93,20 @@ export function QuickAccessPicker({ familyView, offline, onReorderChange }: { fa
       <Text style={styles.section}>Showing</Text>
       {showing.length > 1 ? <Text style={styles.hint}>Long press a tile, then drag it to change its order.</Text> : null}
       {showing.length === 0 ? <Text style={styles.body}>Nothing is showing. Add a tile below.</Text> : null}
-      <View>
-      {showing.map((item, index) => (
-        <ShowingRow
-          key={item.id}
-          item={item}
-          index={index}
-          styles={styles}
-          iconColor={p.accent}
-          cardColor={p.card}
-          removeColor={p.red}
-          isDragging={drag?.from === index}
-          dy={drag?.from === index ? drag.dy : 0}
-          shift={shiftFor(index, drag)}
-          onDragStart={handleDragStart}
-          onRemove={() => {
-            animateChange();
-            removeQuickAccess(item.id);
-          }}
-        />
-      ))}
+      <DraggableFlatList
+        data={showing}
+        keyExtractor={(item) => item.id}
+        renderItem={renderShowing}
+        scrollEnabled={false}
+        onDragBegin={() => onReorderChange?.(true)}
+        onDragEnd={({ data }) => {
+          onReorderChange?.(false);
+          setQuickAccessOrder(data.map((item) => item.id));
+        }}
+      />
       {Array.from({ length: QUICK_ACCESS_LIMIT - showing.length }, (_, slot) => (
         <EmptySlot key={`empty-${slot}`} styles={styles} />
       ))}
-      {drag ? <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]} {...overlay.panHandlers} /> : null}
-      </View>
 
       <Text style={styles.section}>Can be added</Text>
       {full ? <Text style={styles.body}>{QUICK_ACCESS_LIMIT} tiles are showing. Remove one to add another.</Text> : null}
@@ -162,84 +143,13 @@ export function QuickAccessPicker({ familyView, offline, onReorderChange }: { fa
         onPress={() => {
           animateChange();
           resetQuickAccess();
+          // Back to the default tiles, so the edit closes.
+          onReset?.();
         }}
         style={[styles.reset, isDefault && styles.rowDisabled]}>
         <Text style={[styles.resetText, { color: p.accent }]}>Reset to default</Text>
       </Pressable>
     </View>
-  );
-}
-
-// One showing tile. Long press lifts it; dragging moves it and the tiles it passes slide aside.
-function ShowingRow({
-  item,
-  index,
-  styles,
-  iconColor,
-  cardColor,
-  removeColor,
-  isDragging,
-  dy,
-  shift,
-  onDragStart,
-  onRemove,
-}: {
-  item: QuickAccessItem;
-  index: number;
-  styles: ReturnType<typeof makeStyles>;
-  iconColor: string;
-  cardColor: string;
-  removeColor: string;
-  isDragging: boolean;
-  dy: number;
-  shift: number;
-  onDragStart: (index: number) => void;
-  onRemove: () => void;
-}) {
-  const [slide] = useState(() => new Animated.Value(0));
-
-  // Neighbours glide to their new slot instead of jumping.
-  useEffect(() => {
-    const glide = Animated.timing(slide, { toValue: shift, duration: 180, useNativeDriver: true });
-    glide.start();
-    return () => glide.stop();
-  }, [shift, slide]);
-
-  return (
-    <Animated.View
-      style={[
-        styles.row,
-        styles.showingRow,
-        {
-          transform: [{ translateY: isDragging ? dy : slide }],
-          zIndex: isDragging ? 5 : 0,
-          elevation: isDragging ? 6 : 0,
-          backgroundColor: isDragging ? cardColor : 'transparent',
-        },
-      ]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title}. Long press and drag to reorder`}
-        delayLongPress={LONG_PRESS_MS}
-        onLongPress={() => onDragStart(index)}
-        style={styles.grip}>
-        <View style={styles.rowIcon}>
-          <Ionicons name={item.icon} size={18} color={iconColor} />
-        </View>
-        <View style={styles.rowText}>
-          <Text style={styles.rowTitle}>{item.title}</Text>
-          <Text style={styles.rowSub}>{item.subtitle}</Text>
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove ${item.title} from quick access`}
-        hitSlop={10}
-        onPress={onRemove}
-        style={styles.action}>
-        <Ionicons name="remove-circle-outline" size={24} color={removeColor} />
-      </Pressable>
-    </Animated.View>
   );
 }
 
@@ -273,8 +183,9 @@ function makeStyles(p: Palette) {
     hint: { ...Type.small, color: p.muted, fontStyle: 'italic' },
     section: { ...Type.label, color: p.muted, marginTop: 10 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border },
-    showingRow: { height: ROW_HEIGHT, borderRadius: 10, borderBottomWidth: 0, paddingHorizontal: 4 },
     grip: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: ROW_HEIGHT },
+    showingRow: { height: ROW_HEIGHT, borderRadius: 10, borderBottomWidth: 0, paddingHorizontal: 4, marginVertical: 2 },
+    lifted: { backgroundColor: p.card, elevation: 6, shadowOpacity: 0.3, shadowRadius: 6 },
     emptySlot: { height: ROW_HEIGHT, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: p.border, backgroundColor: p.accentSoft, justifyContent: 'center', paddingHorizontal: 12, marginVertical: 2 },
     emptyText: { ...Type.small, color: p.muted },
     rowDisabled: { opacity: 0.5 },

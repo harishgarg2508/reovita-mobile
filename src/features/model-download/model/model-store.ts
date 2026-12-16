@@ -156,7 +156,7 @@ export async function startModelDownload(spec: ModelSpec) {
       await part.move(final);
       emit(spec.id, { kind: 'installed', bytes: final.size });
     }
-  } catch {
+  } catch (error) {
     // A pause or cancel aborts the request, which lands here. Keep the partial file, so Resume continues from where it stopped.
     if (running.get(spec.id) === 'cancel') {
       const part = partFile(spec);
@@ -167,7 +167,7 @@ export async function startModelDownload(spec: ModelSpec) {
         kind: 'paused',
         bytes: partBytes(spec),
         total: totals.get(spec.id) ?? null,
-        message: running.get(spec.id) === 'pause' ? undefined : 'The download stopped. Tap Resume to continue.',
+        message: running.get(spec.id) === 'pause' ? undefined : `The download stopped: ${error instanceof Error ? error.message : String(error)}. Tap Resume to try again.`,
       });
     }
   } finally {

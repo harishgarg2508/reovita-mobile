@@ -817,7 +817,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           style={{ flex: 1 }}
           scrollEnabled={!reordering}
           contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
-          {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
+          {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} onReset={() => router.replace('/(app)/metrics' as never)} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
         </ScrollView>
       </View>
     );

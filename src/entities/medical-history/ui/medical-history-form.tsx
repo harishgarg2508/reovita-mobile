@@ -109,10 +109,13 @@ interface PendingFile {
 export function MedicalHistoryForm({
   initialDate,
   onClose,
+  onSaved,
   entry,
 }: {
   initialDate: string;
   onClose: () => void;
+  // Called after a new entry is saved. When not given, the form closes as it does for an edit.
+  onSaved?: () => void;
   // When given, the form edits this entry instead of adding a new one.
   entry?: MedicalHistoryEntry;
 }) {
@@ -221,7 +224,8 @@ export function MedicalHistoryForm({
         setFiles((all) => [...all, uploaded]);
       }
       void queryClient.invalidateQueries({ queryKey: ['medical-histories'] });
-      onClose();
+      if (!entry && onSaved) onSaved();
+      else onClose();
     } catch (err) {
       setError(isApiError(err) ? err.message : 'Could not save this entry. Try again.');
     } finally {
