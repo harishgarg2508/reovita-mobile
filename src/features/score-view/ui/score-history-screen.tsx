@@ -40,14 +40,15 @@ export function ScoreHistoryScreen() {
   return (
     <ScrollView ref={scrollRef}
       style={styles.scroll}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 4, paddingBottom: Math.max(insets.bottom, 20) + 16 }]}
+      stickyHeaderIndices={[0]}
+      contentContainerStyle={[styles.content, { paddingTop: 0, paddingBottom: Math.max(insets.bottom, 20) + 16 }]}
       onScroll={({ nativeEvent }) => {
         const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
         // Load the next page when the user is within 200 px of the bottom.
         if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 200) loadMore();
       }}
       scrollEventThrottle={200}>
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: insets.top + 4 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"

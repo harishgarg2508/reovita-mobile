@@ -139,11 +139,10 @@ export function MeasurementEntryScreen() {
           transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
         },
       ]}>
-    <ScrollView ref={scrollRef}
-      style={styles.scroll}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      {/* Header stays fixed at the top; only the content below scrolls. */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 12, paddingHorizontal: 20 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 }}>
           <Ionicons name="chevron-back" size={26} color={p.text} />
         </Pressable>
         <Text style={[styles.title, styles.flex]}>Vitals</Text>
@@ -151,6 +150,9 @@ export function MeasurementEntryScreen() {
           <Ionicons name="information-circle-outline" size={24} color={p.muted} />
         </Pressable>
       </View>
+    <ScrollView ref={scrollRef}
+      style={{ flex: 1 }}
+      contentContainerStyle={[styles.container, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
       <Text style={styles.subtitle}>Log your blood pressure and weight. They feed your cardiovascular and metabolic scores.</Text>
 
       {/* One row for each reading: the latest value, and a tap that opens its own drawer to add a new one. */}
@@ -196,6 +198,7 @@ export function MeasurementEntryScreen() {
         </View>
       ))}
     </ScrollView>
+    </View>
 
     <BottomSheet visible={sheet !== null} onClose={() => setSheet(null)}>
       {sheet === 'bp' ? (

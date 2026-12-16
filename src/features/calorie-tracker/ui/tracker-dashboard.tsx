@@ -323,14 +323,9 @@ export function TrackerDashboard({
           onBack={() => setTab('home')}
         />
       ) : (
-        <ScrollView
-          style={{ flex: 1, backgroundColor: t.bg }}
-          contentContainerStyle={[
-            styles.page,
-            { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: insets.bottom + 110 },
-          ]}
-          showsVerticalScrollIndicator={false}>
-          {/* App Header */}
+        <View style={{ flex: 1, backgroundColor: t.bg }}>
+        {/* App Header: fixed at the top; only the content below scrolls. */}
+        <View style={[styles.page, { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: 0 }]}>
           <View style={styles.appHeader}>
             <Pressable
               accessibilityRole="button"
@@ -343,6 +338,14 @@ export function TrackerDashboard({
             <Text style={styles.headerTitle}>Calorie tracker</Text>
             <View style={styles.headerSpacer} />
           </View>
+        </View>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: t.bg }}
+          contentContainerStyle={[
+            styles.page,
+            { paddingTop: 8, paddingBottom: insets.bottom + 110 },
+          ]}
+          showsVerticalScrollIndicator={false}>
 
           {/* Today introduction */}
           <View style={styles.intro}>
@@ -498,6 +501,7 @@ export function TrackerDashboard({
 
           <Disclaimer />
         </ScrollView>
+        </View>
       )}
 
       <AnimatedDock

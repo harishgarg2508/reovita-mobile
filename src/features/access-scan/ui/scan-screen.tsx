@@ -426,8 +426,8 @@ export function ScanScreen() {
 
   if (phase.kind === 'waiting') {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.topRow}>
+      <ScrollView style={styles.scroll} stickyHeaderIndices={[0]} contentContainerStyle={[styles.container, { paddingTop: 0, paddingBottom: insets.bottom + 24 }]}>
+        <View style={[styles.topRow, { backgroundColor: p.bg, paddingTop: insets.top + 12 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onHeaderBack} style={styles.backCircle}>
             <Ionicons name="chevron-back" size={22} color={p.accent} />
           </Pressable>
@@ -447,8 +447,8 @@ export function ScanScreen() {
   if (phase.kind === 'message' || phase.kind === 'denied') {
     const denied = phase.kind === 'denied';
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.topRow}>
+      <ScrollView style={styles.scroll} stickyHeaderIndices={[0]} contentContainerStyle={[styles.container, { paddingTop: 0, paddingBottom: insets.bottom + 24 }]}>
+        <View style={[styles.topRow, { backgroundColor: p.bg, paddingTop: insets.top + 12 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onHeaderBack} style={styles.backCircle}>
             <Ionicons name="chevron-back" size={22} color={p.accent} />
           </Pressable>

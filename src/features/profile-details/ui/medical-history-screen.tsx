@@ -26,8 +26,9 @@ export function MedicalHistoryScreen() {
   return (
     <ScrollView ref={scrollRef}
       style={styles.scroll}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.header}>
+      stickyHeaderIndices={[0]}
+      contentContainerStyle={[styles.container, { paddingTop: 0, paddingBottom: insets.bottom + 24 }]}>
+      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: insets.top + 12 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={18} color={p.accent} />
         </Pressable>

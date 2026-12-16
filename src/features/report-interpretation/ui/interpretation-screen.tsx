@@ -101,14 +101,15 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
 
   return (
     <ScrollView ref={scrollRef}
+      stickyHeaderIndices={[0]}
       contentContainerStyle={[
         styles.container,
         {
-          paddingTop: Math.max(insets.top, 20) + 8,
+          paddingTop: 0,
           paddingBottom: Math.max(insets.bottom, 20) + 16,
         },
       ]}>
-      <View style={styles.headerBar}>
+      <View style={[styles.headerBar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
         <Pressable accessibilityRole="button" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard')} style={styles.backBtn}>
           <Text style={styles.backArrow}>←</Text>
         </Pressable>
