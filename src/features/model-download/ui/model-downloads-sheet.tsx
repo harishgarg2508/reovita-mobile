@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { Font, usePalette, type Palette } from '@shared/ui/theme';
 
 import { MODEL_CATALOG, type ModelSpec } from '../model/model-catalog';
-import { AskMedGemmaSheet } from './ask-medgemma-sheet';
 import {
   cancelModelDownload,
   pauseModelDownload,
@@ -44,9 +44,9 @@ export function ModelDownloadsSheet() {
 
 function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelStatus; p: Palette; styles: ReturnType<typeof makeStyles> }) {
   const [infoOpen, setInfoOpen] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
-  // The on-device runtime only exists on the phone. The test question screen is shown for MedGemma 4B once its file is installed.
-  const canAsk = Platform.OS !== 'web' && spec.id === 'medgemma-4b' && status.kind === 'installed';
+  const router = useRouter();
+  // The on-device runtime only exists on the phone. "Use" opens Ask AI once the file is installed.
+  const canUse = Platform.OS !== 'web' && spec.id === 'medgemma-4b' && status.kind === 'installed';
 
   function confirmRemove() {
     Alert.alert('Remove this model?', `${spec.name} will be deleted from this phone. You can download it again later.`, [
@@ -126,9 +126,9 @@ function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelS
             <Text style={[styles.size, { color: p.accent }]}>Installed · {formatBytes(status.bytes)}</Text>
           </View>
           <View style={styles.actions}>
-            {canAsk ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Ask ${spec.name} a question`} onPress={() => setAskOpen(true)} style={styles.linkBtn}>
-                <Text style={[styles.linkText, { color: p.accent }]}>Ask</Text>
+            {canUse ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Use ${spec.name} in Ask AI`} onPress={() => router.push('/(app)/ask-ai' as never)} style={styles.linkBtn}>
+                <Text style={[styles.linkText, { color: p.accent }]}>Use</Text>
               </Pressable>
             ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${spec.name}`} onPress={confirmRemove} style={styles.linkBtn}>
@@ -138,8 +138,6 @@ function ModelRow({ spec, status, p, styles }: { spec: ModelSpec; status: ModelS
         </View>
       ) : null}
     </View>
-
-    {canAsk ? <AskMedGemmaSheet visible={askOpen} onClose={() => setAskOpen(false)} /> : null}
 
     <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
       <Text style={styles.infoTitle}>{spec.name}</Text>

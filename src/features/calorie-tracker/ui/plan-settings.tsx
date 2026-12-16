@@ -49,28 +49,32 @@ export function PlanSettings({
   ];
 
   return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      {/* Header stays fixed at the top; only the content below scrolls. */}
+      <View style={[styles.page, { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: 0 }]}>
+        <View style={styles.appHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={() => {
+              tapSelection();
+              onBack();
+            }}
+            style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
+            <Ionicons name="chevron-back" size={20} color={t.accent} />
+          </Pressable>
+          <Text style={styles.headerTitle}>Plan settings</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+      </View>
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={[
         styles.page,
-        { paddingTop: Math.max(insets.top, 16) + 6, paddingBottom: Math.max(insets.bottom, 20) + 24 },
+        { paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 24 },
       ]}
       showsVerticalScrollIndicator={false}>
-      <View style={styles.appHeader}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={8}
-          onPress={() => {
-            tapSelection();
-            onBack();
-          }}
-          style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
-          <Ionicons name="chevron-back" size={20} color={t.accent} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Plan settings</Text>
-        <View style={styles.headerSpacer} />
-      </View>
 
       <View style={styles.intro}>
         <Text style={styles.eyebrow}>YOUR PREFERENCES</Text>
@@ -123,6 +127,7 @@ export function PlanSettings({
         </View>
       </View>
     </ScrollView>
+    </View>
   );
 }
 

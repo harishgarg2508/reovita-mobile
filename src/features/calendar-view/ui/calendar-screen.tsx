@@ -138,8 +138,8 @@ export function CalendarScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 40 }]}>
-        <View style={styles.bar}>
+      <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + 40 }]}>
+        <View style={[styles.bar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
