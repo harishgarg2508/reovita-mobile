@@ -627,7 +627,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
         <>
           <View style={designStyles.bento}>
             {quickItems[0] ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={quickItems[0].title} onPress={() => openQuick(quickItems[0])} style={[designStyles.bentoBig, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={quickItems[0].title} onPress={() => openQuick(quickItems[0])} style={[designStyles.bentoBig, { backgroundColor: scheme === 'dark' ? p.card : '#EEF8F2', borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
                 <View style={designStyles.bentoTop}>
                   <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
                     <Ionicons name={quickItems[0].icon} size={20} color={tileIcon} />
