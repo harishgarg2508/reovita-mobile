@@ -20,10 +20,10 @@ const MVP_CALENDAR_FILTERS: CalendarFilters = {
   timetable: false,
 };
 
-// The actions behind the Add events button. Each opens the screen that does it; back returns to the calendar.
+// The actions behind the Add events button, for today only. Each opens the screen that does it; back returns to the calendar.
 const ADD_EVENTS: { label: string; hint: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
   { label: 'Upload report', hint: 'A lab report, prescription or scan', icon: 'document-text-outline', route: '/(app)/reports/upload' },
-  { label: 'Scan meal', hint: 'A photo of what you ate', icon: 'restaurant-outline', route: '/(app)/meal-scan' },
+  { label: 'Add calories', hint: 'Log what you ate today', icon: 'flame-outline', route: '/(app)/calorie-tracker' },
   { label: 'Scan fridge', hint: 'A photo of your fridge', icon: 'snow-outline', route: '/(app)/fridge-scan' },
   { label: 'Add health log', hint: 'Visits, medicines and reports', icon: 'create-outline', route: '/(app)/medical-history' },
 ];
@@ -105,6 +105,8 @@ export function CalendarScreen() {
   const dayItems = byDay.get(selected) ?? [];
   const todayKey = toDay(new Date());
   const isToday = selected === todayKey;
+  // Day keys are YYYY-MM-DD, so they compare as text. Past days are view only, future days cannot be opened, and only today can add events.
+  const isFuture = (day: string) => day > todayKey;
 
   const monthTitle = new Date(cursor.year, cursor.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const selectedTitle = new Date(`${selected}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -197,17 +199,19 @@ export function CalendarScreen() {
                 const kinds = [...new Set(items.map((item) => item.kind))].slice(0, 4);
                 const isSelected = day === selected;
                 const isTodayCell = day === todayKey;
+                const future = isFuture(day);
                 return (
                   <Pressable
                     key={column}
                     accessibilityRole="button"
                     accessibilityLabel={`${day}, ${countLabel(items.length)}`}
-                    accessibilityState={{ selected: isSelected }}
+                    accessibilityState={{ selected: isSelected, disabled: future }}
+                    disabled={future}
                     onPress={() => {
                       setSelected(day);
                       setSheetOpen(true);
                     }}
-                    style={[styles.cell, isSelected && styles.cellSelected, isTodayCell && !isSelected && styles.cellToday]}>
+                    style={[styles.cell, isSelected && styles.cellSelected, isTodayCell && !isSelected && styles.cellToday, future && styles.cellFuture]}>
                     <Text style={[styles.dayNumber, isSelected && styles.dayNumberSelected, isTodayCell && !isSelected && styles.dayNumberToday]}>
                       {Number(day.slice(8))}
                     </Text>
@@ -279,18 +283,20 @@ export function CalendarScreen() {
             </Pressable>
           ))}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add events"
-            onPress={() => {
-              // The day sheet closes first, then the add popup opens on top of the calendar.
-              setSheetOpen(false);
-              setTimeout(() => setAddOpen(true), 300);
-            }}
-            style={styles.addButton}>
-            <Ionicons name="add" size={18} color={colors.bg} />
-            <Text style={styles.addButtonText}>Add events</Text>
-          </Pressable>
+          {isToday ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add events"
+              onPress={() => {
+                // The day sheet closes first, then the add popup opens on top of the calendar.
+                setSheetOpen(false);
+                setTimeout(() => setAddOpen(true), 300);
+              }}
+              style={styles.addButton}>
+              <Ionicons name="add" size={18} color={colors.bg} />
+              <Text style={styles.addButtonText}>Add events</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       </BottomSheet>
 
@@ -353,6 +359,7 @@ const createStyles = (colors: FormColors) =>
     cell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, margin: 2, borderWidth: 1.5, borderColor: 'transparent' },
     cellSelected: { backgroundColor: colors.accent },
     cellToday: { borderColor: colors.accent },
+    cellFuture: { opacity: 0.35 },
     dayNumber: { fontFamily: 'Poppins_400Regular', fontSize: 15, color: colors.text },
     dayNumberSelected: { fontFamily: 'Poppins_600SemiBold', color: colors.bg },
     dayNumberToday: { fontFamily: 'Poppins_600SemiBold', color: colors.accent },

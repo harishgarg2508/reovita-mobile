@@ -70,9 +70,8 @@ const TAB_META: Record<string, TabMeta> = {
 /**
  * Calculates the exact center X position for tab at logical index (0..3) within dockSurface.
  */
-function getTabCenterX(index: number, dockWidth: number): number {
+function getTabCenterX(index: number, dockWidth: number, centerGap = 58): number {
   const paddingLeft = 6;
-  const centerGap = 58;
   const availableWidth = Math.max(0, dockWidth - 12 - centerGap);
   const tabWidth = availableWidth / 4;
 
@@ -228,6 +227,7 @@ export function AnimatedDock({
   centerLabel,
   centerIcon,
   onCenterPress,
+  centerHidden = false,
   bottomInset = 0,
   colors,
 }: {
@@ -237,6 +237,8 @@ export function AnimatedDock({
   centerLabel: string;
   centerIcon: React.ReactNode;
   onCenterPress: () => void;
+  // true: the centre button is not shown (for example when a day can not be logged to).
+  centerHidden?: boolean;
   bottomInset?: number;
   colors?: DockColors;
 }) {
@@ -253,6 +255,8 @@ export function AnimatedDock({
   const bottom = Math.max(bottomInset, liveInsets.bottom);
   const [dockWidth, setDockWidth] = useState(INITIAL_DOCK_WIDTH);
   const slot = Math.max(activeIndex, 0);
+  // With no centre button, the four tabs share the whole width, so no gap is kept for it.
+  const centerGap = centerHidden ? 0 : 58;
 
   // Sliding active indicator values held in state per React 19 guidelines
   const [indicatorX] = useState(() => new Animated.Value(getTabCenterX(slot, INITIAL_DOCK_WIDTH) - INDICATOR_WIDTH / 2));
@@ -264,7 +268,7 @@ export function AnimatedDock({
 
   // Fluid sliding animation whenever active tab or dock width changes
   useEffect(() => {
-    const targetX = getTabCenterX(slot, dockWidth) - INDICATOR_WIDTH / 2;
+    const targetX = getTabCenterX(slot, dockWidth, centerGap) - INDICATOR_WIDTH / 2;
 
     if (!isInitialMountRef.current) {
       Animated.parallel([
@@ -292,7 +296,7 @@ export function AnimatedDock({
       isInitialMountRef.current = false;
       indicatorX.setValue(targetX);
     }
-  }, [slot, dockWidth, indicatorX, indicatorScaleX]);
+  }, [slot, dockWidth, centerGap, indicatorX, indicatorScaleX]);
 
   const handleFabPressIn = () => {
     Animated.spring(fabScale, {
@@ -363,7 +367,7 @@ export function AnimatedDock({
         </View>
 
         {/* Center spacing for the floating action button */}
-        <View style={styles.centerSpace} />
+        <View style={[styles.centerSpace, centerHidden ? { width: 0 } : null]} />
 
         {/* Right side */}
         <View style={styles.halfTabs}>
@@ -374,26 +378,28 @@ export function AnimatedDock({
       </View>
 
       {/* Center Floating Action Button */}
-      <Animated.View
-        style={[
-          styles.fabWrap,
-          {
-            transform: [{ scale: fabScale }],
-          },
-        ]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={centerLabel}
-          onPressIn={handleFabPressIn}
-          onPressOut={handleFabPressOut}
-          onPress={onCenterPress}
+      {centerHidden ? null : (
+        <Animated.View
           style={[
-            styles.fabBtn,
-            colors?.fabBg ? { backgroundColor: colors.fabBg, shadowColor: colors.fabBg } : null,
+            styles.fabWrap,
+            {
+              transform: [{ scale: fabScale }],
+            },
           ]}>
-          {centerIcon}
-        </Pressable>
-      </Animated.View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={centerLabel}
+            onPressIn={handleFabPressIn}
+            onPressOut={handleFabPressOut}
+            onPress={onCenterPress}
+            style={[
+              styles.fabBtn,
+              colors?.fabBg ? { backgroundColor: colors.fabBg, shadowColor: colors.fabBg } : null,
+            ]}>
+            {centerIcon}
+          </Pressable>
+        </Animated.View>
+      )}
     </View>
   );
 }

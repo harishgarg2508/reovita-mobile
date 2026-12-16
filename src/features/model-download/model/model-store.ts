@@ -14,15 +14,18 @@ export type ModelStatus =
   | { kind: 'installed'; bytes: number }
   | { kind: 'unavailable' };
 
-const CHUNK_BYTES = 8 * 1024 * 1024;
+// Small chunks, so the progress bar moves about once a second on a phone instead of once every few seconds.
+const CHUNK_BYTES = 1024 * 1024;
 
 // Models are stored on the phone. The web build has no file system, so every model shows as unavailable there.
 const onPhone = Platform.OS !== 'web';
 
 const statuses = new Map<string, ModelStatus>();
 const totals = new Map<string, number>();
-// The run control for each model that is downloading right now. 'pause' and 'cancel' are read between chunks.
+// The run control for each model that is downloading right now. 'pause' and 'cancel' are read between chunks, and also
+// abort the request in flight so the change shows at once.
 const running = new Map<string, 'run' | 'pause' | 'cancel'>();
+const aborts = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -55,8 +58,8 @@ function ensureDir() {
 }
 
 // Asks the server for the full size with a one-byte range request, so the progress bar knows the total.
-async function probeTotal(url: string): Promise<number> {
-  const res = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+async function probeTotal(url: string, signal: AbortSignal): Promise<number> {
+  const res = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal });
   if (res.status !== 206) throw new Error(`Server answered ${res.status}`);
   const total = Number(res.headers.get('content-range')?.split('/')[1]);
   if (!Number.isFinite(total) || total <= 0) throw new Error('Size unknown');
@@ -86,12 +89,16 @@ export async function refreshModelStatuses() {
 export async function startModelDownload(spec: ModelSpec) {
   if (!onPhone || !spec.sourceUrl || running.has(spec.id)) return;
   running.set(spec.id, 'run');
+  const abort = new AbortController();
+  aborts.set(spec.id, abort);
+  // Show the progress at once, before the size check and the first chunk arrive.
+  emit(spec.id, { kind: 'downloading', bytes: partBytes(spec), total: totals.get(spec.id) ?? null });
   try {
     ensureDir();
     const part = partFile(spec);
     if (!part.exists) part.create();
 
-    const total = await probeTotal(spec.sourceUrl);
+    const total = await probeTotal(spec.sourceUrl, abort.signal);
     totals.set(spec.id, total);
     // A partial file larger than the server's copy cannot be a prefix of it, so it is started again.
     if (part.size > total) {
@@ -106,13 +113,13 @@ export async function startModelDownload(spec: ModelSpec) {
       handle.offset = bytes;
       while (bytes < total && running.get(spec.id) === 'run') {
         const end = Math.min(bytes + CHUNK_BYTES, total) - 1;
-        const res = await fetch(spec.sourceUrl, { headers: { Range: `bytes=${bytes}-${end}` } });
+        const res = await fetch(spec.sourceUrl, { headers: { Range: `bytes=${bytes}-${end}` }, signal: abort.signal });
         if (res.status !== 206) throw new Error(`Server answered ${res.status}`);
         const chunk = new Uint8Array(await res.arrayBuffer());
         if (chunk.length === 0) throw new Error('Empty chunk');
         await handle.writeBytes(chunk);
         bytes += chunk.length;
-        emit(spec.id, { kind: 'downloading', bytes, total });
+        if (running.get(spec.id) === 'run') emit(spec.id, { kind: 'downloading', bytes, total });
       }
     } finally {
       handle.close();
@@ -131,8 +138,7 @@ export async function startModelDownload(spec: ModelSpec) {
       emit(spec.id, { kind: 'installed', bytes: final.size });
     }
   } catch {
-    // Keep the partial file, so Resume continues from where it stopped.
-    const bytes = partBytes(spec);
+    // A pause or cancel aborts the request, which lands here. Keep the partial file, so Resume continues from where it stopped.
     if (running.get(spec.id) === 'cancel') {
       const part = partFile(spec);
       if (part.exists) part.delete();
@@ -140,25 +146,31 @@ export async function startModelDownload(spec: ModelSpec) {
     } else {
       emit(spec.id, {
         kind: 'paused',
-        bytes,
+        bytes: partBytes(spec),
         total: totals.get(spec.id) ?? null,
-        message: 'The download stopped. Tap Resume to continue.',
+        message: running.get(spec.id) === 'pause' ? undefined : 'The download stopped. Tap Resume to continue.',
       });
     }
   } finally {
     running.delete(spec.id);
+    aborts.delete(spec.id);
   }
 }
 
-// Stops after the chunk in progress. The partial file stays, so Resume can pick it up.
+// Stops now: the request in flight is aborted and the partial file stays, so Resume can pick it up.
 export function pauseModelDownload(spec: ModelSpec) {
-  if (running.get(spec.id) === 'run') running.set(spec.id, 'pause');
+  if (running.get(spec.id) !== 'run') return;
+  running.set(spec.id, 'pause');
+  aborts.get(spec.id)?.abort();
+  emit(spec.id, { kind: 'paused', bytes: partBytes(spec), total: totals.get(spec.id) ?? null });
 }
 
 // Stops the download and deletes the partial file.
 export async function cancelModelDownload(spec: ModelSpec) {
   if (running.has(spec.id)) {
     running.set(spec.id, 'cancel');
+    aborts.get(spec.id)?.abort();
+    emit(spec.id, { kind: 'missing' });
     return;
   }
   const part = partFile(spec);

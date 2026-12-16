@@ -1,10 +1,11 @@
-import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
 
 import { USE_NATIVE_DRIVER } from '@shared/lib';
 
-const STEP_MS = 70;
-const DURATION_MS = 360;
+const STEP_MS = 140;
+const DURATION_MS = 520;
 const RISE_PX = 16;
 
 // Fragments are opened up so each row, not the fragment, is what rises.
@@ -49,12 +50,19 @@ function Row({ index, children }: { index: number; children: ReactNode }) {
   );
 }
 
-// Stacks its rows in: each one fades in and rises a step after the one above it. It plays once, when the list first shows. With reduced motion the rows just appear.
+// Stacks its rows in: each one fades in and rises a step after the one above it. It plays every time the screen comes into focus, so the stack always shows. With reduced motion the rows just appear.
 export function StackIn({ children }: { children: ReactNode }) {
+  // Changing this number remounts the rows, which restarts their animation.
+  const [run, setRun] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setRun((n) => n + 1);
+    }, []),
+  );
   return (
     <>
       {flatten(children).map((child, index) => (
-        <Row key={index} index={index}>
+        <Row key={`${run}-${index}`} index={index}>
           {child}
         </Row>
       ))}
