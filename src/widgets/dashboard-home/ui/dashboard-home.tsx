@@ -350,7 +350,7 @@ import { StackIn } from '@shared/ui/stack-in';
         contentContainerStyle={[
           styles.container,
           // Offline, the banner above already sits below the status bar, so the header starts right under it.
-          { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 20) + 110 },
+          { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 16) + 84 },
         ]}>
         <PullIndicator pull={pullRefresh.pull} busy={pullRefresh.busy} />
         {banner}
@@ -748,6 +748,16 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 subtitle="Simple meals to cook"
                 right={locked ? <PremiumBadge /> : null}
                 onPress={() => openPremium('/(app)/fridge-scan')}
+              />}
+              {offline ? null : <ToolCard
+                p={p}
+                icon="earth-outline"
+                iconBg={scheme === 'dark' ? '#0B2538' : '#E0F2FE'}
+                iconColor={scheme === 'dark' ? '#38BDF8' : '#0284C7'}
+                title="Environmental briefing"
+                subtitle="Air quality and weather for today"
+                right={locked ? <PremiumBadge /> : null}
+                onPress={() => openPremium('/(app)/briefings')}
               />}
 
         </View>

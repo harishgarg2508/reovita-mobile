@@ -360,7 +360,8 @@ export function TrackerDashboard({
                   key={wd.key}
                   accessibilityRole="button"
                   accessibilityLabel={`${wd.fullDay} ${wd.dateNum}`}
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, disabled: wd.key > day.date }}
+                  disabled={wd.key > day.date}
                   onPress={() => {
                     tapSelection();
                     setSelectedKey(wd.key);
@@ -368,6 +369,7 @@ export function TrackerDashboard({
                   style={({ pressed }) => [
                     styles.dayPill,
                     selected && styles.dayPillSelected,
+                    wd.key > day.date && styles.dayPillFuture,
                     pressed && styles.pressed,
                   ]}>
                   <Text style={[styles.dayLetter, selected && styles.dayTextSelected]}>{wd.letter}</Text>
@@ -478,7 +480,7 @@ export function TrackerDashboard({
                 ))
               )}
 
-              {visibleMeals.length === 0 ? (
+              {activeDayData.isToday && visibleMeals.length === 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Log a meal"
@@ -503,6 +505,7 @@ export function TrackerDashboard({
         right={dockRight}
         activeIndex={tab === 'home' ? 0 : 1}
         centerLabel="Log a meal"
+        centerHidden={!activeDayData.isToday}
         centerIcon={<Ionicons name="add" size={28} color={t.inkInverse} />}
         onCenterPress={() => {
           tapConfirm();
@@ -600,6 +603,7 @@ function makeStyles(t: TrackerTokens) {
       borderColor: t.border,
       gap: 4,
     },
+    dayPillFuture: { opacity: 0.35 },
     dayPillSelected: {
       backgroundColor: t.accent,
       borderColor: t.accent,
