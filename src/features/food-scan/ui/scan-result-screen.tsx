@@ -46,11 +46,13 @@ export function ScanResultScreen({ id }: { id: string }) {
   };
   useEffect(() => () => flushServings(), [flushServings]);
   const [confirming, setConfirming] = useState(false);
-  const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
+  // A meal scan goes back to the calorie tracker (also when the link was opened directly, without a return query).
+  const back = () => goBackOr(router, (scan.data?.kind === 'fridge' ? '/(app)/(tabs)/dashboard' : '/(app)/calorie-tracker?home=true') as Href);
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
+        style={{ paddingHorizontal: 22 }}
         onBack={back}
         title={scan.data?.kind === 'fridge' ? 'Your fridge' : 'Meal details'}
         right={<><View style={styles.actions}>{scan.data ? ( <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: mintTile }]}><Ionicons name="trash-outline" size={18} color={accentGreen} /></Pressable> ) : null}</View></>}

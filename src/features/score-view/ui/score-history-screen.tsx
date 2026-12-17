@@ -54,7 +54,6 @@ export function ScoreHistoryScreen() {
         onBack={() => goBackOr(router, '/(app)/(tabs)/dashboard')}
         title={"Score history"}
       />
-      <View style={styles.headerText}><Text style={styles.subtitle}>How your health score has changed over time.</Text></View>
 
       {history.isLoading ? (
         <View style={styles.center}>

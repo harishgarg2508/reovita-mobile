@@ -136,6 +136,10 @@ export function ReportReviewScreen({ reportId }: { reportId: string }) {
     setInterpreting(false);
     router.replace({ pathname: '/(app)/reports/interpretation/[id]', params: { id: reportId } });
   }, [router, reportId]);
+  // An analysis already exists: open it straight away instead of showing the observations again.
+  useEffect(() => {
+    if (storedInterpretation.isSuccess) router.replace({ pathname: '/(app)/reports/interpretation/[id]', params: { id: reportId } });
+  }, [storedInterpretation.isSuccess, router, reportId]);
   const explanations = (interpretation?.explanations ?? []) as { text: string; status?: string; biomarker_code?: string }[];
   const [showDetailedBreakdown, setShowDetailedBreakdown] = useState(false);
 
@@ -564,16 +568,18 @@ function missingDataNote(obs: { unit: string; ref_low?: number | null; ref_high?
         <View style={styles.backBtn} />
       </View>
 
-      {/* Info Callout Card with purple "i" badge */}
-      <View style={styles.infoCallout}>
-        <View style={styles.infoIconCol}>
-          <ReviewInfoIcon size={34} />
+      {/* Shown only while the analysis is not generated yet. */}
+      {!interpretation && liveStatus !== 'DONE' ? (
+        <View style={styles.infoCallout}>
+          <View style={styles.infoIconCol}>
+            <ReviewInfoIcon size={34} />
+          </View>
+          <View style={styles.infoTextCol}>
+            <Text style={styles.infoTitle}>We found these values.</Text>
+            <Text style={styles.infoSubtitle}>Please verify them.</Text>
+          </View>
         </View>
-        <View style={styles.infoTextCol}>
-          <Text style={styles.infoTitle}>We found these values.</Text>
-          <Text style={styles.infoSubtitle}>Please verify them.</Text>
-        </View>
-      </View>
+      ) : null}
 
       {/* 2-Column Observation Table Card with dividers */}
       <View style={styles.tableCard}>

@@ -29,7 +29,8 @@ export function ReportTypeSheet({
   // tapping one opens the plan screen instead of the file picker.
   const plan = useSubscription();
   const router = useRouter();
-  const options = REPORT_TYPE_OPTIONS;
+  // Only lab reports can be uploaded here; the other kinds are removed from the picker.
+  const options = REPORT_TYPE_OPTIONS.filter((option) => option.value === 'blood_report');
   const isLocked = (type: ReportType) => plan.locked && type !== 'blood_report';
   const [label, setLabel] = useState('');
 

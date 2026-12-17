@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState, useMemo } from 'react';
-import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState, useMemo } from 'react';
+import { BackHandler, Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LlmConsentSheet, useGrantLlmConsent } from '@entities/consent';
@@ -38,6 +38,17 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
   const upload = useUploadReport();
   const p = usePalette();
   const [infoOpen, setInfoOpen] = useState(false);
+
+  // Back from upload always goes to the dashboard, not to whatever screen was open before it.
+  const goDashboard = useCallback(() => router.replace('/(app)/(tabs)/dashboard'), [router]);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goDashboard();
+      return true;
+    });
+    return () => sub.remove();
+  }, [goDashboard]);
 
   // Asks what is being uploaded. The file picker opens only once a type is chosen.
   // Open from the start when the screen is reached from "Choose file".
@@ -134,6 +145,14 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
       ]}>
       <View style={styles.headerSection}>
         <View style={styles.headerLeft}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to dashboard"
+            onPress={goDashboard}
+            hitSlop={8}
+            style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft, marginBottom: 12 }}>
+            <Ionicons name="chevron-back" size={22} color={p.accent} />
+          </Pressable>
           <View style={styles.brandRow}>
             <Image
               source={require('../../../../assets/images/app-icon/reovita-logo.webp')}

@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { goBackOr } from '@shared/ui';
 import { useEffect, useMemo, useState, useRef, type ComponentRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -68,16 +67,18 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
   // "Not found" only sends the user back once the status is known. Before that, an old "not found" kept from earlier (while the report
   // was still being analysed) would wrongly look like "not confirmed" and bounce the screen back to the review the moment it opened.
   const notConfirmed = status !== null && status !== 'INTERPRETING' && status !== 'DONE' && isApiError(interpretation.error, 'interpretation_not_found');
+  // Any other error once the status is known: the review screen shows the results and what went wrong.
+  const failed = status !== null && status !== 'INTERPRETING' && interpretation.isError;
   // When the status reaches DONE, fetch the saved interpretation once.
   useEffect(() => {
     if (status === 'DONE') void interpretation.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
   useEffect(() => {
-    if (needsReview || notConfirmed) {
-      router.replace({ pathname: '/(app)/reports/[id]', params: { id: reportId } });
+    if (needsReview || notConfirmed || failed) {
+      router.replace({ pathname: '/(app)/reports/[id]', params: { id: reportId, review: 'true' } });
     }
-  }, [needsReview, notConfirmed, reportId, router]);
+  }, [needsReview, notConfirmed, failed, reportId, router]);
 
   // The values of this report, so a result outside its range can say which test it is and how far out it is.
   const draft = useReportDraft(reportId, { enabled: confirmed });
@@ -91,7 +92,7 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
   const document = output?.document;
   const explanations = (output?.explanations ?? []) as { text: string; status?: string; biomarker_code?: string }[];
 
-  const errorText = analysing || (interpretation.isFetching && !interpretation.data) ? null : interpretation.isError
+  const errorText = analysing || status === null || (interpretation.isFetching && !interpretation.data) ? null : interpretation.isError
     ? isApiError(interpretation.error, 'interpretation_not_found')
       ? 'This report has no explanation yet.'
       : isApiError(interpretation.error, 'report_not_found')
@@ -110,14 +111,14 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
         },
       ]}>
       <View style={[styles.headerBar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-        <Pressable accessibilityRole="button" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard')} style={styles.backBtn}>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/(app)/reports/list')} style={styles.backBtn}>
           <Text style={styles.backArrow}>←</Text>
         </Pressable>
         <Text style={styles.headerTitle}>{document ? 'Document summary' : 'Interpretation'}</Text>
         <View style={styles.backBtn} />
       </View>
 
-      {interpretation.isLoading || (interpretation.isFetching && !interpretation.data) ? (
+      {interpretation.isLoading || (interpretation.isFetching && !interpretation.data) || (status === null && !interpretation.data) ? (
         <>
           <Skeleton height={96} />
           <Skeleton height={64} />
@@ -195,7 +196,6 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
       {!document && output?.action_points && output.action_points.length > 0 ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Preventive measures</Text>
-          <Text style={styles.note}>General habits that support your health. They are not medical advice, and a doctor can guide you on your own results.</Text>
           {output.action_points.map((point, index) => (
             <View key={`${index}-${point}`} style={styles.card}>
               <Text style={styles.body}>{point}</Text>
@@ -204,12 +204,7 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
         </View>
       ) : null}
 
-      {interpretation.data ? (
-        <Text style={styles.note}>
-          This explanation is written by an AI model from the values in your report. It can make mistakes or miss context. Compare it with your original report, and take your results to a qualified doctor.
-        </Text>
-      ) : null}
-      {interpretation.data ? <Text style={styles.disclaimer}>{DISCLAIMER_V1}</Text> : null}
+            {interpretation.data ? <Text style={styles.disclaimer}>{DISCLAIMER_V1}</Text> : null}
     </ScrollView>
   );
 }
