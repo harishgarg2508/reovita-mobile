@@ -1,4 +1,5 @@
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { ScreenHeader } from '@shared/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -141,15 +142,12 @@ export function MeasurementEntryScreen() {
       ]}>
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {/* Header stays fixed at the top; only the content below scrolls. */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 12, paddingHorizontal: 20 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 }}>
-          <Ionicons name="chevron-back" size={26} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, styles.flex]}>Vitals</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="What vitals are for" hitSlop={10} onPress={() => setInfoOpen(true)}>
-          <Ionicons name="information-circle-outline" size={24} color={p.muted} />
-        </Pressable>
-      </View>
+      <ScreenHeader
+        style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 12, paddingHorizontal: 20 }]}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 }}><Ionicons name="chevron-back" size={26} color={p.text} /></Pressable>}
+        title={"Vitals"}
+        right={<><Pressable accessibilityRole="button" accessibilityLabel="What vitals are for" hitSlop={10} onPress={() => setInfoOpen(true)}><Ionicons name="information-circle-outline" size={24} color={p.muted} /></Pressable></>}
+      />
     <ScrollView ref={scrollRef}
       style={{ flex: 1 }}
       contentContainerStyle={[styles.container, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>

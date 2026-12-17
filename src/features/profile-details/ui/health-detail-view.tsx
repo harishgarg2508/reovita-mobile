@@ -1,4 +1,5 @@
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { ScreenHeader } from '@shared/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
@@ -101,16 +102,12 @@ export function HealthDetailView({ part, familyView }: { part: HealthPart; famil
 
   return (
     <View style={[styles.screen, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
-          <Ionicons name="chevron-back" size={26} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, styles.flex]}>{TITLES[part]}</Text>
-        <View style={styles.viewOnly}>
-          <Ionicons name="eye-outline" size={14} color={p.muted} />
-          <Text style={styles.viewOnlyText}>View only</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        style={styles.header}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}><Ionicons name="chevron-back" size={26} color={p.text} /></Pressable>}
+        title={TITLES[part]}
+        right={<><View style={styles.viewOnly}><Ionicons name="eye-outline" size={14} color={p.muted} /><Text style={styles.viewOnlyText}>View only</Text></View></>}
+      />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}>
         <Text style={styles.hint}>{HINTS[part]}</Text>
         <View style={styles.card}>{body}</View>

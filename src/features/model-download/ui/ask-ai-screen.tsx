@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -67,22 +68,12 @@ export function AskAiScreen() {
   return (
     <KeyboardAvoid always>
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.textStrong }]}>Ask AI</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Select AI model"
-          onPress={() => setModelsOpen(true)}
-          style={[styles.modelChip, { backgroundColor: p.accentSoft, borderColor: p.border }]}>
-          <Ionicons name="hardware-chip-outline" size={14} color={p.accent} />
-          <Text numberOfLines={1} style={[styles.modelChipText, { color: p.accent }]}>
-            {modelReady ? activeSpec.name : 'Select model'}
-          </Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        style={styles.bar}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)} style={styles.iconBtn}><Ionicons name="chevron-back" size={24} color={p.text} /></Pressable>}
+        title={"Ask AI"}
+        right={<><Pressable accessibilityRole="button" accessibilityLabel="Select AI model" onPress={() => setModelsOpen(true)} style={[styles.modelChip, { backgroundColor: p.accentSoft, borderColor: p.border }]}><Ionicons name="hardware-chip-outline" size={14} color={p.accent} /><Text numberOfLines={1} style={[styles.modelChipText, { color: p.accent }]}>{modelReady ? activeSpec.name : 'Select model'}</Text></Pressable></>}
+      />
 
       <Text style={[styles.note, { color: p.muted }]}>
         {Platform.OS === 'web'

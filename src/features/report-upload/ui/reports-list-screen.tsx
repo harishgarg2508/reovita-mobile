@@ -1,4 +1,5 @@
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { ScreenHeader } from '@shared/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -28,12 +29,11 @@ export function ReportsListScreen() {
           paddingBottom: Math.max(insets.bottom, 20) + 16,
         },
       ]}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}>
-          <Ionicons name="chevron-back" size={26} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.text }]}>Your Reports</Text>
-      </View>
+      <ScreenHeader
+        style={styles.header}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}><Ionicons name="chevron-back" size={26} color={p.text} /></Pressable>}
+        title={"Your Reports"}
+      />
 
       {reports.isPending ? (
         <View style={styles.loading}>

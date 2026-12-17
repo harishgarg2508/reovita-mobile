@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -326,18 +327,11 @@ export function TrackerDashboard({
         <View style={{ flex: 1, backgroundColor: t.bg }}>
         {/* App Header: fixed at the top; only the content below scrolls. */}
         <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
-          <View style={styles.appHeader}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              hitSlop={8}
-              onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
-              style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
-              <Ionicons name="chevron-back" size={20} color={t.accent} />
-            </Pressable>
-            <Text style={styles.headerTitle}>Calorie tracker</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+          <ScreenHeader
+            style={styles.appHeader}
+            left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)} style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}><Ionicons name="chevron-back" size={20} color={t.accent} /></Pressable>}
+            title={"Calorie tracker"}
+          />
         </View>
         <ScrollView
           style={{ flex: 1, backgroundColor: t.bg }}

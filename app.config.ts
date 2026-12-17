@@ -72,6 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   plugins: [...((config as ExpoConfig).plugins ?? []), '@kesha-antonov/react-native-background-downloader', './plugins/with-kotlin-version.js', './plugins/with-release-signing.js'],
   ios: {
     ...(config as ExpoConfig).ios,
+    bundleIdentifier: 'com.reovita.app',
     ...(googleServiceInfoPlist ? { googleServicesFile: googleServiceInfoPlist } : {}),
   },
   android: {

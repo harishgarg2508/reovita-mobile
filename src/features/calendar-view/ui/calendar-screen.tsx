@@ -1,4 +1,5 @@
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { ScreenHeader } from '@shared/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -139,15 +140,12 @@ export function CalendarScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + 40 }]}>
-        <View style={[styles.bar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}>
-            <Ionicons name="chevron-back" size={20} color={colors.text} />
-          </Pressable>
-          <Text style={styles.barTitle}>Calendar</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Go to today" hitSlop={8} onPress={goToday} style={styles.todayBtn}>
-            <Text style={styles.todayText}>Today</Text>
-          </Pressable>
-        </View>
+        <ScreenHeader
+          style={[styles.bar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}
+          left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}><Ionicons name="chevron-back" size={20} color={colors.text} /></Pressable>}
+          title={"Calendar"}
+          right={<><Pressable accessibilityRole="button" accessibilityLabel="Go to today" hitSlop={8} onPress={goToday} style={styles.todayBtn}><Text style={styles.todayText}>Today</Text></Pressable></>}
+        />
 
         <View style={styles.monthRow}>
           <View style={styles.monthText}>

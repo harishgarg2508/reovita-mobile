@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -121,20 +122,12 @@ export function ReportAuditScreen({ reportId }: { reportId: string }) {
 
   return (
     <View style={[styles.container, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => goBackOr(router, '/(app)/reports/list')}
-          hitSlop={8}
-          style={styles.back}>
-          <Ionicons name="chevron-back" size={22} color={p.textStrong} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>Report timeline</Text>
-          <Text style={styles.subtitle}>Every step this report went through, newest first.</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        style={styles.header}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/reports/list')} hitSlop={8} style={styles.back}><Ionicons name="chevron-back" size={22} color={p.textStrong} /></Pressable>}
+        title={"Report timeline"}
+        right={<><View style={styles.headerText}><Text style={styles.subtitle}>Every step this report went through, newest first.</Text></View></>}
+      />
 
       {logs.isLoading ? (
         <ActivityIndicator color={p.accent} style={styles.center} />
