@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Disclaimer } from '@shared/ui/disclaimer';
 import { KeyboardAvoid } from '@shared/ui/keyboard-avoid';
@@ -14,7 +13,6 @@ import { Font, usePalette, type Palette } from '@shared/ui/theme';
 import { MODEL_CATALOG } from '../model/model-catalog';
 import { askMedGemma, unloadMedGemma, type ChatTurn } from '../model/medgemma-runtime';
 import { refreshModelStatuses, useModelStatuses, useSelectedModelId } from '../model/model-store';
-import { ModelDownloadsSheet } from './model-downloads-sheet';
 
 const MAX_QUESTION_CHARS = 500;
 
@@ -32,7 +30,6 @@ export function AskAiScreen() {
     installedSpec ??
     MODEL_CATALOG[0];
   const modelReady = Platform.OS !== 'web' && statuses[activeSpec.id]?.kind === 'installed';
-  const [modelsOpen, setModelsOpen] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,7 +69,7 @@ export function AskAiScreen() {
         style={styles.bar}
         onBack={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
         title={"Ask AI"}
-        right={<><Pressable accessibilityRole="button" accessibilityLabel="Select AI model" onPress={() => setModelsOpen(true)} style={[styles.modelChip, { backgroundColor: p.accentSoft, borderColor: p.border }]}><Ionicons name="hardware-chip-outline" size={14} color={p.accent} /><Text numberOfLines={1} style={[styles.modelChipText, { color: p.accent }]}>{modelReady ? activeSpec.name : 'Select model'}</Text></Pressable></>}
+        right={<><Pressable accessibilityRole="button" accessibilityLabel="Select AI model" onPress={() => router.push('/(app)/ai-models?return=%2Fask-ai' as never)} style={[styles.modelChip, { backgroundColor: p.accentSoft, borderColor: p.border }]}><Ionicons name="hardware-chip-outline" size={14} color={p.accent} /><Text numberOfLines={1} style={[styles.modelChipText, { color: p.accent }]}>{modelReady ? activeSpec.name : 'Select model'}</Text></Pressable></>}
       />
 
       <Text style={[styles.note, { color: p.muted }]}>
@@ -133,13 +130,6 @@ export function AskAiScreen() {
         </Pressable>
       </View>
 
-      <BottomSheet visible={modelsOpen} onClose={() => setModelsOpen(false)}>
-        <Text style={[styles.sheetTitle, { color: p.textStrong }]}>AI Models</Text>
-        <Text style={[styles.note, { color: p.muted, paddingHorizontal: 0, paddingBottom: 0 }]}>
-          Download a model to this phone, then tap Use to ask questions offline.
-        </Text>
-        <ModelDownloadsSheet onUseModel={() => setModelsOpen(false)} />
-      </BottomSheet>
     </View>
     </KeyboardAvoid>
   );

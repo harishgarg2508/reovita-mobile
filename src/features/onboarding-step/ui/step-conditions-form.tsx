@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -93,12 +93,15 @@ export function StepConditionsForm({
   missing = [],
   onFieldLayout,
   onSearchOpenChange,
+  onRevealField,
 }: {
   onChange: (value: HistoryInput | null) => void;
   missing?: string[];
   onFieldLayout?: (name: string, y: number) => void;
   // Tells the screen when the search list is open, so the page can stop scrolling and the list keeps the scroll.
   onSearchOpenChange?: (open: boolean) => void;
+  // Scrolls the page to a field registered with onFieldLayout. Brings a newly picked condition into view.
+  onRevealField?: (name: string) => void;
 }) {
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -212,6 +215,17 @@ export function StepConditionsForm({
   const [conditionQuery, setConditionQuery] = useState('');
   // The suggestion list is open only while the search box has focus. Blur closes it after a short delay, so a tap on a suggestion still lands.
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<ElementRef<typeof TextInput>>(null);
+  // The condition picked last: its row is highlighted and scrolled into view once the search closes.
+  const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  const confirmSectionY = useRef(0);
+  const revealKey = useRef<string | null>(null);
+  // The highlight fades after a few seconds, so the list does not stay marked.
+  useEffect(() => {
+    if (!highlightKey) return;
+    const timer = setTimeout(() => setHighlightKey(null), 3000);
+    return () => clearTimeout(timer);
+  }, [highlightKey]);
   useEffect(() => {
     onSearchOpenChange?.(searchOpen);
     // Only the open state is reported; the callback is the screen's own setter.
@@ -275,6 +289,22 @@ export function StepConditionsForm({
       ...(next.includes(OTHER_LABEL) ? {} : { otherText: '' }),
       ...(item === 'None' ? { libraryPicks: [] } : {}),
     });
+  };
+
+  // Unselects one condition from its own row: a library pick, the Other text, or a coded condition.
+  const removeConfirmItem = (key: string) => {
+    if (key.startsWith('lib:')) {
+      const code = key.slice(4);
+      tapSelection();
+      patchDraft({ libraryPicks: libraryPicks.filter((pick) => pick.code !== code) });
+      return;
+    }
+    if (key === 'other') {
+      toggleCondition(OTHER_LABEL);
+      return;
+    }
+    const label = selectedConditions.find((c) => CONDITION_TAG[c] === key);
+    if (label) toggleCondition(label);
   };
 
   // The family sheet: the search finds the conditions from the library list. Each selected condition shows its optional
@@ -392,6 +422,7 @@ export function StepConditionsForm({
         {/* Search: pick a match from the list; picked conditions appear below the search and can be tapped to remove. A phrase with no match can be kept as Other, in the person's own words. */}
         <View style={styles.searchBox}>
           <TextInput
+            ref={searchRef}
             value={conditionQuery}
             onChangeText={(text) => {
               setConditionQuery(text.slice(0, 60));
@@ -431,6 +462,13 @@ export function StepConditionsForm({
                       onPress={() => {
                         pickLibraryEntry(entry);
                         setConditionQuery('');
+                        // Close the list; a new pick is highlighted and scrolled to.
+                        setSearchOpen(false);
+                        searchRef.current?.blur();
+                        if (!picked) {
+                          setHighlightKey(`lib:${entry.code}`);
+                          revealKey.current = `lib:${entry.code}`;
+                        }
                       }}
                       style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
                       <Text style={[styles.popoverText, picked && styles.popoverTextPicked]}>{entry.condition_name}</Text>
@@ -454,6 +492,10 @@ export function StepConditionsForm({
                     if (!selectedConditions.includes(OTHER_LABEL)) toggleCondition(OTHER_LABEL);
                     patchDraft({ otherText: joined.slice(0, OTHER_TEXT_MAX) });
                     setConditionQuery('');
+                    setSearchOpen(false);
+                    searchRef.current?.blur();
+                    setHighlightKey('other');
+                    revealKey.current = 'other';
                   }}
                   style={styles.popoverRow}>
                   <Text style={styles.popoverText}>Add &quot;{conditionQuery.trim()}&quot; as Other</Text>
@@ -465,12 +507,30 @@ export function StepConditionsForm({
       </View>
 
       {hasRealCondition ? (
-        <View style={[styles.section, styles.confirmSection]}>
+        <View style={[styles.section, styles.confirmSection]} onLayout={(e) => (confirmSectionY.current = e.nativeEvent.layout.y)}>
           {confirmItems.map((item) => {
             const current = verifications[item.key] ?? "self_reported";
             return (
-              <View key={item.key} style={styles.confirmRow}>
-                <Text style={styles.confirmName}>{item.label}</Text>
+              <View
+                key={item.key}
+                style={[styles.confirmRow, highlightKey === item.key && styles.confirmRowHighlighted]}
+                onLayout={(e) => {
+                  if (revealKey.current !== item.key) return;
+                  revealKey.current = null;
+                  onFieldLayout?.(`pick:${item.key}`, confirmSectionY.current + e.nativeEvent.layout.y);
+                  onRevealField?.(`pick:${item.key}`);
+                }}>
+                <View style={styles.confirmHead}>
+                  <Text style={styles.confirmTitle}>{item.label}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.label}`}
+                    hitSlop={8}
+                    onPress={() => removeConfirmItem(item.key)}
+                    style={styles.confirmRemove}>
+                    <Ionicons name="trash-outline" size={18} color={colors.error} />
+                  </Pressable>
+                </View>
                 <View style={styles.chipsWrap}>
                   {VERIFICATION_OPTIONS.map((option) => {
                     const isSelected = current === option.value;
@@ -1040,6 +1100,10 @@ const createStyles = (colors: FormColors) =>
     borderTopColor: colors.border,
   },
   ageInput: { height: 42, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
+  confirmRowHighlighted: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingHorizontal: 12, borderTopWidth: 0 },
+  confirmHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  confirmTitle: { flex: 1, fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text },
+  confirmRemove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   confirmName: {
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 15,

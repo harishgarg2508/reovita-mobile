@@ -21,6 +21,8 @@ import {
 
 // Percent, bytes done, and bytes left, so the person can see how much of the download is still pending.
 function progressText(bytes: number, total: number | null) {
+  // Shown from the tap until the server answers with the size and the first chunk arrives, so the row never looks stuck.
+  if (!total && bytes === 0) return 'Starting download…';
   if (!total) return `${formatBytes(bytes)} downloaded`;
   const percent = Math.floor(Math.min(100, (bytes / total) * 100));
   return `${percent}% · ${formatBytes(bytes)} of ${formatBytes(total)} · ${formatBytes(Math.max(0, total - bytes))} left`;

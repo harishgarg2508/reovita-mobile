@@ -811,6 +811,9 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     const [reordering, setReordering] = useState(false);
     const quickSelected = useQuickAccess();
     const quickReady = quickSelected.length === QUICK_ACCESS_LIMIT;
+    // The quick access list as it was when editing began. Done stays disabled until the list differs from it.
+    const [editStart, setEditStart] = useState<string | null>(() => (editing ? JSON.stringify(quickSelected) : null));
+    const quickChanged = editStart !== null && JSON.stringify(quickSelected) !== editStart;
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         {/* The header stays fixed at the top; only the list below scrolls. */}
@@ -820,7 +823,14 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           </Pressable>
           <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
           <View style={styles.flexSpacer} />
-          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Done editing quick access' : 'Edit quick access'} onPress={() => (editing ? router.replace('/(app)/metrics' as never) : router.setParams({ edit: 'true' }))} hitSlop={10} disabled={editing && !quickReady} accessibilityState={{ disabled: editing && !quickReady }} style={[styles.editButton, editing && !quickReady && { opacity: 0.4 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Done editing quick access' : 'Edit quick access'} onPress={() => {
+            if (editing) {
+              router.replace('/(app)/metrics' as never);
+              return;
+            }
+            setEditStart(JSON.stringify(quickSelected));
+            router.setParams({ edit: 'true' });
+          }} hitSlop={10} disabled={editing && (!quickReady || !quickChanged)} accessibilityState={{ disabled: editing && !quickReady }} style={[styles.editButton, editing && !quickReady && { opacity: 0.4 }]}>
             <Text style={[styles.editText, { color: scheme === 'dark' ? '#6FD08C' : BRAND_GREEN }]}>{editing ? 'Done' : 'Edit'}</Text>
           </Pressable>
         </View>

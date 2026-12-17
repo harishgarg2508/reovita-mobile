@@ -128,6 +128,7 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 16) + 6 }]}>
       <ScreenHeader
+        style={{ paddingHorizontal: 22 }}
         onBack={back}
         title={title}
       />

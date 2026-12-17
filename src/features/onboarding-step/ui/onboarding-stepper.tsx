@@ -202,7 +202,7 @@ export function OnboardingStepper({ step }: { step: number }) {
         {/* Step Content */}
         <View style={styles.stepBody} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
           {step === 1 ? <StepIdentityForm onChange={setBasics} missing={shownMissing} onFieldLayout={onFieldLayout} /> : null}
-          {step === 2 ? <StepConditionsForm onChange={setHistory} missing={shownMissing} onFieldLayout={onFieldLayout} onSearchOpenChange={setListOpen} /> : null}
+          {step === 2 ? <StepConditionsForm onChange={setHistory} missing={shownMissing} onFieldLayout={onFieldLayout} onSearchOpenChange={setListOpen} onRevealField={scrollToField} /> : null}
           {step === 3 ? <StepLifestyleForm onChange={setLifestyle} missing={shownMissing} onFieldLayout={onFieldLayout} /> : null}
           {step === 4 ? (
             <StepReportPrompt
