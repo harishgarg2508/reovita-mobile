@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -126,18 +127,11 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 16) + 6 }]}>
-      <View style={styles.bar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={8}
-          onPress={back}
-          style={({ pressed }) => [styles.backTile, { backgroundColor: mint, opacity: pressed ? 0.78 : 1 }]}>
-          <Ionicons name="chevron-back" size={20} color={accent} />
-        </Pressable>
-        <Text style={[styles.headerTitle, { color: p.textStrong }]}>{title}</Text>
-        <View style={styles.spacer} />
-      </View>
+      <ScreenHeader
+        style={styles.bar}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={({ pressed }) => [styles.backTile, { backgroundColor: mint, opacity: pressed ? 0.78 : 1 }]}><Ionicons name="chevron-back" size={20} color={accent} /></Pressable>}
+        title={title}
+      />
 
       <ScrollView
         ref={scrollRef}

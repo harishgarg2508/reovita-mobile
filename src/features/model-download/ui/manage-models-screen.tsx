@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,18 +20,11 @@ export function ManageModelsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          hitSlop={10}
-          onPress={() => goBackOr(router, '/(app)/(tabs)/settings' as Href)}
-          style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.textStrong }]}>AI models</Text>
-        <View style={styles.iconBtn} />
-      </View>
+      <ScreenHeader
+        style={styles.header}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, '/(app)/(tabs)/settings' as Href)} style={styles.iconBtn}><Ionicons name="chevron-back" size={24} color={p.text} /></Pressable>}
+        title={"AI models"}
+      />
       <Text style={[styles.intro, { color: p.muted }]}>
         Models are stored on this phone. Your health records are not uploaded when you download one. Downloads keep going when you leave this screen.
       </Text>

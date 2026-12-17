@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,21 +53,11 @@ export function PlanSettings({
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       {/* Header stays fixed at the top; only the content below scrolls. */}
       <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
-        <View style={styles.appHeader}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={8}
-            onPress={() => {
-              tapSelection();
-              onBack();
-            }}
-            style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}>
-            <Ionicons name="chevron-back" size={20} color={t.accent} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Plan settings</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <ScreenHeader
+          style={styles.appHeader}
+          left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() =>{ tapSelection(); onBack(); }} style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}><Ionicons name="chevron-back" size={20} color={t.accent} /></Pressable>}
+          title={"Plan settings"}
+        />
       </View>
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}

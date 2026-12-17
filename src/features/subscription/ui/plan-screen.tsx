@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -40,13 +41,11 @@ export function PlanScreen({ feature }: { feature?: string }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.text }]}>Your plan</Text>
-        <View style={styles.spacer} />
-      </View>
+      <ScreenHeader
+        style={styles.bar}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="chevron-back" size={20} color={p.text} /></Pressable>}
+        title={"Your plan"}
+      />
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
         {feature ? (

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -49,21 +50,12 @@ export function ScanResultScreen({ id }: { id: string }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: mintTile }]}>
-          <Ionicons name="chevron-back" size={20} color={accentGreen} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.text }]}>{scan.data?.kind === 'fridge' ? 'Your fridge' : 'Meal details'}</Text>
-        <View style={styles.actions}>
-          {scan.data ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: mintTile }]}>
-              <Ionicons name="trash-outline" size={18} color={accentGreen} />
-            </Pressable>
-          ) : (
-            <View style={styles.roundSpacer} />
-          )}
-        </View>
-      </View>
+      <ScreenHeader
+        style={styles.bar}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: mintTile }]}><Ionicons name="chevron-back" size={20} color={accentGreen} /></Pressable>}
+        title={scan.data?.kind === 'fridge' ? 'Your fridge' : 'Meal details'}
+        right={<><View style={styles.actions}>{scan.data ? ( <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: mintTile }]}><Ionicons name="trash-outline" size={18} color={accentGreen} /></Pressable> ) : null}</View></>}
+      />
 
       {scan.isPending ? <ActivityIndicator color={p.accent} style={{ marginTop: 40 }} /> : null}
       {scan.isError ? <Text style={[styles.note, { color: p.muted }]}>This scan is not available. It may have been deleted.</Text> : null}

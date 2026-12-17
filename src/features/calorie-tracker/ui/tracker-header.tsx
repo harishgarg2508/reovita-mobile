@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,22 +11,12 @@ export function TrackerHeader({ title, onBack, onSettings }: { title: string; on
   const p = usePalette();
   const router = useRouter();
   return (
-    <View style={styles.row}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={onBack ?? (() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href))}
-        hitSlop={8}
-        style={[styles.back, { borderColor: p.border, backgroundColor: p.card }]}>
-        <Ionicons name="arrow-back" size={22} color={p.text} />
-      </Pressable>
-      <Text style={[styles.title, { color: p.text, flex: 1 }]}>{title}</Text>
-      {onSettings ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Plan settings" onPress={onSettings} hitSlop={8} style={[styles.back, { borderColor: p.border, backgroundColor: p.card }]}>
-          <Ionicons name="settings-outline" size={20} color={p.text} />
-        </Pressable>
-      ) : null}
-    </View>
+    <ScreenHeader
+      style={styles.row}
+      left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href))} hitSlop={8} style={[styles.back, { borderColor: p.border, backgroundColor: p.card }]}><Ionicons name="arrow-back" size={22} color={p.text} /></Pressable>}
+      title={title}
+      right={<>{onSettings ? ( <Pressable accessibilityRole="button" accessibilityLabel="Plan settings" onPress={onSettings} hitSlop={8} style={[styles.back, { borderColor: p.border, backgroundColor: p.card }]}><Ionicons name="settings-outline" size={20} color={p.text} /></Pressable> ) : null}</>}
+    />
   );
 }
 

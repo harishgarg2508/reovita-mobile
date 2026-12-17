@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -48,20 +49,12 @@ export function ScoreHistoryScreen() {
         if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 200) loadMore();
       }}
       scrollEventThrottle={200}>
-      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard')}
-          hitSlop={8}
-          style={styles.back}>
-          <Ionicons name="chevron-back" size={22} color={p.textStrong} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>Score history</Text>
-          <Text style={styles.subtitle}>How your health score has changed over time.</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard')} hitSlop={8} style={styles.back}><Ionicons name="chevron-back" size={22} color={p.textStrong} /></Pressable>}
+        title={"Score history"}
+      />
+      <View style={styles.headerText}><Text style={styles.subtitle}>How your health score has changed over time.</Text></View>
 
       {history.isLoading ? (
         <View style={styles.center}>

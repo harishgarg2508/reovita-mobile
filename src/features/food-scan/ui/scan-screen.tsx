@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
@@ -159,25 +160,12 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-        <Text style={[styles.title, { color: p.text }]}>{copy.title}</Text>
-        {/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}
-        {kind === 'meal' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="How this estimate is made"
-            hitSlop={8}
-            onPress={() => setInfoOpen(true)}
-            style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}>
-            <Ionicons name="information-circle-outline" size={20} color={p.text} />
-          </Pressable>
-        ) : (
-          <View style={styles.spacer} />
-        )}
-      </View>
+      <ScreenHeader
+        style={styles.bar}
+        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="chevron-back" size={20} color={p.text} /></Pressable>}
+        title={copy.title}
+        right={<>{/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}{kind === 'meal' ? ( <Pressable accessibilityRole="button" accessibilityLabel="How this estimate is made" hitSlop={8} onPress={() => setInfoOpen(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="information-circle-outline" size={20} color={p.text} /></Pressable> ) : null}</>}
+      />
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.intro, { color: p.muted }]}>{kind === 'meal' ? 'Point at your plate. The estimate appears here in a moment.' : copy.intro}</Text>
