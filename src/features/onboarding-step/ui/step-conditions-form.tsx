@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ElementRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,6 +14,8 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 
@@ -68,6 +71,70 @@ const VERIFICATION_OPTIONS: { value: ConditionVerification; label: string }[] = 
   { value: 'suspected', label: 'Suspected, not confirmed' },
   { value: 'historical', label: 'In the past' },
 ];
+
+const CHIP_FADE_MS = 180;
+
+// 0 → 1 over CHIP_FADE_MS while `on` is true, and back to 0 when it turns off.
+function useFadeValue(on: boolean) {
+  const [fade] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(fade, { toValue: on ? 1 : 0, duration: CHIP_FADE_MS, useNativeDriver: false }).start();
+  }, [on, fade]);
+  return fade;
+}
+
+// A condition block that fades its background in when it is the newly added one. Its padding is the same in both states,
+// so highlighting never moves the content.
+function FadeHighlight({
+  on,
+  colors,
+  style,
+  onLayout,
+  children,
+}: {
+  on: boolean;
+  colors: FormColors;
+  style: ViewStyle;
+  onLayout?: (e: LayoutChangeEvent) => void;
+  children: ReactNode;
+}) {
+  const fade = useFadeValue(on);
+  const backgroundColor = fade.interpolate({ inputRange: [0, 1], outputRange: ['transparent', colors.accentSoft] });
+  return (
+    <Animated.View style={[style, { backgroundColor }]} onLayout={onLayout}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// One answer chip. Its colours fade between the two states. The border stays 1px in both, so a chip never grows or shifts when it is picked.
+function FadeChip({
+  label,
+  selected,
+  colors,
+  chipStyle,
+  textStyle,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  colors: FormColors;
+  chipStyle: ViewStyle;
+  textStyle: TextStyle;
+  onPress: () => void;
+}) {
+  const fade = useFadeValue(selected);
+  const backgroundColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accentSoft] });
+  const borderColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.accent] });
+  const textColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.muted, colors.onSoft] });
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress}>
+      <Animated.View style={[chipStyle, { backgroundColor, borderColor }]}>
+        <Animated.Text style={[textStyle, { color: textColor }]}>{label}</Animated.Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 // Server tags for the chips. Typed conditions are sent together as one 'other' item with the names as free text.
 const CONDITION_TAG: Record<string, 'diabetes' | 'hypertension' | 'thyroid' | 'cvd' | 'ckd'> = {
@@ -511,9 +578,11 @@ export function StepConditionsForm({
           {confirmItems.map((item) => {
             const current = verifications[item.key] ?? "self_reported";
             return (
-              <View
+              <FadeHighlight
                 key={item.key}
-                style={[styles.confirmRow, highlightKey === item.key && styles.confirmRowHighlighted]}
+                on={highlightKey === item.key}
+                colors={colors}
+                style={styles.confirmRow}
                 onLayout={(e) => {
                   if (revealKey.current !== item.key) return;
                   revealKey.current = null;
@@ -532,22 +601,20 @@ export function StepConditionsForm({
                   </Pressable>
                 </View>
                 <View style={styles.chipsWrap}>
-                  {VERIFICATION_OPTIONS.map((option) => {
-                    const isSelected = current === option.value;
-                    return (
-                      <Pressable
-                        key={option.value}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: isSelected }}
-                        onPress={() => {
-                          tapSelection();
-                          patchDraft({ verifications: { ...verifications, [item.key]: option.value } });
-                        }}
-                        style={[styles.chip, isSelected && styles.chipSelected]}>
-                        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{option.label}</Text>
-                      </Pressable>
-                    );
-                  })}
+                  {VERIFICATION_OPTIONS.map((option) => (
+                    <FadeChip
+                      key={option.value}
+                      label={option.label}
+                      selected={current === option.value}
+                      colors={colors}
+                      chipStyle={styles.chip}
+                      textStyle={styles.chipText}
+                      onPress={() => {
+                        tapSelection();
+                        patchDraft({ verifications: { ...verifications, [item.key]: option.value } });
+                      }}
+                    />
+                  ))}
                 </View>
                 <TextInput
                   value={ages[item.key] == null ? '' : String(ages[item.key])}
@@ -561,7 +628,7 @@ export function StepConditionsForm({
                   accessibilityLabel={`Age when ${item.label} started`}
                   style={styles.ageInput}
                 />
-              </View>
+              </FadeHighlight>
             );
           })}
         </View>
@@ -839,11 +906,6 @@ const createStyles = (colors: FormColors) =>
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  chipSelected: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-    borderWidth: 1.5,
-  },
   chipCheck: {
     marginRight: 4,
     alignSelf: 'center',
@@ -856,10 +918,6 @@ const createStyles = (colors: FormColors) =>
     fontFamily: 'Poppins_400Regular',
     fontSize: 14,
     color: colors.muted,
-  },
-  chipTextSelected: {
-    fontFamily: 'Poppins_500Medium',
-    color: colors.onSoft,
   },
 
   /* Meds Box */
@@ -1092,15 +1150,18 @@ const createStyles = (colors: FormColors) =>
   // Pulls the confirmation list up under the search (the container gap is 28px; this leaves about 12px).
   confirmSection: { marginTop: -16 },
   // One block per selected condition: a divider, its name, then its answers, so each answer reads as belonging to the name above it.
+  // The horizontal padding is set with a matching negative margin, so the content stays where it was and the highlight has room around it.
   confirmRow: {
     gap: 10,
     paddingTop: 14,
     paddingBottom: 6,
+    paddingHorizontal: 12,
+    marginHorizontal: -12,
+    borderRadius: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
   ageInput: { height: 42, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
-  confirmRowHighlighted: { backgroundColor: colors.accentSoft, borderRadius: 14, paddingHorizontal: 12, borderTopWidth: 0 },
   confirmHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   confirmTitle: { flex: 1, fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text },
   confirmRemove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },

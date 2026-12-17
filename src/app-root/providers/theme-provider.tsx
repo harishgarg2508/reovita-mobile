@@ -30,7 +30,7 @@ export function ThemeBridge({ children }: PropsWithChildren) {
   const scheme: ResolvedScheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
 
   // Android: the system navigation bar takes the app background, with icons that stay readable on it.
-  // The bar is drawn edge to edge, so the app background shows through it; the icons are switched to suit the scheme.
+  // The bar is drawn edge to edge, so the resapp background shows through it; the icons are switched to suit the scheme.
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     void SystemUI.setBackgroundColorAsync(PALETTES[scheme].bg);

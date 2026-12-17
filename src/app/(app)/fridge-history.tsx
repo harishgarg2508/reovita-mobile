@@ -3,7 +3,7 @@ import { ScanHistoryScreen } from '@features/food-scan';
 
 export default function FridgeHistoryRoute() {
   return (
-    <PremiumGate feature="Scan my fridge">
+    <PremiumGate feature="fridge_scan">
       <ScanHistoryScreen kind="fridge" />
     </PremiumGate>
   );

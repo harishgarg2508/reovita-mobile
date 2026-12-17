@@ -15,7 +15,6 @@ import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
 import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
 import { Skeleton } from '@shared/ui/skeleton';
-import { PlanCard } from '@features/subscription';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useSubscription } from '@entities/subscription';
 
@@ -52,7 +51,7 @@ const PERMISSIONS: { type: ConsentType; title: string; body: string; icon: keyof
   },
 ];
 
-type ActiveSheet = null | 'code' | 'details' | 'plan' | 'permissions' | 'danger';
+type ActiveSheet = null | 'code' | 'details' | 'permissions' | 'danger';
 
 // Profile tab: big section buttons that open each detail group in a focused sheet.
 export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () => void; signingOut?: boolean }) {
@@ -192,9 +191,9 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
           styles={styles}
           icon="diamond-outline"
           title="Subscription & Plan"
-          subtitle={plan.locked ? 'Free plan · Upgrade for full access' : 'Premium plan active'}
-          badge={plan.locked ? 'Free' : 'Pro'}
-          onPress={() => setActiveSheet('plan')}
+          subtitle={plan.locked ? 'Free plan · See the plans and your usage' : (plan.data?.plan_label ?? 'Paid') + ' plan · See the plans and your usage'}
+          badge={plan.data?.plan_label ?? 'Free'}
+          onPress={() => router.push(`/(app)/subscription?return=settings` as never)}
         />
         <ProfileMenuButton
           p={p}
@@ -291,11 +290,6 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
         </ScrollView>
       </BottomSheet>
 
-      {/* Subscription & Plan sheet */}
-      <BottomSheet visible={activeSheet === 'plan'} onClose={() => setActiveSheet(null)}>
-        <Text style={styles.sheetTitle}>Subscription & Plan</Text>
-        <PlanCard />
-      </BottomSheet>
 
       {/* Permissions & Privacy sheet */}
       <BottomSheet visible={activeSheet === 'permissions'} onClose={() => setActiveSheet(null)}>

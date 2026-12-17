@@ -8,6 +8,7 @@ import { useReportDraft, useReportInterpretation, useReportStatus } from '@entit
 import { useRefreshNotificationsWhen } from '@entities/notification';
 import { isApiError } from '@shared/api';
 import { DISCLAIMER_V1 } from '@shared/config/constants';
+import { ScreenHeader, goBackOr } from '@shared/ui';
 import { Chip } from '@shared/ui/chip';
 import { Skeleton } from '@shared/ui/skeleton';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
@@ -110,13 +111,12 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
           paddingBottom: Math.max(insets.bottom, 20) + 16,
         },
       ]}>
-      <View style={[styles.headerBar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/(app)/reports/list')} style={styles.backBtn}>
-          <Text style={styles.backArrow}>←</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>{document ? 'Document summary' : 'Interpretation'}</Text>
-        <View style={styles.backBtn} />
-      </View>
+      <ScreenHeader
+        background={colors.bg}
+        paddingTop={Math.max(insets.top, 20) + 8}
+        onBack={() => goBackOr(router, '/(app)/reports/list')}
+        title={document ? 'Document summary' : 'Interpretation'}
+      />
 
       {interpretation.isLoading || (interpretation.isFetching && !interpretation.data) || (status === null && !interpretation.data) ? (
         <>
@@ -216,28 +216,6 @@ const createStyles = (colors: FormColors) =>
     gap: 24,
     backgroundColor: colors.bg,
     flexGrow: 1,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backArrow: {
-    fontSize: 22,
-    color: colors.text,
-    fontFamily: 'Poppins_600SemiBold',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: 'Poppins_600SemiBold',
-    color: colors.text,
   },
   section: { gap: 4 },
   sectionTitle: {

@@ -1,5 +1,5 @@
-import { PlanScreen } from '@features/subscription';
+import { PlanListScreen } from '@features/subscription';
 
 export default function SubscriptionRoute() {
-  return <PlanScreen />;
+  return <PlanListScreen />;
 }
