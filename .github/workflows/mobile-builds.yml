@@ -135,23 +135,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Builds a signed App Store IPA on Expo's servers (EAS). Apple signing lives in EAS, so no Mac runner or certificates are needed here.
+  # Upload the downloaded .ipa to App Store Connect (Transporter app, or `npx eas-cli submit`).
   ios:
-    name: iOS simulator build
-    runs-on: macos-latest
+    name: iOS App Store IPA (EAS)
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
-      NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
-      NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
-      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-      GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-      # Built into every workflow run; lets the SherpaOnnx setup script download from GitHub without the anonymous rate limit.
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - name: Check out code
         uses: actions/checkout@v4
@@ -165,37 +156,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate native iOS project
-        run: npx expo prebuild --platform ios --clean --no-install
+      - name: Start the EAS production build and wait for it
+        run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --wait --json > ios-build.json
 
-      - name: Install CocoaPods
-        working-directory: ios
-        run: pod install
-
-      - name: Build for iOS simulator
-        working-directory: ios
+      - name: Download the IPA
         run: |
-          SCHEME="$(basename "$(ls -d *.xcworkspace | head -n1)" .xcworkspace)"
-          xcodebuild \
-            -workspace "$SCHEME.xcworkspace" \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/derived" \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Package .app
-        run: |
-          APP_PATH="$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' | head -n1)"
           mkdir -p artifacts
-          (cd "$(dirname "$APP_PATH")" && zip -r -y "$GITHUB_WORKSPACE/artifacts/reovita-ios-simulator.app.zip" "$(basename "$APP_PATH")")
+          IPA_URL="$(node -e "const b=require('./ios-build.json'); const build=Array.isArray(b)?b[0]:b; process.stdout.write(build.artifacts.buildUrl)")"
+          curl --fail --location --output artifacts/reovita-ios.ipa "$IPA_URL"
 
-      - name: Upload iOS artifact
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: reovita-ios-simulator-app
-          path: artifacts/reovita-ios-simulator.app.zip
+          name: reovita-ios-ipa
+          path: artifacts/reovita-ios.ipa
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
