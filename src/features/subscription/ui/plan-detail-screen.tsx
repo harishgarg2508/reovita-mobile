@@ -77,6 +77,12 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
                 <Text style={[styles.limitNum, { color: p.accent }]}>{card.limits.fridge_scan}</Text>
                 <Text style={[Type.small, { color: p.muted }]}>Fridge scans</Text>
               </View>
+              {card.limits.meal_scan !== undefined ? (
+                <View style={[styles.limitTile, { backgroundColor: p.surface, borderColor: p.border }]}>
+                  <Text style={[styles.limitNum, { color: p.accent }]}>{card.limits.meal_scan}</Text>
+                  <Text style={[Type.small, { color: p.muted }]}>Meal scans</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={[Type.small, { color: p.muted }]}>A failed upload or scan does not use a credit.</Text>
           </View>

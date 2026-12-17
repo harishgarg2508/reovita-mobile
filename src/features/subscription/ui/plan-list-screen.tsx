@@ -93,6 +93,10 @@ export function PlanListScreen({ feature }: { feature?: string }) {
                     <Ionicons name="scan-outline" size={14} color={p.accent} />
                     <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.fridge_scan} fridge scans</Text>
                   </View>
+                  {card.limits.meal_scan !== undefined ? <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
+                    <Ionicons name="restaurant-outline" size={14} color={p.accent} />
+                    <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.meal_scan} meal scans</Text>
+                  </View> : null}
                 </View>
 
                 <View style={[styles.cardFoot, { borderTopColor: p.border }]}>
@@ -111,6 +115,7 @@ export function PlanListScreen({ feature }: { feature?: string }) {
             <Text style={[Type.bodyStrong, { color: p.textStrong }]}>Your usage this plan</Text>
             <UsageBar label="Lab report uploads" counter={usage.data.usage.reports} />
             <UsageBar label="Fridge scans" counter={usage.data.usage.fridge_scan} />
+            {usage.data.usage.meal_scan ? <UsageBar label="Meal scans" counter={usage.data.usage.meal_scan} /> : null}
             <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/subscription/usage' as Href)} style={styles.link} hitSlop={8}>
               <Text style={[Type.bodyStrong, { color: p.accent }]}>See the usage log</Text>
             </Pressable>

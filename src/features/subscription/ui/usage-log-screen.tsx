@@ -10,6 +10,7 @@ import { Rule, Type, usePalette } from '@shared/ui/theme';
 import { UsageBar } from './usage-bar';
 
 const PLAN_NAME: Record<Plan, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
+const USAGE_FEATURE_LABEL: Record<string, string> = { reports: 'Lab report upload', fridge_scan: 'Fridge scan', meal_scan: 'Meal scan' };
 
 // What the account has used and the log behind it: each credit, and each change of plan. Nothing here names a report or a scan.
 const EVENT_TEXT: Record<string, string> = {
@@ -41,6 +42,7 @@ export function UsageLogScreen() {
             <Text style={[Type.bodyStrong, { color: p.text }]}>{usage.data.plan_label} plan</Text>
             <UsageBar label="Lab report uploads" counter={usage.data.usage.reports} />
             <UsageBar label="Fridge scans" counter={usage.data.usage.fridge_scan} />
+            {usage.data.usage.meal_scan ? <UsageBar label="Meal scans" counter={usage.data.usage.meal_scan} /> : null}
             <Text style={[Type.small, { color: p.muted }]}>
               Only uploads and scans that succeeded are counted. A failed one uses no credit. Deleting a report does not give its credit back.
             </Text>
@@ -58,7 +60,7 @@ export function UsageLogScreen() {
           {(events.data ?? []).map((row, i) => (
             <View key={`${row.created_at}-${i}`} style={styles.row}>
               <View style={styles.rowText}>
-                <Text style={[Type.body, { color: p.text }]}>{row.feature === 'reports' ? 'Lab report upload' : 'Fridge scan'}</Text>
+                <Text style={[Type.body, { color: p.text }]}>{USAGE_FEATURE_LABEL[row.feature] ?? 'Scan'}</Text>
                 <Text style={[Type.small, { color: p.muted }]}>
                   {when(row.created_at)} · {PLAN_NAME[row.plan]} plan
                 </Text>

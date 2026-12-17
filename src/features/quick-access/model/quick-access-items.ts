@@ -10,8 +10,8 @@ export type QuickAccessItem = {
   subtitle: string;
   icon: QuickAccessIcon;
   route: string;
-  // A Premium feature: a free account is sent to the plan screen instead.
-  premium?: boolean;
+  // The plan feature this tile needs (from the server). A plan without it shows the tile locked and opens the plan list.
+  feature?: string;
   // Hidden on the family view and offline, as the dashboard already does for these tiles.
   hideWhenFamily?: boolean;
   hideWhenOffline?: boolean;
@@ -25,9 +25,9 @@ export const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
   { id: 'vitals', title: 'Vitals', subtitle: 'Blood pressure and weight', icon: 'pulse-outline', route: '/(app)/measurements' },
   { id: 'bmi', title: 'BMI', subtitle: 'Healthy weight range', icon: 'accessibility-outline', route: '/onboarding/step-1?edit=true' },
   { id: 'move', title: 'Move', subtitle: 'Your steps and daily habits', icon: 'walk-outline', route: '/(app)/move', hideWhenFamily: true, hideWhenOffline: true },
-  { id: 'calorie-tracker', title: 'Calorie tracker', subtitle: 'Plan, log and track calories', icon: 'flame-outline', route: '/(app)/calorie-tracker', premium: true, hideWhenFamily: true, hideWhenOffline: true },
+  { id: 'calorie-tracker', title: 'Calorie tracker', subtitle: 'Plan, log and track calories', icon: 'flame-outline', route: '/(app)/calorie-tracker', feature: 'meal_scan', hideWhenFamily: true, hideWhenOffline: true },
   { id: 'recent-reports', title: 'Recent reports', subtitle: 'Your uploaded reports', icon: 'document-text-outline', route: '/(app)/reports/list' },
-  { id: 'scan-fridge', title: 'Scan my fridge', subtitle: 'Simple meals to cook', icon: 'nutrition-outline', route: '/(app)/fridge-scan', premium: true },
+  { id: 'scan-fridge', title: 'Scan my fridge', subtitle: 'Simple meals to cook', icon: 'nutrition-outline', route: '/(app)/fridge-scan', feature: 'fridge_scan' },
 ];
 
 // Matches the original dashboard bento: Health log large, Move above Vitals, Calorie tracker full width.

@@ -252,6 +252,8 @@ import { StackIn } from '@shared/ui/stack-in';
     // A free account sees a lock on each Premium card, and tapping it opens the plan screen. While the plan is still loading nothing shows locked.
     const plan = useSubscription();
     const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
+    // A tile needing a plan feature is locked until the plan loads and the feature is in it.
+    const lockedFor = (feature: string) => plan.isSuccess && !plan.hasFeature(feature);
     const insets = useSafeAreaInsets();
     const offline = useIsOffline();
     const home = useHome();
@@ -525,7 +527,7 @@ import { StackIn } from '@shared/ui/stack-in';
         {familyView ? null : (
           <>
           <View style={styles.toolsList}>
-            <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} />
+            <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} lockedFor={lockedFor} />
           </View>
           </>
         )}
@@ -601,7 +603,7 @@ function withReturn(route: string, returnTo: string) {
   return `${route}${separator}return=${encodeURIComponent(returnTo)}` as never;
 }
 
-function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean }) {
+function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; lockedFor: (feature: string) => boolean }) {
   const router = useRouter();
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
   const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
@@ -610,8 +612,9 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const quickItems = quickIds
     .map((id) => quickAccessItem(id))
     .filter((item): item is QuickAccessItem => !!item && !(familyView && !!item.hideWhenFamily) && !(offline && !!item.hideWhenOffline));
-  const openQuick = (item: QuickAccessItem) => (item.premium && locked ? router.push('/(app)/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
-  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false) => (
+  const isLocked = (item: QuickAccessItem) => !!item.feature && lockedFor(item.feature);
+  const openQuick = (item: QuickAccessItem) => (isLocked(item) ? router.push('/(app)/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
+  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false, locked = false) => (
     <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
         <Ionicons name={icon} size={20} color={tileIcon} />
@@ -620,7 +623,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
         <Text style={[designStyles.tileTitle, { color: p.text }, tall ? { fontSize: 17 } : null]}>{title}</Text>
         {subtitle ? <Text style={[Type.small, { color: p.muted }]}>{subtitle}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={p.muted} />
+      {locked ? <PremiumBadge /> : <Ionicons name="chevron-forward" size={18} color={p.muted} />}
     </Pressable>
   );
   return (
@@ -643,9 +646,11 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                   <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
                     <Ionicons name={quickItems[0].icon} size={20} color={tileIcon} />
                   </View>
-                  <View style={designStyles.diagArrow}>
-                    <Ionicons name="arrow-up-outline" size={17} color={p.muted} />
-                  </View>
+                  {isLocked(quickItems[0]) ? <PremiumBadge /> : (
+                    <View style={designStyles.diagArrow}>
+                      <Ionicons name="arrow-up-outline" size={17} color={p.muted} />
+                    </View>
+                  )}
                 </View>
                 <View>
                   <Text style={[designStyles.bigTitle, { color: p.text }]}>{quickItems[0].title}</Text>
@@ -655,11 +660,11 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
             ) : null}
             {quickItems.length > 1 ? (
               <View style={designStyles.bentoSide}>
-                {quickItems.slice(1, 3).map((item) => row(item.title, null, item.icon, () => openQuick(item)))}
+                {quickItems.slice(1, 3).map((item) => row(item.title, null, item.icon, () => openQuick(item), false, isLocked(item)))}
               </View>
             ) : null}
           </View>
-          {quickItems[3] ? row(quickItems[3].title, null, quickItems[3].icon, () => openQuick(quickItems[3]), true) : null}
+          {quickItems[3] ? row(quickItems[3].title, null, quickItems[3].icon, () => openQuick(quickItems[3]), true, isLocked(quickItems[3])) : null}
         </>
       )}
     </View>
@@ -667,7 +672,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
 }
 
   // Every metric and tool as rows, in two groups. Used by the full screen.
-  function ToolRowsGroups({ p, scheme, offline, familyView, locked, openPremium, reportsCount }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean; openPremium: (route: string) => void; reportsCount: number }) {
+  function ToolRowsGroups({ p, scheme, offline, familyView, openPremium, reportsCount }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; openPremium: (route: string, feature: string) => void; reportsCount: number }) {
     const router = useRouter();
     return (
       <StackIn>
@@ -703,7 +708,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
               )}
             {familyView || offline ? null : (
               <ToolCard p={p} icon="flame-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'} iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
-                title="Calorie tracker" subtitle="Plan, log and track calories" onPress={() => openPremium('/(app)/calorie-tracker')} />
+                title="Calorie tracker" subtitle="Plan, log and track calories" onPress={() => openPremium('/(app)/calorie-tracker', 'meal_scan')} />
             )}
               {offline ? null : <ToolCard
                 p={p}
@@ -728,8 +733,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 iconColor={scheme === 'dark' ? '#34D399' : '#16A34A'}
                 title="Scan my fridge"
                 subtitle="Simple meals to cook"
-                right={locked ? <PremiumBadge /> : null}
-                onPress={() => openPremium('/(app)/fridge-scan')}
+                onPress={() => openPremium('/(app)/fridge-scan', 'fridge_scan')}
               />}
 
         </View>
@@ -748,7 +752,8 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     const familyView = useIsFamilyView();
     const plan = useSubscription();
     const home = useHome();
-    const openPremium = (route: string) => (plan.locked ? router.push('/(app)/subscription' as never) : router.push(withMetricsReturn(route)));
+    // A card opens its screen when the plan has the feature; otherwise it opens the plan list. Until the plan loads nothing is locked.
+    const openPremium = (route: string, feature: string) => (plan.isSuccess && !plan.hasFeature(feature) ? router.push('/(app)/subscription' as never) : router.push(withMetricsReturn(route)));
     // Edit lives in the URL (?edit=true) so it survives reloads and can be shared.
     const params = useLocalSearchParams<{ edit?: string }>();
     const editing = params.edit === 'true';
@@ -783,7 +788,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
           style={{ flex: 1 }}
           scrollEnabled={!reordering}
           contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
-          {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} onReset={() => router.replace('/(app)/metrics' as never)} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} locked={plan.locked} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
+          {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} onReset={() => router.replace('/(app)/metrics' as never)} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
         </ScrollView>
       </View>
     );
