@@ -3,7 +3,7 @@ import { ScanScreen } from '@features/food-scan';
 
 export default function MealScanRoute() {
   return (
-    <PremiumGate feature="Scan my meal">
+    <PremiumGate feature="meal_scan">
       <ScanScreen kind="meal" />
     </PremiumGate>
   );

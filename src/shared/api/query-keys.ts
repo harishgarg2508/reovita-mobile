@@ -73,6 +73,10 @@ export const queryKeys = {
   subscription: {
     root: ['subscription'] as const,
     detail: () => [...queryKeys.subscription.root, 'detail'] as const,
+    plans: () => [...queryKeys.subscription.root, 'plans'] as const,
+    usage: () => [...queryKeys.subscription.root, 'usage'] as const,
+    usageEvents: () => [...queryKeys.subscription.root, 'usage-events'] as const,
+    history: () => [...queryKeys.subscription.root, 'history'] as const,
   },
   jobs: {
     root: ['jobs'] as const,

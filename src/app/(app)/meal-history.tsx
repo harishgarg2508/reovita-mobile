@@ -3,7 +3,7 @@ import { ScanHistoryScreen } from '@features/food-scan';
 
 export default function MealHistoryRoute() {
   return (
-    <PremiumGate feature="Scan my meal">
+    <PremiumGate feature="meal_scan">
       <ScanHistoryScreen kind="meal" />
     </PremiumGate>
   );

@@ -11,6 +11,7 @@ export const API_ERROR_CODES = [
   'duplicate_report',
   'unsupported_file_type',
   'rate_limited',
+  'plan_limit_reached',
   'report_not_found',
   'report_processing',
   'report_not_readable',

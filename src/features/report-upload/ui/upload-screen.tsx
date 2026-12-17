@@ -9,6 +9,7 @@ import { LlmConsentSheet, useGrantLlmConsent } from '@entities/consent';
 import { isDocumentReport, useReportList, type ReportType } from '@entities/report';
 import { isApiError } from '@shared/api';
 import { ReportDropZone } from '@shared/ui/report-drop-zone';
+import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { StepHeaderBadge } from '@shared/ui/step-header-badge';
 
@@ -23,6 +24,7 @@ const ERROR_TEXT: Record<string, string> = {
   unsupported_file_type: 'Only PDF, JPEG and PNG files are accepted.',
   duplicate_report: 'This report was already uploaded.',
   rate_limited: 'Too many uploads. Wait a moment and try again.',
+  plan_limit_reached: 'You have used all the lab report uploads on your plan. Open Plans to see the limits.',
 };
 
 type UploadFile = { uri: string; name: string; type: string };
@@ -39,8 +41,8 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
   const p = usePalette();
   const [infoOpen, setInfoOpen] = useState(false);
 
-  // Back from upload always goes to the dashboard, not to whatever screen was open before it.
-  const goDashboard = useCallback(() => router.replace('/(app)/(tabs)/dashboard'), [router]);
+  // Back from upload goes to its ?return= path first, and to the dashboard when there is none.
+  const goDashboard = useCallback(() => goBackOr(router, '/(app)/(tabs)/dashboard'), [router]);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -145,29 +147,23 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
       ]}>
       <View style={styles.headerSection}>
         <View style={styles.headerLeft}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to dashboard"
-            onPress={goDashboard}
-            hitSlop={8}
-            style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft, marginBottom: 12 }}>
-            <Ionicons name="chevron-back" size={22} color={p.accent} />
-          </Pressable>
-          <View style={styles.brandRow}>
-            <Image
-              source={require('../../../../assets/images/app-icon/reovita-logo.webp')}
-              style={styles.brandMark}
-              resizeMode="contain"
-            />
-            <Text style={[styles.brandName, { color: p.text }]}>Reovita</Text>
-          </View>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: p.text }]}>{hasReports ? 'Your reports' : 'Your first report'}</Text>
+          <View style={styles.brandBar}>
+            <View style={styles.brandRow}>
+              <Image
+                source={require('../../../../assets/images/app-icon/reovita-logo.webp')}
+                style={styles.brandMark}
+                resizeMode="contain"
+              />
+              <Text style={[styles.brandName, { color: p.text }]}>Reovita</Text>
+            </View>
             {hasReports ? (
               <Pressable accessibilityRole="button" accessibilityLabel="About your reports" onPress={() => setInfoOpen(true)} hitSlop={8}>
                 <Ionicons name="information-circle-outline" size={22} color={p.muted} />
               </Pressable>
             ) : null}
+          </View>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: p.text }]}>{hasReports ? 'Your reports' : 'Your first report'}</Text>
           </View>
           <Text style={[styles.subtitle, { color: p.muted }]}>
             {hasReports ? 'Upload another lab report to get instant interpretation.' : 'Upload a lab report to get instant interpretation'}
@@ -271,11 +267,16 @@ const createStyles = (colors: FormColors) =>
     justifyContent: 'center',
     paddingTop: 2,
   },
+  brandBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
   },
   brandMark: {
     width: 28,
