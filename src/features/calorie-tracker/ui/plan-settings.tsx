@@ -55,7 +55,7 @@ export function PlanSettings({
       <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
         <ScreenHeader
           style={styles.appHeader}
-          left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() =>{ tapSelection(); onBack(); }} style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}><Ionicons name="chevron-back" size={20} color={t.accent} /></Pressable>}
+          onBack={() =>{ tapSelection(); onBack(); }}
           title={"Plan settings"}
         />
       </View>

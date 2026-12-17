@@ -70,7 +70,7 @@ export function AskAiScreen() {
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
       <ScreenHeader
         style={styles.bar}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)} style={styles.iconBtn}><Ionicons name="chevron-back" size={24} color={p.text} /></Pressable>}
+        onBack={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
         title={"Ask AI"}
         right={<><Pressable accessibilityRole="button" accessibilityLabel="Select AI model" onPress={() => setModelsOpen(true)} style={[styles.modelChip, { backgroundColor: p.accentSoft, borderColor: p.border }]}><Ionicons name="hardware-chip-outline" size={14} color={p.accent} /><Text numberOfLines={1} style={[styles.modelChipText, { color: p.accent }]}>{modelReady ? activeSpec.name : 'Select model'}</Text></Pressable></>}
       />

@@ -1,4 +1,5 @@
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
+import { ScreenHeader } from '@shared/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -86,12 +87,7 @@ export function MoveScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}
-          onPress={() => goBackOr(router, '/dashboard')} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-      </View>
+      <ScreenHeader style={[{ paddingHorizontal: SOCIAL_SPACE.edge }]} onBack={() => goBackOr(router, '/dashboard')} title="Move" right={<Pressable accessibilityRole="button" accessibilityLabel="How Move works" onPress={() => setHelp('move')} hitSlop={10} style={styles.info}><Ionicons name="information-circle-outline" size={20} color={p.muted} /></Pressable>} />
 
       {me.needsJoin && me.data ? (
         <View style={styles.gutter}>
@@ -99,12 +95,6 @@ export function MoveScreen() {
         </View>
       ) : (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SOCIAL_DOCK_SPACE + 16 }]} showsVerticalScrollIndicator={false}>
-          <View style={styles.heading}>
-            <Text style={[SOCIAL_TYPE.display, { color: p.text }]}>Move</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="How Move works" onPress={() => setHelp('move')} hitSlop={10} style={styles.info}>
-              <Ionicons name="information-circle-outline" size={20} color={p.muted} />
-            </Pressable>
-          </View>
 
           {/* Today: soft-tinted streak summary card + check-in button */}
           <View style={styles.todayWrap}>

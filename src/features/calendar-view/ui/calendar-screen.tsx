@@ -142,7 +142,7 @@ export function CalendarScreen() {
       <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + 40 }]}>
         <ScreenHeader
           style={[styles.bar, { backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}
-          left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={styles.round}><Ionicons name="chevron-back" size={20} color={colors.text} /></Pressable>}
+          onBack={back}
           title={"Calendar"}
           right={<><Pressable accessibilityRole="button" accessibilityLabel="Go to today" hitSlop={8} onPress={goToday} style={styles.todayBtn}><Text style={styles.todayText}>Today</Text></Pressable></>}
         />

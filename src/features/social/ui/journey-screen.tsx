@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -78,14 +79,8 @@ export function JourneyScreen({ id }: { id: string }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      {/* Top Bar */}
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={back} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
-        </Pressable>
-        {data ? <Text style={[SOCIAL_TYPE.label, { color: data.status === 'active' ? p.accent : p.muted, paddingRight: SOCIAL_SPACE.edge }]}>{data.status === 'active' ? 'Active' : 'Ended'}</Text> : <View style={styles.iconBtn} />}
-      </View>
-      <Text numberOfLines={2} style={[SOCIAL_TYPE.display, styles.heading, { color: p.text }]}>{data?.title ?? 'Journey'}</Text>
+      {/* Top bar: back, the journey title and its status on one row */}
+      <ScreenHeader style={[{ paddingHorizontal: SOCIAL_SPACE.edge }]} onBack={back} title={data?.title ?? 'Journey'} right={data ? <Text style={[SOCIAL_TYPE.label, { color: data.status === 'active' ? p.accent : p.muted }]}>{data.status === 'active' ? 'Active' : 'Ended'}</Text> : undefined} />
 
       <StepsBanner />
 

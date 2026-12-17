@@ -4,7 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
@@ -161,14 +161,13 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
-        style={styles.bar}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="chevron-back" size={20} color={p.text} /></Pressable>}
+        onBack={back}
         title={copy.title}
-        right={<>{/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}{kind === 'meal' ? ( <Pressable accessibilityRole="button" accessibilityLabel="How this estimate is made" hitSlop={8} onPress={() => setInfoOpen(true)} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="information-circle-outline" size={20} color={p.text} /></Pressable> ) : null}</>}
+        right={<>{/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}{kind === 'meal' || kind === 'fridge' ? ( <Pressable accessibilityRole="button" accessibilityLabel={kind === 'meal' ? 'How this estimate is made' : 'How this fridge scan works'} hitSlop={8} onPress={() => setInfoOpen(true)} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="information-circle-outline" size={20} color={p.accent} /></Pressable> ) : null}</>}
       />
 
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, { color: p.muted }]}>{kind === 'meal' ? 'Point at your plate. The estimate appears here in a moment.' : copy.intro}</Text>
+        {kind === 'meal' ? <Text style={[styles.intro, { color: p.muted }]}>Point at your plate. The estimate appears here in a moment.</Text> : null}
 
         {consentLoading ? <ActivityIndicator color={p.accent} style={{ marginVertical: 24 }} /> : null}
 
@@ -260,7 +259,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
         ))}
       </ScrollView>
 
-      <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
+      <BottomSheet visible={infoOpen && kind === 'meal'} onClose={() => setInfoOpen(false)}>
         <ScrollView
           style={{ maxHeight: windowHeight * 0.7 }}
           contentContainerStyle={styles.infoContent}
@@ -287,6 +286,15 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
           </Text>
         </ScrollView>
       </BottomSheet>
+
+      {kind === 'fridge' ? (
+        <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
+          <View style={styles.infoContent}>
+            <Text style={[styles.infoTitle, { color: p.text }]}>How this fridge scan works</Text>
+            <Text style={[styles.infoText, { color: p.muted }]}>{copy.intro}</Text>
+          </View>
+        </BottomSheet>
+      ) : null}
 
       <ConfirmDialog
         visible={deleting !== null}

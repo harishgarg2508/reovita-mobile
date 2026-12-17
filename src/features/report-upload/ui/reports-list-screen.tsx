@@ -31,7 +31,7 @@ export function ReportsListScreen() {
       ]}>
       <ScreenHeader
         style={styles.header}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8}><Ionicons name="chevron-back" size={26} color={p.text} /></Pressable>}
+        onBack={() => goBackOr(router, '/dashboard')}
         title={"Your Reports"}
       />
 

@@ -22,7 +22,7 @@ export function ManageModelsScreen() {
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: Math.max(insets.bottom, 12) }]}>
       <ScreenHeader
         style={styles.header}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, '/(app)/(tabs)/settings' as Href)} style={styles.iconBtn}><Ionicons name="chevron-back" size={24} color={p.text} /></Pressable>}
+        onBack={() => goBackOr(router, '/(app)/(tabs)/settings' as Href)}
         title={"AI models"}
       />
       <Text style={[styles.intro, { color: p.muted }]}>

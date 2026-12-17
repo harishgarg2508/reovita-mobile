@@ -51,7 +51,7 @@ export function ScoreHistoryScreen() {
       scrollEventThrottle={200}>
       <ScreenHeader
         style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard')} hitSlop={8} style={styles.back}><Ionicons name="chevron-back" size={22} color={p.textStrong} /></Pressable>}
+        onBack={() => goBackOr(router, '/(app)/(tabs)/dashboard')}
         title={"Score history"}
       />
       <View style={styles.headerText}><Text style={styles.subtitle}>How your health score has changed over time.</Text></View>

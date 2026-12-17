@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -56,15 +57,7 @@ export function JourneysScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-      </View>
-      <View style={[styles.heading, styles.headingRow]}>
-        <Text numberOfLines={2} style={[SOCIAL_TYPE.display, { color: p.text, flexShrink: 1 }]}>Journeys</Text>
-        <FeatureHelpButton topic="journeys" />
-      </View>
+      <ScreenHeader style={[{ paddingHorizontal: SOCIAL_SPACE.edge }]} onBack={() => goBackOr(router, MOVE_HOME)} title="Journeys" right={<FeatureHelpButton topic="journeys" />} />
 
 
       {me.needsJoin ? (

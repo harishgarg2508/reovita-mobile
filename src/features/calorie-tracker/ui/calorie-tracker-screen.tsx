@@ -30,13 +30,16 @@ export function CalorieTrackerScreen() {
   const day = useCalorieDay();
   const answers = usePlanAnswers();
   const router = useRouter();
-  const query = useLocalSearchParams<{ home?: string; progress?: string; settings?: string; 'goal-edit'?: string; 'diet-edit'?: string; 'focus-edit'?: string }>();
+  const query = useLocalSearchParams<{ home?: string; progress?: string; settings?: string; return?: string; 'goal-edit'?: string; 'diet-edit'?: string; 'focus-edit'?: string }>();
+  // Keeps the ?return= the tracker was opened with, so its back button still goes there.
+  const homeHref = (query.return ? { pathname: '/(app)/calorie-tracker', params: { home: 'true', return: query.return } } : HOME) as Href;
+  const settingsHref = (query.return ? { pathname: '/(app)/calorie-tracker', params: { settings: 'true', return: query.return } } : SETTINGS) as Href;
   const settingsOpen = query.settings === 'true';
   const editKey = (Object.keys(QUIZ_STEP_BY_QUERY) as (keyof typeof QUIZ_STEP_BY_QUERY)[]).find((k) => query[k] === 'true');
   const hasView = query.home === 'true' || query.progress === 'true' || settingsOpen;
   // A bare /calorie-tracker opens Home: the address always names the view.
   useEffect(() => {
-    if (!hasView) router.replace(HOME);
+    if (!hasView) router.replace(homeHref);
   }, [hasView, router]);
 
   const progressOpen = query.progress === 'true';
@@ -46,11 +49,11 @@ export function CalorieTrackerScreen() {
     useCallback(() => {
       const onBack = () => {
         if (editKey) {
-          router.replace(SETTINGS);
+          router.replace(settingsHref);
           return true;
         }
         if (settingsOpen || progressOpen) {
-          router.replace(HOME);
+          router.replace(homeHref);
           return true;
         }
         return false;
@@ -86,7 +89,7 @@ export function CalorieTrackerScreen() {
   if (!day.data.target) return <GoalQuiz />;
 
   if (settingsOpen && editKey) {
-    return <GoalQuiz key={editKey} editing initial={answers.data ?? undefined} startStep={QUIZ_STEP_BY_QUERY[editKey]} onClose={() => router.replace(SETTINGS)} />;
+    return <GoalQuiz key={editKey} editing initial={answers.data ?? undefined} startStep={QUIZ_STEP_BY_QUERY[editKey]} onClose={() => router.replace(settingsHref)} />;
   }
   if (settingsOpen) {
     return (
@@ -94,7 +97,7 @@ export function CalorieTrackerScreen() {
         answers={answers.data ?? null}
         targetCalories={day.data.target.calories}
         onEdit={(step) => router.replace(editHref(STEP_KEY[step]))}
-        onBack={() => router.replace(HOME)}
+        onBack={() => router.replace(homeHref)}
       />
     );
   }

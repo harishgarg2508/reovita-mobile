@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MedicalHistoryCalendar, MedicalHistoryList } from '@entities/medical-history';
+import { ScreenHeader } from '@shared/ui';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { usePalette, type Palette } from '@shared/ui/theme';
 import { useScrollToTopOnFocus } from '@shared/lib';
@@ -28,15 +29,17 @@ export function MedicalHistoryScreen() {
       style={styles.scroll}
       stickyHeaderIndices={[0]}
       contentContainerStyle={[styles.container, { paddingTop: 0, paddingBottom: insets.bottom + 24 }]}>
-      <View style={[styles.header, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={18} color={p.accent} />
-        </Pressable>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, styles.flex]}>Health log</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="What the health log is for" hitSlop={10} onPress={() => setInfoOpen(true)} style={styles.infoBtn}>
-          <Ionicons name="information-circle-outline" size={20} color={p.accent} />
-        </Pressable>
-      </View>
+      <ScreenHeader
+        background={p.bg}
+        paddingTop={Math.max(insets.top, 20) + 8}
+        onBack={() => goBackOr(router, '/dashboard')}
+        title="Health log"
+        right={
+          <Pressable accessibilityRole="button" accessibilityLabel="What the health log is for" hitSlop={10} onPress={() => setInfoOpen(true)} style={styles.infoBtn}>
+            <Ionicons name="information-circle-outline" size={20} color={p.accent} />
+          </Pressable>
+        }
+      />
 
       <View style={styles.toggle}>
         <Pressable accessibilityRole="button" onPress={() => setView('list')} style={[styles.toggleBtn, view === 'list' && styles.toggleOn]}>
