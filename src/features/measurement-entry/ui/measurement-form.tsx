@@ -144,15 +144,13 @@ export function MeasurementEntryScreen() {
       {/* Header stays fixed at the top; only the content below scrolls. */}
       <ScreenHeader
         style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 12, paddingHorizontal: 20 }]}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/dashboard')} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 }}><Ionicons name="chevron-back" size={26} color={p.text} /></Pressable>}
+        onBack={() => goBackOr(router, '/dashboard')}
         title={"Vitals"}
         right={<><Pressable accessibilityRole="button" accessibilityLabel="What vitals are for" hitSlop={10} onPress={() => setInfoOpen(true)}><Ionicons name="information-circle-outline" size={24} color={p.muted} /></Pressable></>}
       />
     <ScrollView ref={scrollRef}
       style={{ flex: 1 }}
       contentContainerStyle={[styles.container, { paddingTop: 8, paddingBottom: insets.bottom + 24 }]}>
-      <Text style={styles.subtitle}>Log your blood pressure and weight. They feed your cardiovascular and metabolic scores.</Text>
-
       {/* One row for each reading: the latest value, and a tap that opens its own drawer to add a new one. */}
       <View style={styles.list}>
         {(

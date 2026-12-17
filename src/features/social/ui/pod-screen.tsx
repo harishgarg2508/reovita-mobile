@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useState, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -43,13 +44,7 @@ export function PodScreen({ id }: { id: string }) {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={back} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={24} color={p.text} />
-        </Pressable>
-        <View style={styles.iconBtn} />
-      </View>
-      <Text numberOfLines={2} style={[SOCIAL_TYPE.display, styles.heading, { color: p.text }]}>{data?.name ?? 'Pod'}</Text>
+      <ScreenHeader style={[{ paddingHorizontal: SOCIAL_SPACE.edge }]} onBack={back} title={data?.name ?? 'Pod'} />
 
       <StepsBanner />
 

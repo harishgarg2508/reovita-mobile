@@ -43,7 +43,7 @@ export function PlanScreen({ feature }: { feature?: string }) {
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
         style={styles.bar}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: p.card, borderColor: p.border }]}><Ionicons name="chevron-back" size={20} color={p.text} /></Pressable>}
+        onBack={back}
         title={"Your plan"}
       />
 

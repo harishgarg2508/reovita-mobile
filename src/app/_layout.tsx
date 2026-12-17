@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { AppProviders } from '@app-root/providers/app-providers';
+import { ReturnPathSync } from '@shared/ui/screen-back/return-path-sync';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthGuard } from '@app-root/providers/auth-guard';
 import { OfflineBanner } from '@app-root/providers/offline-banner';
@@ -90,6 +91,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <ReturnPathSync />
       <AppProviders>
         <ThemeBridge>
           <AuthGuard>

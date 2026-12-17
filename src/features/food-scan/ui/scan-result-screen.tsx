@@ -51,8 +51,7 @@ export function ScanResultScreen({ id }: { id: string }) {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
-        style={styles.bar}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={[styles.round, { backgroundColor: mintTile }]}><Ionicons name="chevron-back" size={20} color={accentGreen} /></Pressable>}
+        onBack={back}
         title={scan.data?.kind === 'fridge' ? 'Your fridge' : 'Meal details'}
         right={<><View style={styles.actions}>{scan.data ? ( <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setConfirming(true)} style={[styles.round, { backgroundColor: mintTile }]}><Ionicons name="trash-outline" size={18} color={accentGreen} /></Pressable> ) : null}</View></>}
       />

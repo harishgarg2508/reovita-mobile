@@ -592,6 +592,17 @@ import { StackIn } from '@shared/ui/stack-in';
 
 
   // The four metric tiles on the home page, with the link to the full list.
+// Tools opened from the Metrics and tools page carry ?return=/metrics, so they can send the person back there.
+function withMetricsReturn(route: string) {
+  return withReturn(route, '/metrics');
+}
+
+// Opens a route with ?return=<path>, so its back button goes to that path first. A route that already has a query gets & instead of a second ?.
+function withReturn(route: string, returnTo: string) {
+  const separator = route.includes('?') ? '&' : '?';
+  return `${route}${separator}return=${encodeURIComponent(returnTo)}` as never;
+}
+
 function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; locked: boolean }) {
   const router = useRouter();
   const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
@@ -601,7 +612,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
   const quickItems = quickIds
     .map((id) => quickAccessItem(id))
     .filter((item): item is QuickAccessItem => !!item && !(familyView && !!item.hideWhenFamily) && !(offline && !!item.hideWhenOffline));
-  const openQuick = (item: QuickAccessItem) => router.push((item.premium && locked ? '/(app)/subscription' : item.route) as never);
+  const openQuick = (item: QuickAccessItem) => (item.premium && locked ? router.push('/(app)/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
   const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false) => (
     <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
@@ -676,7 +687,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 iconColor={scheme === 'dark' ? '#FB7185' : '#E11D48'}
                 title="Vitals"
                 subtitle="Blood pressure and weight"
-                onPress={() => router.push('/(app)/measurements')}
+                onPress={() => router.push(withMetricsReturn('/(app)/measurements'))}
               />
               <ToolCard
                 p={p}
@@ -685,7 +696,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                 iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
                 title="Health log"
                 subtitle="Visits, medicines and reports"
-                onPress={() => router.push('/(app)/medical-history')}
+                onPress={() => router.push(withMetricsReturn('/(app)/medical-history'))}
               />
               {familyView || offline ? null : (
                 <ToolCard
@@ -695,7 +706,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                   iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
                   title="Fit me"
                   subtitle="Workouts and training plans"
-                  onPress={() => router.push('/(app)/fit-me' as never)}
+                  onPress={() => router.push(withMetricsReturn('/(app)/fit-me'))}
                 />
               )}
               {offline ? null : (
@@ -706,7 +717,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                   iconColor={scheme === 'dark' ? '#FBBF24' : '#D97706'}
                   title="Medication check"
                   subtitle="Check your medicines for interactions"
-                  onPress={() => router.push('/(app)/medication-interactions' as never)}
+                  onPress={() => router.push(withMetricsReturn('/(app)/medication-interactions'))}
                 />
               )}
 
@@ -733,7 +744,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
             )}
               {familyView || offline ? null : (
                 <ToolCard p={p} icon="walk-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'} iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
-                  title="Move" subtitle="Your steps and daily habits" onPress={() => router.push('/(app)/move' as never)} />
+                  title="Move" subtitle="Your steps and daily habits" onPress={() => router.push(withMetricsReturn('/(app)/move'))} />
               )}
             {familyView || offline ? null : (
               <ToolCard p={p} icon="flame-outline" iconBg={scheme === 'dark' ? '#0F2A1C' : '#E6F5EC'} iconColor={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN}
@@ -753,7 +764,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
                     </View>
                   ) : null
                 }
-                onPress={() => router.push('/(app)/reports/list')}
+                onPress={() => router.push(withMetricsReturn('/(app)/reports/list'))}
               />}
               {offline ? null : <ToolCard
                 p={p}
@@ -792,7 +803,7 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
     const familyView = useIsFamilyView();
     const plan = useSubscription();
     const home = useHome();
-    const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
+    const openPremium = (route: string) => (plan.locked ? router.push('/(app)/subscription' as never) : router.push(withMetricsReturn(route)));
     // Edit lives in the URL (?edit=true) so it survives reloads and can be shared.
     const params = useLocalSearchParams<{ edit?: string }>();
     const editing = params.edit === 'true';
@@ -804,8 +815,8 @@ function MetricTiles({ p, scheme, offline, familyView, locked }: { p: Palette; s
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         {/* The header stays fixed at the top; only the list below scrolls. */}
         <View style={[styles.screenHead, { paddingTop: Math.max(insets.top, 20) + 8, paddingHorizontal: 22, paddingBottom: 12, marginBottom: 0 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (editing ? router.replace('/(app)/metrics' as never) : goBackOr(router, '/(app)/(tabs)/dashboard' as never))} hitSlop={8} style={styles.screenBack}>
-            <Ionicons name="chevron-back" size={26} color={p.text} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (editing ? router.replace('/(app)/metrics' as never) : goBackOr(router, '/(app)/(tabs)/dashboard' as never))} hitSlop={8} style={[styles.screenBack, { width: 40, height: 40, borderRadius: 12, backgroundColor: scheme === 'dark' ? '#0F2A1C' : '#E6F5EC', alignItems: 'center', justifyContent: 'center' }]}>
+            <Ionicons name="chevron-back" size={22} color={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN} />
           </Pressable>
           <Text style={[styles.screenTitle, { color: p.text }]}>Metrics and tools</Text>
           <View style={styles.flexSpacer} />

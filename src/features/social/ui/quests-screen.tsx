@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@shared/ui';
 import { useRouter } from 'expo-router';
 import { useState, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -74,17 +75,7 @@ export function QuestsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 6 }]}>
-      <View style={[styles.bar, { paddingHorizontal: SOCIAL_SPACE.edge }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBackOr(router, MOVE_HOME)} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={20} color={p.text} />
-        </Pressable>
-      </View>
-      <View style={styles.heading}>
-        <View style={styles.headingRow}>
-          <Text style={[SOCIAL_TYPE.display, styles.questScreenTitle, { color: p.text, flex: 1 }]}>{'Quests &\nLeaderboard'}</Text>
-          <FeatureHelpButton topic="quests" />
-        </View>
-      </View>
+      <ScreenHeader style={[{ paddingHorizontal: SOCIAL_SPACE.edge }]} onBack={() => goBackOr(router, MOVE_HOME)} title="Quests & Leaderboard" right={<FeatureHelpButton topic="quests" />} />
 
       {me.needsJoin ? (
         <View style={styles.gutter}>

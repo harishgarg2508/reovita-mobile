@@ -124,7 +124,7 @@ export function ReportAuditScreen({ reportId }: { reportId: string }) {
     <View style={[styles.container, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
         style={styles.header}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBackOr(router, '/(app)/reports/list')} hitSlop={8} style={styles.back}><Ionicons name="chevron-back" size={22} color={p.textStrong} /></Pressable>}
+        onBack={() => goBackOr(router, '/(app)/reports/list')}
         title={"Report timeline"}
         right={<><View style={styles.headerText}><Text style={styles.subtitle}>Every step this report went through, newest first.</Text></View></>}
       />

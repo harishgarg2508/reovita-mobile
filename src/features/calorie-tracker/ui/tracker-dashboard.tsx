@@ -156,6 +156,9 @@ function MealThumbnail({ id, hasPhoto, tokens: t }: { id: string; hasPhoto: bool
 
 type TabKey = 'home' | 'progress';
 
+// Sub-screens opened from the tracker return here, so back lands on the tracker home.
+const CALORIE_HOME_RETURN = '/calorie-tracker?home=true';
+
 export function TrackerDashboard({
   day,
   target,
@@ -172,13 +175,13 @@ export function TrackerDashboard({
   const insets = useSafeAreaInsets();
 
   // The tab is the address: ?progress=true is Progress, ?home=true (or nothing) is Home.
-  const query = useLocalSearchParams<{ progress?: string }>();
+  const query = useLocalSearchParams<{ progress?: string; return?: string }>();
   const tab: TabKey = query.progress === 'true' ? 'progress' : 'home';
   const setTab = (next: TabKey) =>
     router.replace(
       (next === 'progress'
-        ? { pathname: '/(app)/calorie-tracker', params: { progress: 'true' } }
-        : { pathname: '/(app)/calorie-tracker', params: { home: 'true' } }) as Href,
+        ? { pathname: '/(app)/calorie-tracker', params: { progress: 'true', ...(query.return ? { return: query.return } : {}) } }
+        : { pathname: '/(app)/calorie-tracker', params: { home: 'true', ...(query.return ? { return: query.return } : {}) } }) as Href,
     );
 
   const [selectedKey, setSelectedKey] = useState<string>(day.date);
@@ -193,7 +196,7 @@ export function TrackerDashboard({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setScanPhotoUri(null);
       setScannerOpen(false);
-      router.push({ pathname: '/(app)/food-scan/[id]', params: { id } } as Href);
+      router.push({ pathname: '/(app)/food-scan/[id]', params: { id, return: CALORIE_HOME_RETURN } } as Href);
     } else if (scanner.phase === 'failed' && !scannerOpen) {
       scanner.reset();
       setScanPhotoUri(null);
@@ -296,7 +299,7 @@ export function TrackerDashboard({
       renderIcon: (color) => <Ionicons name="restaurant-outline" size={20} color={color} />,
       onPress: () => {
         tapSelection();
-        router.push('/(app)/calorie-tracker/meal-history' as Href);
+        router.push({ pathname: '/(app)/calorie-tracker/meal-history', params: { return: CALORIE_HOME_RETURN } } as Href);
       },
     },
     {
@@ -329,7 +332,7 @@ export function TrackerDashboard({
         <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
           <ScreenHeader
             style={styles.appHeader}
-            left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)} style={({ pressed }) => [styles.backTile, pressed && styles.pressed]}><Ionicons name="chevron-back" size={20} color={t.accent} /></Pressable>}
+            onBack={() => goBackOr(router, '/(app)/(tabs)/dashboard' as Href)}
             title={"Calorie tracker"}
           />
         </View>
@@ -425,7 +428,7 @@ export function TrackerDashboard({
                 hitSlop={8}
                 onPress={() => {
                   tapSelection();
-                  router.push('/(app)/calorie-tracker/meal-history' as Href);
+                  router.push({ pathname: '/(app)/calorie-tracker/meal-history', params: { return: CALORIE_HOME_RETURN } } as Href);
                 }}
                 style={styles.historyLink}>
                 <Text style={styles.historyText}>History</Text>
@@ -436,7 +439,7 @@ export function TrackerDashboard({
             <View style={styles.mealsCard}>
               {scanPhotoUri ? <AnalyzingMealCard photoUri={scanPhotoUri} /> : null}
 
-              {visibleMeals.length === 0 ? (
+              {visibleMeals.length === 0 && !scanPhotoUri ? (
                 <View style={styles.emptyRow}>
                   <View style={styles.mealIconTile}>
                     <Ionicons name="restaurant-outline" size={20} color={t.accent} />
@@ -456,7 +459,7 @@ export function TrackerDashboard({
                     accessibilityLabel={`Open ${meal.dish_name}`}
                     onPress={() => {
                       tapSelection();
-                      router.push({ pathname: '/(app)/food-scan/[id]', params: { id: meal.id } } as Href);
+                      router.push({ pathname: '/(app)/food-scan/[id]', params: { id: meal.id, return: CALORIE_HOME_RETURN } } as Href);
                     }}
                     style={({ pressed }) => [
                       styles.mealRow,
@@ -477,7 +480,7 @@ export function TrackerDashboard({
                 ))
               )}
 
-              {activeDayData.isToday && visibleMeals.length === 0 ? (
+              {activeDayData.isToday && visibleMeals.length === 0 && !scanPhotoUri ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Log a meal"

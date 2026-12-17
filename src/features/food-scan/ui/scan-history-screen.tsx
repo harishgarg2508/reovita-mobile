@@ -128,8 +128,7 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 16) + 6 }]}>
       <ScreenHeader
-        style={styles.bar}
-        left={<Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={back} style={({ pressed }) => [styles.backTile, { backgroundColor: mint, opacity: pressed ? 0.78 : 1 }]}><Ionicons name="chevron-back" size={20} color={accent} /></Pressable>}
+        onBack={back}
         title={title}
       />
 
