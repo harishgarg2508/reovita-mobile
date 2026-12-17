@@ -1,5 +1,10 @@
+import { PremiumGate } from '@features/subscription';
 import { FitMeHubScreen } from '@features/fit-me';
 
 export default function FitMeHubRoute() {
-  return <FitMeHubScreen />;
+  return (
+    <PremiumGate feature="fit_me">
+      <FitMeHubScreen />
+    </PremiumGate>
+  );
 }

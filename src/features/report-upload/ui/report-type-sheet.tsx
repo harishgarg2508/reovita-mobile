@@ -25,12 +25,12 @@ export function ReportTypeSheet({
   const colors = useFormColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [selected, setSelected] = useState<ReportType | null>(null);
-  // Every kind is shown, so a free account can see what Premium adds. The free plan uploads lab reports only: the other kinds carry a Premium pill, and
-  // tapping one opens the plan screen instead of the file picker.
+  // Every kind is shown, so a free account can see what Premium adds. Lab reports are in every plan; the other kinds need the plan that carries
+  // other_uploads (Plus and Pro). Until the plan has loaded nothing shows locked. A locked kind carries a Premium pill, and tapping it opens the plan list.
   const plan = useSubscription();
   const router = useRouter();
   const options = REPORT_TYPE_OPTIONS;
-  const isLocked = (type: ReportType) => plan.locked && type !== 'blood_report';
+  const isLocked = (type: ReportType) => type !== 'blood_report' && plan.isSuccess && !plan.hasFeature('other_uploads');
   const [label, setLabel] = useState('');
 
   function reset() {

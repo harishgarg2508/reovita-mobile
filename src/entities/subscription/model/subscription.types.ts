@@ -12,6 +12,7 @@ export interface SubscriptionFeature {
 export interface PlanLimits {
   reports: number;
   fridge_scan: number;
+  meal_scan: number;
 }
 
 // The plan of this account and what it includes. test_mode: the server has the test buttons on (no payment is taken).
@@ -50,12 +51,12 @@ export interface UsageCounter {
 export interface UsageSummary {
   plan: Plan;
   plan_label: string;
-  usage: { reports: UsageCounter; fridge_scan: UsageCounter };
+  usage: { reports: UsageCounter; fridge_scan: UsageCounter; meal_scan: UsageCounter };
 }
 
 // One credit used: a lab report upload or a fridge scan that succeeded. No report or scan id.
 export interface UsageEvent {
-  feature: 'reports' | 'fridge_scan';
+  feature: 'reports' | 'fridge_scan' | 'meal_scan';
   credits: number;
   plan: Plan;
   created_at: string;

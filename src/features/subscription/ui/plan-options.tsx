@@ -36,7 +36,7 @@ export function PlanOptions({ onOpen }: { onOpen: (plan: Plan) => void }) {
                 {PLAN_COPY[card.key].tagline}
               </Text>
               <Text style={[Type.small, { color: p.text }]}>
-                {card.limits.reports} lab report uploads · {card.limits.fridge_scan} fridge scans
+                {card.limits.reports} lab report uploads · {card.limits.fridge_scan} fridge scans{card.limits.meal_scan !== undefined ? ` · ${card.limits.meal_scan} meal scans` : ''}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={p.muted} />

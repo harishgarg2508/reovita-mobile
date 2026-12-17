@@ -50,30 +50,55 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader style={styles.bar} onBack={back} title={label} />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
-        <View style={[styles.hero, { backgroundColor: plan === 'free' ? p.card : p.accent, borderColor: p.border }]}>
-          <Text style={[Type.small, { color: plan === 'free' ? p.muted : p.text }]}>{copy.audience}</Text>
-          <Text style={[styles.heroTitle, { color: plan === 'free' ? p.text : p.text }]}>{copy.tagline}</Text>
-          <Text style={[Type.body, { color: plan === 'free' ? p.text : p.text }]}>{copy.summary}</Text>
+        <View style={[styles.hero, { backgroundColor: plan === 'free' ? p.card : p.accent, borderColor: plan === 'free' ? p.border : p.accent }]}>
+          <View style={styles.heroTopRow}>
+            <View style={[styles.audiencePill, { backgroundColor: plan === 'free' ? p.accentSoft : 'rgba(0,0,0,0.14)' }]}>
+              <Text style={[styles.audienceText, { color: plan === 'free' ? p.accent : p.onAccent }]}>{copy.audience}</Text>
+            </View>
+            {onThisPlan ? (
+              <View style={[styles.audiencePill, { backgroundColor: plan === 'free' ? p.accent : 'rgba(255,255,255,0.22)' }]}>
+                <Text style={[styles.audienceText, { color: p.onAccent }]}>Current</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[styles.heroTitle, { color: plan === 'free' ? p.textStrong : p.onAccent }]}>{copy.tagline}</Text>
+          <Text style={[styles.heroSummary, { color: plan === 'free' ? p.muted : p.onAccent }]}>{copy.summary}</Text>
         </View>
 
         {card ? (
-          <View style={styles.limits}>
-            <Text style={[Type.bodyStrong, { color: p.text }]}>Limits on {label}</Text>
-            <Text style={[Type.body, { color: p.text }]}>{card.limits.reports} lab report uploads in total</Text>
-            <Text style={[Type.body, { color: p.text }]}>{card.limits.fridge_scan} fridge scans in total</Text>
+          <View style={[styles.sectionCard, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Text style={[Type.bodyStrong, { color: p.textStrong }]}>Limits on {label}</Text>
+            <View style={styles.limitsGrid}>
+              <View style={[styles.limitTile, { backgroundColor: p.surface, borderColor: p.border }]}>
+                <Text style={[styles.limitNum, { color: p.accent }]}>{card.limits.reports}</Text>
+                <Text style={[Type.small, { color: p.muted }]}>Lab report uploads</Text>
+              </View>
+              <View style={[styles.limitTile, { backgroundColor: p.surface, borderColor: p.border }]}>
+                <Text style={[styles.limitNum, { color: p.accent }]}>{card.limits.fridge_scan}</Text>
+                <Text style={[Type.small, { color: p.muted }]}>Fridge scans</Text>
+              </View>
+              {card.limits.meal_scan !== undefined ? (
+                <View style={[styles.limitTile, { backgroundColor: p.surface, borderColor: p.border }]}>
+                  <Text style={[styles.limitNum, { color: p.accent }]}>{card.limits.meal_scan}</Text>
+                  <Text style={[Type.small, { color: p.muted }]}>Meal scans</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={[Type.small, { color: p.muted }]}>A failed upload or scan does not use a credit.</Text>
           </View>
         ) : null}
 
         {card ? (
-          <View style={styles.features}>
-            <Text style={[Type.bodyStrong, { color: p.text }]}>{below ? `Everything in ${below.label}, plus` : 'Included'}</Text>
-            {added.map((f) => (
-              <View key={f.key} style={styles.line}>
-                <Ionicons name="checkmark-circle" size={19} color={p.accent} />
-                <Text style={[styles.lineText, { color: p.text }]}>{f.label}</Text>
-              </View>
-            ))}
+          <View style={[styles.sectionCard, { backgroundColor: p.card, borderColor: p.border }]}>
+            <Text style={[Type.bodyStrong, { color: p.textStrong }]}>{below ? `Everything in ${below.label}, plus` : 'Included'}</Text>
+            <View style={styles.featureList}>
+              {added.map((f) => (
+                <View key={f.key} style={styles.line}>
+                  <Ionicons name="checkmark-circle" size={19} color={p.accent} />
+                  <Text style={[styles.lineText, { color: p.text }]}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         ) : null}
 
@@ -117,7 +142,7 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
             {data?.test_mode ? (
               <>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => activate.mutate(plan)} style={[styles.primary, { backgroundColor: p.accent }, busy && { opacity: 0.6 }]}>
-                  {activate.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Turn on {label} (test)</Text>}
+                  {activate.isPending ? <ActivityIndicator color={p.onAccent} /> : <Text style={[styles.primaryText, { color: p.onAccent }]}>Turn on {label} (test)</Text>}
                 </Pressable>
                 <Text style={[Type.small, { color: p.muted }]}>Test mode: no payment is taken. It lasts 30 days.</Text>
               </>
@@ -128,7 +153,7 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
                   disabled={billing.busy || !billing.ready}
                   onPress={() => void billing.buy()}
                   style={[styles.primary, { backgroundColor: p.accent }, (billing.busy || !billing.ready) && { opacity: 0.6 }]}>
-                  {billing.busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>{billing.price ? `Subscribe to ${label} · ${billing.price}` : `Subscribe to ${label}`}</Text>}
+                  {billing.busy ? <ActivityIndicator color={p.onAccent} /> : <Text style={[styles.primaryText, { color: p.onAccent }]}>{billing.price ? `Subscribe to ${label} · ${billing.price}` : `Subscribe to ${label}`}</Text>}
                 </Pressable>
                 <Text style={[Type.small, { color: p.muted }]}>Paid through Google Play. It renews until you cancel it there.</Text>
                 <Pressable accessibilityRole="button" disabled={billing.busy} onPress={() => void billing.restore()} hitSlop={8} style={styles.link}>
@@ -149,16 +174,23 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   bar: { paddingHorizontal: 22 },
-  body: { paddingHorizontal: 22, paddingTop: 8, gap: 18 },
-  hero: { borderRadius: 18, padding: 20, gap: 8, borderWidth: 1 },
-  heroTitle: { fontSize: 22, fontWeight: '800' },
-  limits: { gap: 4, borderTopWidth: Rule, paddingTop: 14 },
-  features: { gap: 10, borderTopWidth: Rule, paddingTop: 14 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36 },
-  lineText: { flex: 1, fontSize: 15 },
+  body: { paddingHorizontal: 22, paddingTop: 8, gap: 16 },
+  hero: { borderRadius: 22, padding: 20, gap: 10, borderWidth: 1 },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  audiencePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  audienceText: { fontSize: 12, fontWeight: '700' },
+  heroTitle: { fontSize: 23, lineHeight: 29, fontWeight: '800' },
+  heroSummary: { fontSize: 14.5, lineHeight: 21, opacity: 0.92 },
+  sectionCard: { borderRadius: 18, padding: 16, gap: 12, borderWidth: 1 },
+  limitsGrid: { flexDirection: 'row', gap: 10 },
+  limitTile: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 12, gap: 2 },
+  limitNum: { fontSize: 22, fontWeight: '800' },
+  featureList: { gap: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
+  lineText: { flex: 1, fontSize: 14.5, lineHeight: 20 },
   status: { borderTopWidth: Rule, paddingTop: 14 },
   primary: { minHeight: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  primaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  primaryText: { fontSize: 16, fontWeight: '800' },
   secondary: { minHeight: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { fontSize: 15, fontWeight: '700' },
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },

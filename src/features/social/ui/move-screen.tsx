@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tapSelection, USE_NATIVE_DRIVER, useScrollToTopOnFocus } from '@shared/lib';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { usePalette } from '@shared/ui/theme';
+import { useSubscription } from '@entities/subscription';
 import { SOCIAL_RULE, SOCIAL_SPACE, SOCIAL_TOPICS, SOCIAL_TYPE, useJourneys, useSocialPods, useSocialQuests, useTodayCheckIns } from '@entities/social';
 
 import { useMoveAccess } from '../model/use-move';
@@ -55,9 +56,12 @@ export function MoveScreen() {
   const me = useMoveAccess();
   const today = useTodayCheckIns(me.joined);
   const checkIn = useToggleCheckIn();
-  const journeys = useJourneys(me.joined);
-  const pods = useSocialPods(me.joined);
-  const quests = useSocialQuests(me.joined);
+  // Journeys, pods and quests are Plus features: Free does not ask for them, so the Move home loads without them.
+  const plan = useSubscription();
+  const community = plan.isSuccess && plan.hasFeature('social');
+  const journeys = useJourneys(me.joined && community);
+  const pods = useSocialPods(me.joined && community);
+  const quests = useSocialQuests(me.joined && community);
   const [habitsOpen, setHabitsOpen] = useState(false);
   const [help, setHelp] = useState<HelpKey | null>(null);
 
