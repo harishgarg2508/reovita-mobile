@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePalette } from '@shared/ui/theme';
 import { Disclaimer } from '@shared/ui/disclaimer';
@@ -9,7 +10,26 @@ import type { FridgeScanResult } from '../model/food-scan.types';
 // The answer of Scan My Fridge: the food that was seen, what to eat first, a few simple meals made from it (and the few things each one still needs),
 // and a hint or two for the next shop. The model cannot know allergies, so the note and the disclaimer say to check for yourself.
 // thumb is the small photo of the fridge, shown at the right of the first title.
-export function FridgeResultView({ result, thumb }: { result: FridgeScanResult; thumb?: ReactNode }) {
+// Failure codes of Add more recipes, in plain words.
+const MORE_FAILURES: Record<string, string> = {
+  rate_limited: 'You have asked for more recipes many times today. Try again tomorrow.',
+  no_new_ideas: 'No new recipes came from this photo. Try another photo with more of the shelf in view.',
+  food_image_consent_required: 'Allow food photos in your settings to get more recipes.',
+  llm_consent_required: 'Allow AI processing in your settings to get more recipes.',
+};
+
+export function FridgeResultView({
+  result,
+  thumb,
+  onMoreIdeas,
+  moreState,
+}: {
+  result: FridgeScanResult;
+  thumb?: ReactNode;
+  onMoreIdeas?: () => void;
+  moreState?: { phase: 'idle' | 'working' | 'done' | 'failed'; failure: string | null };
+}) {
+  const working = moreState?.phase === 'working';
   const p = usePalette();
   return (
     <View style={styles.wrap}>
@@ -40,8 +60,31 @@ export function FridgeResultView({ result, thumb }: { result: FridgeScanResult; 
           {idea.why ? <Text style={[styles.body, { color: p.muted }]}>{idea.why}</Text> : null}
           {idea.uses.length > 0 ? <Text style={[styles.body, { color: p.text }]}>From your fridge: {idea.uses.join(', ')}</Text> : null}
           {idea.also_need.length > 0 ? <Text style={[styles.body, { color: p.muted }]}>Also needs: {idea.also_need.join(', ')}</Text> : null}
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Watch ${idea.name} on YouTube`}
+            onPress={() => void Linking.openURL(`https://www.youtube.com/results?search_query=${encodeURIComponent(idea.name).replace(/%20/g, '+')}`)}
+            style={styles.youtube}>
+            <Ionicons name="logo-youtube" size={20} color={p.red} />
+            <Text style={[styles.youtubeText, { color: p.text }]}>Watch on YouTube</Text>
+          </Pressable>
         </View>
       ))}
+
+      {onMoreIdeas ? (
+        <View style={styles.moreWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add more recipes"
+            disabled={working}
+            onPress={onMoreIdeas}
+            style={[styles.moreBtn, { borderColor: p.accent, opacity: working ? 0.6 : 1 }]}>
+            {working ? <ActivityIndicator color={p.accent} /> : <Ionicons name="add-circle-outline" size={20} color={p.accent} />}
+            <Text style={[styles.moreText, { color: p.accent }]}>{working ? 'Finding more recipes…' : 'Add more recipes'}</Text>
+          </Pressable>
+          {moreState?.failure ? <Text style={[styles.body, { color: p.red }]}>{MORE_FAILURES[moreState.failure] ?? 'Could not add more recipes. Try again in a moment.'}</Text> : null}
+        </View>
+      ) : null}
 
       {result.shopping_hints.length > 0 ? (
         <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
@@ -67,6 +110,11 @@ const styles = StyleSheet.create({
   wrap: { gap: 12 },
   card: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 8 },
   section: { fontSize: 16, fontWeight: '800' },
+  youtube: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingRight: 8 },
+  youtubeText: { fontSize: 14, fontWeight: '700' },
+  moreWrap: { gap: 8 },
+  moreBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 14, borderWidth: 1.5 },
+  moreText: { fontSize: 15, fontWeight: '700' },
   heading: { fontSize: 18, fontWeight: '800', marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // A chip is as wide as its words but never wider than the card: a long note wraps onto a second line inside it.

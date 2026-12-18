@@ -24,7 +24,7 @@ export function PlanListScreen({ feature }: { feature?: string }) {
   const plans = usePlans();
   const current = useSubscription();
   const usage = useUsage();
-  const back = () => goBackOr(router, '/(app)/(tabs)/dashboard' as Href);
+  const back = () => (router.canGoBack() ? router.back() : goBackOr(router, '/(app)/(tabs)/dashboard' as Href));
 
   // The lowest plan that includes the feature that was opened.
   const needed = feature ? plans.data?.find((card) => card.features.some((f) => f.key === feature)) : undefined;
@@ -62,7 +62,7 @@ export function PlanListScreen({ feature }: { feature?: string }) {
               key={card.key}
               accessibilityRole="button"
               accessibilityLabel={`${card.label} plan. ${copy.tagline}`}
-              onPress={() => router.push(`/(app)/subscription/${card.key}` as Href)}
+              onPress={() => router.push(`/(app)/settings/subscription/${card.key}` as Href)}
               style={({ pressed }) => [
                 styles.card,
                 { backgroundColor: p.card, borderColor: isCurrent ? p.accent : p.border, borderWidth: isCurrent ? 1.5 : 1 },
@@ -118,7 +118,7 @@ export function PlanListScreen({ feature }: { feature?: string }) {
             <UsageBar label="Lab report uploads" counter={usage.data.usage.reports} />
             <UsageBar label="Fridge scans" counter={usage.data.usage.fridge_scan} />
             {usage.data.usage.meal_scan ? <UsageBar label="Meal scans" counter={usage.data.usage.meal_scan} /> : null}
-            <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/subscription/usage' as Href)} style={styles.link} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/settings/subscription/usage' as Href)} style={styles.link} hitSlop={8}>
               <Text style={[Type.bodyStrong, { color: p.accent }]}>See the usage log</Text>
             </Pressable>
           </View>

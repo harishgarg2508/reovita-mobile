@@ -11,6 +11,8 @@ export const PALETTES = {
     textStrong: '#14121C',
     muted: '#6E6A82',
     accent: '#1F6F3F',
+    // Filled buttons. Dark mode uses a deep green so white text reads on it.
+    buttonFill: '#1F6F3F',
     onAccent: '#FFFFFF',
     accentSoft: '#E6F2EA',
     lime: '#B8F000',
@@ -27,6 +29,7 @@ export const PALETTES = {
     textStrong: '#FFFFFF',
     muted: '#9CA3AF',
     accent: '#6FD08C',
+    buttonFill: '#1B2E24',
     onAccent: '#0F1115',
     accentSoft: '#21252C',
     lime: '#D4FF3F',

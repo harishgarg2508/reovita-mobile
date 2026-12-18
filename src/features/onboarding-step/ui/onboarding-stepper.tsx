@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ElementRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from 'react-redux';
 
 import { Button } from '@shared/ui/button';
 import { tapConfirm } from '@shared/lib';
@@ -60,30 +61,31 @@ export function OnboardingStepper({ step }: { step: number }) {
   const [, patchHistory] = useHistoryDraft();
   const [, patchLifestyle] = useLifestyleDraft();
   const prefilled = useRef(false);
+  // The form as it stands right after it was filled from the server. Update is enabled only when the form differs from this.
+  const [baselineJson, setBaselineJson] = useState<string | null>(null);
+  const store = useStore();
   useEffect(() => {
     if (prefilled.current || !saved.data) return;
     prefilled.current = true;
     if (step === 1) patchBasics(basicsFromSaved(saved.data));
     if (step === 2) patchHistory(historyFromSaved(saved.data));
     if (step === 3) patchLifestyle(lifestyleFromSaved(saved.data));
-  }, [saved.data, step, patchBasics, patchHistory, patchLifestyle]);
+    // The store already holds the filled draft here. The baseline is read from it on the next tick, so the state update is not made inside the effect.
+    queueMicrotask(() => {
+      const onboarding = (store.getState() as { onboarding: Record<'basics' | 'history' | 'lifestyle', unknown> }).onboarding;
+      setBaselineJson(stableJson(step === 1 ? onboarding.basics : step === 2 ? onboarding.history : onboarding.lifestyle));
+    });
+  }, [saved.data, step, store, patchBasics, patchHistory, patchLifestyle]);
 
   // Required fields still empty, and the scroll position of each field, so Next can scroll to the first one.
   const [basicsNow] = useBasicsDraft();
   const [historyNow] = useHistoryDraft();
   const [lifestyleNow] = useLifestyleDraft();
   const missing = missingFields(step, basicsNow, historyNow, lifestyleNow);
+  const draftNow = step === 1 ? basicsNow : step === 2 ? historyNow : lifestyleNow;
 
-  // In edit mode the Update button stays disabled until a value differs from what is saved.
-  const savedDraft = saved.data
-    ? step === 1
-      ? basicsFromSaved(saved.data)
-      : step === 2
-        ? historyFromSaved(saved.data)
-        : lifestyleFromSaved(saved.data)
-    : null;
-  const currentDraft = step === 1 ? basicsNow : step === 2 ? historyNow : lifestyleNow;
-  const dirty = !savedDraft || !currentDraft || stableJson(currentDraft) !== stableJson(savedDraft);
+  // In edit mode the Update button stays disabled until the form differs from the saved values it was filled with.
+  const dirty = !saved.data ? true : baselineJson === null ? false : stableJson(draftNow) !== baselineJson;
   const shownMissing = attempted ? missing : [];
   const scrollRef = useRef<ElementRef<typeof ScrollView>>(null);
   const fieldY = useRef<Record<string, number>>({});
@@ -277,12 +279,14 @@ export function OnboardingStepper({ step }: { step: number }) {
   );
 }
 
-// JSON with keys sorted, so two objects with the same values compare equal whatever order their keys were set in.
+// JSON with keys sorted, so two objects with the same values compare equal whatever order their keys were set in. The random ids
+// given to items (custom relations, medications) are left out, so reloading the same values is not a change.
 function stableJson(value: unknown): string {
   return JSON.stringify(value, (_, v: unknown) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       const record = v as Record<string, unknown>;
       return Object.keys(record)
+        .filter((k) => k !== 'id')
         .sort()
         .reduce<Record<string, unknown>>((acc, k) => {
           acc[k] = record[k];

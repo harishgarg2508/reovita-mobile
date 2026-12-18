@@ -29,7 +29,7 @@ export function ReportDropZone({
           accessibilityRole="button"
           disabled={disabled}
           onPress={onChoose}
-          style={({ pressed }) => [styles.chooseBtn, { backgroundColor: p.accent }, pressed && styles.pressed, disabled && styles.disabled]}>
+          style={({ pressed }) => [styles.chooseBtn, { backgroundColor: p.buttonFill }, pressed && styles.pressed, disabled && styles.disabled]}>
           <Text style={styles.chooseText}>Choose file</Text>
         </Pressable>
       </View>

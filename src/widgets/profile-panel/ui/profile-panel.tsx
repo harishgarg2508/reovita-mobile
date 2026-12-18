@@ -209,7 +209,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
           title="Subscription & Plan"
           subtitle={plan.locked ? 'Free plan · See the plans and your usage' : (plan.data?.plan_label ?? 'Paid') + ' plan · See the plans and your usage'}
           badge={plan.data?.plan_label ?? 'Free'}
-          onPress={() => router.push(`/(app)/subscription?return=settings` as never)}
+          onPress={() => router.push('/(app)/settings/subscription' as never)}
         />
         <ProfileMenuButton
           p={p}
@@ -255,7 +255,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
           onAdd={() => {
             if (plan.locked) {
               setProfilesOpen(false);
-              setTimeout(() => router.push('/(app)/subscription' as never), 250);
+              setTimeout(() => router.push('/(app)/settings/subscription' as never), 250);
             } else {
               setAddingProfile(true);
             }

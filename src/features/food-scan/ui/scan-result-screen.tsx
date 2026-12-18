@@ -11,6 +11,7 @@ import { Font, usePalette, useResolvedScheme } from '@shared/ui/theme';
 import { FridgeResultView, MealResultView, useDeleteFoodScan, useFoodScan, useFoodScanPhoto, useSaveFoodScanServings, type FridgeScanResult, type MealScanResult } from '@entities/food-scan';
 import { useScrollToTopOnFocus } from '@shared/lib';
 
+import { useMoreFridgeIdeas } from '../model/use-more-fridge-ideas';
 import { FixResults } from './fix-results';
 
 // One scan: the answer of Scan My Meal or Scan My Fridge, with the disclaimer. It can be deleted from here.
@@ -23,6 +24,7 @@ export function ScanResultScreen({ id }: { id: string }) {
   const mintTile = scheme === 'dark' ? '#12261B' : '#EEF8F2';
   const accentGreen = scheme === 'dark' ? '#6FD08C' : '#1F6F3F';
   const router = useRouter();
+  const moreIdeas = useMoreFridgeIdeas(id);
   const insets = useSafeAreaInsets();
   const scan = useFoodScan(id);
   const remove = useDeleteFoodScan();
@@ -63,7 +65,12 @@ export function ScanResultScreen({ id }: { id: string }) {
       {scan.data ? (
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
           {scan.data.kind === 'fridge' ? (
-            <FridgeResultView result={scan.data.result as FridgeScanResult} thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined} />
+            <FridgeResultView
+              result={scan.data.result as FridgeScanResult}
+              thumb={scan.data.has_photo ? <ScanPhoto id={id} /> : undefined}
+              onMoreIdeas={moreIdeas.request}
+              moreState={{ phase: moreIdeas.phase, failure: moreIdeas.failure }}
+            />
           ) : (
             <MealResultView
               result={scan.data.result as MealScanResult}

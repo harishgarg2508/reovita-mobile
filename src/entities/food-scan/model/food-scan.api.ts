@@ -48,6 +48,11 @@ export async function fixFoodScan(id: string, correction: string): Promise<{ job
   return data;
 }
 
+export async function requestMoreFridgeIdeas(id: string): Promise<{ job_id: string }> {
+  const { data } = await api.post<{ job_id: string }>(`/v1/food-scans/${id}/more-ideas`);
+  return data;
+}
+
 export async function deleteFoodScan(id: string): Promise<void> {
   await api.delete(`/v1/food-scans/${id}`);
 }

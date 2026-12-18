@@ -8,7 +8,9 @@
     "scheme": "reovita",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.reovita.app",
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
       "adaptiveIcon": {
@@ -53,6 +55,12 @@
       ],
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.996814820604-4rs3p2fegci67ilg8s7lf5bttku0i1qj"
+        }
+      ],
       [
         "expo-camera",
         {

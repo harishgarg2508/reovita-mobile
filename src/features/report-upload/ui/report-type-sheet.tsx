@@ -46,7 +46,7 @@ export function ReportTypeSheet({
   function pick(type: ReportType) {
     if (isLocked(type)) {
       close();
-      router.push('/(app)/subscription' as Href);
+      router.push('/(app)/settings/subscription' as Href);
       return;
     }
     // The named types go straight to the file picker. "Other" first asks for its name.

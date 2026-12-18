@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PLAN_ORDER, type Plan, usePlans, useSetTestPlan, useSubscription } from '@entities/subscription';
 import { ScreenHeader } from '@shared/ui';
-import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Rule, Type, usePalette } from '@shared/ui/theme';
 
 import { usePlayBilling } from '../model/use-play-billing';
@@ -32,7 +31,7 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
   // The store sells Pro only. Plus is bought through the server's test buttons until its store product is set up.
   const billing = usePlayBilling({ productId: plan === 'pro' ? (google?.products[0] ?? null) : null, accountId: google?.account_id ?? null });
   // Back, on screen or with the Android back button, returns to the plan list, which then goes back to the profile tab.
-  const back = () => goBackOr(router, '/(app)/subscription?return=settings' as Href);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)/settings/subscription' as Href));
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

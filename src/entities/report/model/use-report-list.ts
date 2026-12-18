@@ -38,16 +38,17 @@ export interface ReportListPage {
 }
 
 // GET /v1/health/reports: 10 reports per page. Only id and created_at are returned.
-export async function fetchReportListPage(page: number): Promise<ReportListPage> {
-  const { data } = await api.get<ReportListPage>('/v1/health/reports', { params: { page, limit: 10 } });
+export async function fetchReportListPage(page: number, limit = 10): Promise<ReportListPage> {
+  const { data } = await api.get<ReportListPage>('/v1/health/reports', { params: { page, limit } });
   return data;
 }
 
-// The signed-in subject's reports, loaded page by page.
-export function useReportList() {
+// The signed-in subject's reports, loaded page by page. pageSize sets how many come per page; the cache key includes it, so
+// two screens with different sizes do not share pages. Invalidating queryKeys.report.list() refreshes every size.
+export function useReportList(pageSize = 10) {
   return useInfiniteQuery({
-    queryKey: queryKeys.report.list(),
-    queryFn: ({ pageParam }) => fetchReportListPage(pageParam),
+    queryKey: [...queryKeys.report.list(), pageSize] as const,
+    queryFn: ({ pageParam }) => fetchReportListPage(pageParam, pageSize),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.page + 1 : undefined),
   });

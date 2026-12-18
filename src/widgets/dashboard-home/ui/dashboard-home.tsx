@@ -253,7 +253,7 @@ import { StackIn } from '@shared/ui/stack-in';
     const router = useRouter();
     // A free account sees a lock on each Premium card, and tapping it opens the plan screen. While the plan is still loading nothing shows locked.
     const plan = useSubscription();
-    const openPremium = (route: string) => router.push((plan.locked ? '/(app)/subscription' : route) as never);
+    const openPremium = (route: string) => router.push((plan.locked ? '/(app)/settings/subscription' : route) as never);
     // A tile needing a plan feature is locked until the plan loads and the feature is in it.
     const lockedFor = (feature: string) => plan.isSuccess && !plan.hasFeature(feature);
     const insets = useSafeAreaInsets();
@@ -615,7 +615,7 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
     .map((id) => quickAccessItem(id))
     .filter((item): item is QuickAccessItem => !!item && !(familyView && !!item.hideWhenFamily) && !(offline && !!item.hideWhenOffline));
   const isLocked = (item: QuickAccessItem) => !!item.feature && lockedFor(item.feature);
-  const openQuick = (item: QuickAccessItem) => (isLocked(item) ? router.push('/(app)/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
+  const openQuick = (item: QuickAccessItem) => (isLocked(item) ? router.push('/(app)/settings/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
   const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false, locked = false) => (
     <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
       <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
@@ -810,7 +810,7 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
     const home = useHome();
     // A card opens its screen when the plan has the feature; otherwise it opens the plan list. Until the plan loads nothing is locked.
     const lockedFor = (feature: string) => plan.isSuccess && !plan.hasFeature(feature);
-    const openPremium = (route: string, feature: string) => (lockedFor(feature) ? router.push('/(app)/subscription' as never) : router.push(withMetricsReturn(route)));
+    const openPremium = (route: string, feature: string) => (lockedFor(feature) ? router.push('/(app)/settings/subscription' as never) : router.push(withMetricsReturn(route)));
     // Edit lives in the URL (?edit=true) so it survives reloads and can be shared.
     const params = useLocalSearchParams<{ edit?: string }>();
     const editing = params.edit === 'true';
