@@ -1,5 +1,4 @@
-# Mobile builds. Produces three downloadable artifacts from one run:
-#   reovita-android-debug.apk     Android debug APK, for the Android Emulator
+# Mobile builds. Produces two downloadable artifacts from one run:
 #   reovita-android-release.apk   Android release APK, signed with the release keystore
 #   reovita-ios-simulator.zip     iOS Simulator .app (compiled, unsigned), for Xcode Simulator on macOS
 # Smoke jobs install and launch the app and keep the logs. They report launch failures and never fail the build.
@@ -51,72 +50,6 @@ jobs:
 
       - name: Run banned-words lint
         run: npm run lint:banned-words
-
-  android-debug:
-    name: Android debug APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
-      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
-      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
-      NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
-      NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
-      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Check required secrets are set
-        run: |
-          missing=0
-          for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID NEXT_PUBLIC_API_BASE_URL GOOGLE_SERVICES_JSON; do
-            if [ -z "${!name}" ]; then echo "Missing secret: $name"; missing=1; fi
-          done
-          exit $missing
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Generate native Android project
-        run: npx expo prebuild --platform android --clean --no-install
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Collect debug APK
-        run: |
-          mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/reovita-android-debug.apk
-
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: reovita-android-debug
-          path: artifacts/reovita-android-debug.apk
-          if-no-files-found: error
-          retention-days: 14
 
   android-release:
     name: Android release APK
@@ -274,18 +207,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Smoke test on an Android emulator. Reports whether the app installs and stays running. Never fails the build.
+  # Smoke test on an Android emulator, using the release APK. Reports whether the app installs and stays running. Never fails the build.
   android-smoke:
     name: Android emulator smoke test
-    needs: android-debug
+    needs: android-release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
     steps:
-      - name: Download debug APK
+      - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: reovita-android-debug
+          name: reovita-android-release
           path: artifacts
 
       - name: Enable KVM for the emulator
@@ -302,7 +235,7 @@ jobs:
           arch: x86_64
           script: |
             mkdir -p logs
-            adb install -r artifacts/reovita-android-debug.apk
+            adb install -r artifacts/reovita-android-release.apk
             adb logcat -c
             adb shell monkey -p com.reovita.app -c android.intent.category.LAUNCHER 1
             sleep 20
