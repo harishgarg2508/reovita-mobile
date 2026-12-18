@@ -107,6 +107,8 @@ export default function AppLayout() {
       {/* The week opens from Fit me, so it is a route of its own but not a menu item. */}
       {/* Move draws its own header with a back button, and opens from a dashboard tile. */}
       <Drawer.Screen name="move" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="dietary-chart" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
+      <Drawer.Screen name="dietary-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="meal-scan" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       {/* The calendar draws its own header with a back button, and opens from the home header. */}
       <Drawer.Screen name="calendar" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
@@ -144,9 +146,6 @@ export default function AppLayout() {
       <Drawer.Screen name="meal-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="fridge-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="food-scan/[id]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-history" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-chart/[id]" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
-      <Drawer.Screen name="dietary-guidance" options={{ headerShown: false, ...HIDDEN_FROM_MENU }} />
       <Drawer.Screen name="biomarkers/[code]" options={HIDDEN_FROM_MENU} />
       <Drawer.Screen name="notifications/[id]" options={HIDDEN_FROM_MENU} />
       <Drawer.Screen name="critical-escalation/[report-id]" options={HIDDEN_FROM_MENU} />

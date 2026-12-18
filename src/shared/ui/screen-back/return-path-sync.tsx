@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { useGlobalSearchParams, useRouter, type Href } from 'expo-router';
 
 import { goBackOr } from './screen-back-button';
-import { getActiveReturnPath, setActiveReturnPath } from './return-path';
+import { setActiveReturnPath } from './return-path';
 
 // Short names for the screens a back button can return to. ?return=settings opens the profile tab.
 const RETURN_ALIASES: Record<string, string> = { settings: '/(app)/(tabs)/settings' };
@@ -15,13 +15,17 @@ export function ReturnPathSync() {
   const router = useRouter();
   const raw = Array.isArray(params.return) ? params.return[0] : params.return;
   const path = raw && RETURN_ALIASES[raw] ? RETURN_ALIASES[raw] : raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : null;
+  // The return path of the screen on top right now. The hardware back reads this, not the shared value, so a path left over from an earlier
+  // screen cannot send the person back to a screen they are already on (that loop reopened the subscription and profile screens).
+  const pathRef = useRef<string | null>(path);
   useEffect(() => {
+    pathRef.current = path;
     setActiveReturnPath(path);
   }, [path]);
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      const target = getActiveReturnPath();
+      const target = pathRef.current;
       if (!target) return false;
       goBackOr(router, target as Href);
       return true;

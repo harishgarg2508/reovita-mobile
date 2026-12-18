@@ -4,12 +4,12 @@ import type { Plan } from '@entities/subscription';
 export const PLAN_COPY: Record<Plan, { tagline: string; summary: string; audience: string }> = {
   free: {
     tagline: 'The basics, free',
-    summary: 'Keep your health profile, health log, vitals, medical QR, Move and family health. Upload lab reports, scan your fridge and scan your meals and use the calorie tracker with its dietary chart, up to the limit.',
+    summary: 'Keep your health profile, health log, vitals, medical QR, Move and family health. Upload lab reports, scan your fridge and scan your meals and use the calorie tracker, up to the limit.',
     audience: 'For getting started',
   },
   plus: {
     tagline: 'Higher limits, plus the briefings',
-    summary: 'Everything in Free, with more lab report uploads, other report types, fridge and meal scans, plus the social features and the environmental briefing.',
+    summary: 'Everything in Free, with more lab report uploads, other report types, fridge and meal scans, the dietary chart, plus the social features and the environmental briefing.',
     audience: 'For regular check-ins',
   },
   pro: {

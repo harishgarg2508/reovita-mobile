@@ -111,13 +111,17 @@ export async function startModelDownload(spec: ModelSpec) {
   const abort = new AbortController();
   aborts.set(spec.id, abort);
   // Show the progress at once, before the size check and the first chunk arrive.
+  // Names the step that failed, so the message on the row says where the download stopped.
+  let stage = 'starting';
   emit(spec.id, { kind: 'downloading', bytes: partBytes(spec), total: totals.get(spec.id) ?? null });
   try {
     ensureDir();
     const part = partFile(spec);
     if (!part.exists) part.create();
 
+    stage = 'checking the file size';
     const total = await probeTotal(spec.sourceUrl, abort.signal);
+    stage = 'downloading';
     totals.set(spec.id, total);
     // A partial file larger than the server's copy cannot be a prefix of it, so it is started again.
     if (part.size > total) {
@@ -157,6 +161,7 @@ export async function startModelDownload(spec: ModelSpec) {
       emit(spec.id, { kind: 'installed', bytes: final.size });
     }
   } catch (error) {
+    console.warn(`[model-download] ${spec.id} failed while ${stage}`, error);
     // A pause or cancel aborts the request, which lands here. Keep the partial file, so Resume continues from where it stopped.
     if (running.get(spec.id) === 'cancel') {
       const part = partFile(spec);
@@ -167,7 +172,7 @@ export async function startModelDownload(spec: ModelSpec) {
         kind: 'paused',
         bytes: partBytes(spec),
         total: totals.get(spec.id) ?? null,
-        message: running.get(spec.id) === 'pause' ? undefined : `The download stopped: ${error instanceof Error ? error.message : String(error)}. Tap Resume to try again.`,
+        message: running.get(spec.id) === 'pause' ? undefined : `The download stopped while ${stage}: ${error instanceof Error ? error.message : String(error)}. Tap Resume to try again.`,
       });
     }
   } finally {

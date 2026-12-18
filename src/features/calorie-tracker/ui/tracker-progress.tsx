@@ -10,7 +10,7 @@ import { useMeasurements } from '@entities/measurement';
 import { tapSelection } from '@shared/lib';
 import { Font } from '@shared/ui/theme';
 
-import type { TrackerTokens } from './tracker.tokens';
+import type { TrackerTokens } from '@shared/ui/theme/tracker-tokens';
 
 type RangeKey = '90d' | '6m' | '1y' | 'all';
 const RANGES: { key: RangeKey; label: string; days: number | null }[] = [

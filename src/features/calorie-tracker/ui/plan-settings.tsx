@@ -9,7 +9,7 @@ import { tapSelection } from '@shared/lib';
 import { Font, useResolvedScheme } from '@shared/ui/theme';
 
 import { DIETS, FOCUSES, GOALS } from './goal-quiz';
-import { TRACKER_TOKENS, type TrackerTokens } from './tracker.tokens';
+import { TRACKER_TOKENS, type TrackerTokens } from '@shared/ui/theme/tracker-tokens';
 
 // The question each setting belongs to in the quiz, so an edit opens on the right slide.
 const STEP = { goal: 0, diet: 1, focus: 2 } as const;
@@ -68,14 +68,14 @@ export function PlanSettings({
       showsVerticalScrollIndicator={false}>
 
       <View style={styles.intro}>
-        <Text style={styles.eyebrow}>YOUR PREFERENCES</Text>
+        <Text style={styles.eyebrow}>Your preferences</Text>
         <Text style={styles.pageTitle}>Plan settings</Text>
         <Text style={styles.pageSubtitle}>Review the goal and preferences behind your daily plan.</Text>
       </View>
 
       {typeof targetCalories === 'number' ? (
         <View style={styles.mintCard}>
-          <Text style={styles.eyebrow}>CURRENT PLAN</Text>
+          <Text style={styles.eyebrow}>Current plan</Text>
           <Text style={styles.planValue}>{targetCalories.toLocaleString()} kcal / day</Text>
           <Text style={styles.planSub}>Daily calorie target</Text>
         </View>
@@ -124,6 +124,8 @@ export function PlanSettings({
 
 function makeStyles(t: TrackerTokens) {
   return StyleSheet.create({
+    dietCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 20, padding: 16 },
+    dietTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     page: {
       paddingHorizontal: 22,
       gap: 16,

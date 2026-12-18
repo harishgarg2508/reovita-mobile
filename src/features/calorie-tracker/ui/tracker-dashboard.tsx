@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
-import type { CalorieDay, CalorieMeal, MacroTotals } from '@entities/calorie-tracker';
+import { type CalorieDay, type CalorieMeal, type MacroTotals } from '@entities/calorie-tracker';
 import { AnalyzingMealCard, useFoodScanPhoto, useFoodScans, type FoodScanView, type MealScanResult } from '@entities/food-scan';
 import { tapConfirm, tapSelection } from '@shared/lib';
 import { goBackOr } from '@shared/ui';
@@ -19,7 +19,7 @@ import { useResolvedScheme } from '@shared/ui/theme/theme-context';
 import { useMealScanner } from '../model/use-meal-scanner';
 import { TrackerProgress } from './tracker-progress';
 import { TrackerScannerModal } from './tracker-scanner-modal';
-import { TRACKER_TOKENS, type TrackerTokens } from './tracker.tokens';
+import { TRACKER_TOKENS, type TrackerTokens } from '@shared/ui/theme/tracker-tokens';
 
 const HERO_RING = 86;
 const HERO_STROKE = 8;
@@ -292,14 +292,14 @@ export function TrackerDashboard({
 
   const dockRight: DockItem[] = [
     {
-      key: 'meals',
-      label: 'Meals',
-      accessibilityLabel: 'Meal history',
+      key: 'diet',
+      label: 'Diet',
+      accessibilityLabel: 'Diet chart',
       focused: false,
-      renderIcon: (color) => <Ionicons name="restaurant-outline" size={20} color={color} />,
+      renderIcon: (color) => <Ionicons name="nutrition-outline" size={20} color={color} />,
       onPress: () => {
         tapSelection();
-        router.push({ pathname: '/(app)/calorie-tracker/meal-history', params: { return: CALORIE_HOME_RETURN } } as Href);
+        router.push('/(app)/dietary-chart' as Href);
       },
     },
     {
@@ -496,6 +496,7 @@ export function TrackerDashboard({
             </View>
           </View>
 
+
           <Disclaimer />
         </ScrollView>
         </View>
@@ -521,6 +522,7 @@ export function TrackerDashboard({
           border: t.border,
         }}
       />
+
 
       {scannerOpen ? (
         <TrackerScannerModal
@@ -752,6 +754,7 @@ function makeStyles(t: TrackerTokens) {
       flex: 1,
       gap: 2,
     },
+    dietTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     mealTitle: {
       fontFamily: Font.semibold,
       fontSize: 15,

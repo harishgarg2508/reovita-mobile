@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 
 import { queryKeys } from '@shared/api';
 
-import { fetchDietaryPlanAnswers } from './calorie-tracker.api';
+import { fetchCaloriePlan } from './calorie-tracker.api';
 
-// The answers the current plan was made from, so the settings can show them. Null when there is no plan.
+// The calorie plan (goal, diet, focus and targets). Null when no plan has been saved yet.
 export function usePlanAnswers() {
-  return useQuery({ queryKey: queryKeys.calorieTracker.plan(), queryFn: fetchDietaryPlanAnswers, staleTime: 0 });
+  return useQuery({ queryKey: queryKeys.calorieTracker.plan(), queryFn: fetchCaloriePlan, staleTime: 0 });
 }

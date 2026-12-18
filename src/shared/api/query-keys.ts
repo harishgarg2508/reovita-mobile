@@ -5,6 +5,12 @@ export const queryKeys = {
     day: () => [...queryKeys.calorieTracker.root, 'day'] as const,
     plan: () => [...queryKeys.calorieTracker.root, 'plan'] as const,
   },
+  dietaryChart: {
+    root: ['dietary-chart'] as const,
+    latest: () => [...queryKeys.dietaryChart.root, 'latest'] as const,
+    history: () => [...queryKeys.dietaryChart.root, 'history'] as const,
+    detail: (id: string) => [...queryKeys.dietaryChart.root, 'detail', id] as const,
+  },
   home: {
     root: ['home'] as const,
     detail: () => [...queryKeys.home.root, 'detail'] as const,
@@ -88,13 +94,6 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.foodScan.root, 'detail', id] as const,
     photo: (id: string) => [...queryKeys.foodScan.root, 'photo', id] as const,
     pages: (kind: string, limit: number) => [...queryKeys.foodScan.root, 'pages', kind, limit] as const,
-  },
-  dietary: {
-    root: ['dietary'] as const,
-    overview: () => [...queryKeys.dietary.root, 'overview'] as const,
-    chart: () => [...queryKeys.dietary.root, 'chart'] as const,
-    history: () => [...queryKeys.dietary.root, 'history'] as const,
-    detail: (id: string) => [...queryKeys.dietary.root, 'detail', id] as const,
   },
   knowledge: {
     root: ['knowledge'] as const,
