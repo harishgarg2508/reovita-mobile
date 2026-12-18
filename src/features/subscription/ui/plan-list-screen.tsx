@@ -93,12 +93,10 @@ export function PlanListScreen({ feature }: { feature?: string }) {
                     <Ionicons name="scan-outline" size={14} color={p.accent} />
                     <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.fridge_scan} fridge scans</Text>
                   </View>
-                  {card.limits.meal_scan !== undefined ? (
-                    <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
-                      <Ionicons name="restaurant-outline" size={14} color={p.accent} />
-                      <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.meal_scan} meal scans</Text>
-                    </View>
-                  ) : null}
+                  {card.limits.meal_scan !== undefined ? <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
+                    <Ionicons name="restaurant-outline" size={14} color={p.accent} />
+                    <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.meal_scan} meal scans</Text>
+                  </View> : null}
                 </View>
 
                 <View style={[styles.cardFoot, { borderTopColor: p.border }]}>

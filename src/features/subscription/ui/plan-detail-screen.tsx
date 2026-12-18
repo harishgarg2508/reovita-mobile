@@ -56,7 +56,7 @@ export function PlanDetailScreen({ plan }: { plan: Plan }) {
             </View>
             {onThisPlan ? (
               <View style={[styles.audiencePill, { backgroundColor: plan === 'free' ? p.accent : 'rgba(255,255,255,0.22)' }]}>
-                <Text style={[styles.audienceText, { color: p.onAccent }]}>Current</Text>
+                <Text style={[styles.audienceText, { color: plan === 'free' ? p.onAccent : p.onAccent }]}>Current</Text>
               </View>
             ) : null}
           </View>
