@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -49,6 +49,10 @@ export function NotificationCenter() {
     }
     if (item.food_scan_id) {
       router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.food_scan_id } });
+    }
+    // Today's diet chart is made in the background each day: it opens on the diet chart screen.
+    if (item.type === 'DIETARY_CHART_READY') {
+      router.push('/(app)/dietary-chart' as Href);
     }
   }
 

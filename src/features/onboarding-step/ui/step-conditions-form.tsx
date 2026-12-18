@@ -287,6 +287,8 @@ export function StepConditionsForm({
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const confirmSectionY = useRef(0);
   const revealKey = useRef<string | null>(null);
+  // The condition to scroll to once a new pick lays out: the one added before it, so the page stops at a condition already in the list.
+  const revealTarget = useRef<string | null>(null);
   // The highlight fades after a few seconds, so the list does not stay marked.
   useEffect(() => {
     if (!highlightKey) return;
@@ -312,6 +314,8 @@ export function StepConditionsForm({
     ...libraryPicks.map((pick) => ({ key: `lib:${pick.code}`, label: pick.name })),
     ...(otherSelected && otherItems.length > 0 ? [{ key: "other", label: otherItems.join(", ") }] : []),
   ];
+  // The last condition in the list before a new pick is added.
+  const lastConfirmKey = (): string | null => confirmItems[confirmItems.length - 1]?.key ?? null;
   const libraryMatches: ConditionLibraryItem[] = libraryList.data ?? [];
   const librarySearching = debouncedQuery.trim() !== conditionQuery.trim() || libraryList.isFetching;
 
@@ -535,6 +539,7 @@ export function StepConditionsForm({
                         if (!picked) {
                           setHighlightKey(`lib:${entry.code}`);
                           revealKey.current = `lib:${entry.code}`;
+          revealTarget.current = lastConfirmKey();
                         }
                       }}
                       style={[styles.popoverRow, picked && styles.popoverRowPicked]}>
@@ -563,6 +568,7 @@ export function StepConditionsForm({
                     searchRef.current?.blur();
                     setHighlightKey('other');
                     revealKey.current = 'other';
+                    revealTarget.current = lastConfirmKey();
                   }}
                   style={styles.popoverRow}>
                   <Text style={styles.popoverText}>Add &quot;{conditionQuery.trim()}&quot; as Other</Text>
@@ -584,10 +590,12 @@ export function StepConditionsForm({
                 colors={colors}
                 style={styles.confirmRow}
                 onLayout={(e) => {
+                  onFieldLayout?.(`pick:${item.key}`, confirmSectionY.current + e.nativeEvent.layout.y);
                   if (revealKey.current !== item.key) return;
                   revealKey.current = null;
-                  onFieldLayout?.(`pick:${item.key}`, confirmSectionY.current + e.nativeEvent.layout.y);
-                  onRevealField?.(`pick:${item.key}`);
+                  const target = revealTarget.current ?? item.key;
+                  revealTarget.current = null;
+                  onRevealField?.(`pick:${target}`);
                 }}>
                 <View style={styles.confirmHead}>
                   <Text style={styles.confirmTitle}>{item.label}</Text>

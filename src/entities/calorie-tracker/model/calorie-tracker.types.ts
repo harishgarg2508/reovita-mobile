@@ -30,6 +30,20 @@ export interface CalorieMeal extends MacroTotals {
   created_at: string;
 }
 
+// The calorie plan: the answers and the daily targets worked out from them. Null from the server until a plan is saved.
+export interface CaloriePlan {
+  goal: DietaryGoal;
+  diet_type: DietType;
+  focus: DietFocus | null;
+  targets: {
+    calories_min: number;
+    calories_max: number;
+    protein_g_min: number;
+    protein_g_max: number;
+  };
+  created_at: string;
+}
+
 // One day of the tracker. target is null until the person has a plan (the quiz), and left is null with it.
 export interface CalorieDay {
   date: string;

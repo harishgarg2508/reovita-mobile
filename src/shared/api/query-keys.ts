@@ -5,6 +5,12 @@ export const queryKeys = {
     day: () => [...queryKeys.calorieTracker.root, 'day'] as const,
     plan: () => [...queryKeys.calorieTracker.root, 'plan'] as const,
   },
+  dietaryChart: {
+    root: ['dietary-chart'] as const,
+    latest: () => [...queryKeys.dietaryChart.root, 'latest'] as const,
+    history: () => [...queryKeys.dietaryChart.root, 'history'] as const,
+    detail: (id: string) => [...queryKeys.dietaryChart.root, 'detail', id] as const,
+  },
   home: {
     root: ['home'] as const,
     detail: () => [...queryKeys.home.root, 'detail'] as const,

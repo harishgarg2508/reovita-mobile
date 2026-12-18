@@ -7,7 +7,7 @@ import type { DietFocus, DietaryGoal, DietType } from '@entities/calorie-tracker
 import { Button } from '@shared/ui';
 import { usePalette } from '@shared/ui/theme';
 
-import { useDietaryPlanRequest } from '../model/use-dietary-plan-request';
+import { useCaloriePlanRequest } from '../model/use-calorie-plan-request';
 import { TrackerHeader } from './tracker-header';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -38,6 +38,8 @@ const FAILURES: Record<string, string> = {
   basics_missing: 'Add your height and weight in your profile first, then try again.',
   llm_consent_required: 'Allow AI processing in your consents first, then try again.',
   goal_not_suitable: 'That goal does not suit your BMI. Pick another goal.',
+  consent_required: 'Allow health data use in your consents first, then try again.',
+  profile_incomplete: 'Finish your health profile first, then try again.',
   rate_limited: 'You have made many plans today. Try again tomorrow.',
 };
 
@@ -94,7 +96,7 @@ export interface QuizStart {
 export function GoalQuiz({ initial, startStep = 0, onClose, editing = false }: { initial?: QuizStart; startStep?: number; onClose?: () => void; editing?: boolean }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const plan = useDietaryPlanRequest();
+  const plan = useCaloriePlanRequest();
   const [step, setStep] = useState(startStep);
   const [goal, setGoal] = useState<DietaryGoal | undefined>(initial?.goal);
   const [diet, setDiet] = useState<DietType | undefined>(initial?.diet_type);
