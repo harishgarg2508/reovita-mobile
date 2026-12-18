@@ -1,5 +1,5 @@
-# Builds the Android APK and the iOS simulator app and uploads both as downloadable
-# workflow artifacts (Actions run page -> Artifacts section).
+# Builds the Android release APK and uploads it as a downloadable workflow artifact
+# (Actions run page -> Artifacts section). iOS needs a macOS runner and Apple signing, which this repo does not have.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   NEXT_PUBLIC_FIREBASE_API_KEY
@@ -143,7 +143,3 @@ jobs:
           path: artifacts/reovita-android-release.apk
           if-no-files-found: error
           retention-days: 14
-
-  # Builds a signed App Store IPA on a macOS runner, the same way the Android job builds its APK: the signing files
-  # come from base64 repository secrets and are never written to the repo.
-  #
