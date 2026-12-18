@@ -1,19 +1,16 @@
-# Builds the Android release APK and uploads it as a downloadable workflow artifact
-# (Actions run page -> Artifacts section). iOS needs a macOS runner and Apple signing, which this repo does not have.
+# Mobile builds. Produces three downloadable artifacts from one run:
+#   reovita-android-debug.apk     Android debug APK, for the Android Emulator
+#   reovita-android-release.apk   Android release APK, signed with the release keystore
+#   reovita-ios-simulator.zip     iOS Simulator .app (compiled, unsigned), for Xcode Simulator on macOS
+# Smoke jobs install and launch the app and keep the logs. They report launch failures and never fail the build.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
-#   NEXT_PUBLIC_FIREBASE_API_KEY
-#   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-#   NEXT_PUBLIC_FIREBASE_PROJECT_ID
-#   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-#   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-#   NEXT_PUBLIC_FIREBASE_APP_ID
-#   NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
-#   NEXT_PUBLIC_API_BASE_URL          (e.g. https://api.example.com)
-#   GOOGLE_SERVICES_JSON              (full google-services.json contents, raw JSON)
-#   GOOGLE_SERVICE_INFO_PLIST         (full GoogleService-Info.plist contents, iOS only)
-#
-# app.config.ts reads these from process.env at prebuild time, so they never touch the repo.
+#   NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN, NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+#   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET, NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID, NEXT_PUBLIC_FIREBASE_APP_ID,
+#   NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID, NEXT_PUBLIC_API_BASE_URL,
+#   GOOGLE_SERVICES_JSON (Android Firebase config), GOOGLE_SERVICE_INFO_PLIST (iOS Firebase config),
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (release APK only).
+# app.config.ts reads these from process.env at prebuild time, so no credential file is written into the repo.
 
 name: Mobile builds
 
@@ -55,8 +52,74 @@ jobs:
       - name: Run banned-words lint
         run: npm run lint:banned-words
 
-  android:
-    name: Android APK
+  android-debug:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
+      NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+      NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check required secrets are set
+        run: |
+          missing=0
+          for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID NEXT_PUBLIC_API_BASE_URL GOOGLE_SERVICES_JSON; do
+            if [ -z "${!name}" ]; then echo "Missing secret: $name"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Collect debug APK
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/reovita-android-debug.apk
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reovita-android-debug
+          path: artifacts/reovita-android-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  android-release:
+    name: Android release APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -77,6 +140,14 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
 
+      - name: Check required secrets are set
+        run: |
+          missing=0
+          for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID NEXT_PUBLIC_API_BASE_URL GOOGLE_SERVICES_JSON ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "Missing secret: $name"; missing=1; fi
+          done
+          exit $missing
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -88,22 +159,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # No `cache: gradle` here: android/ is generated by prebuild below, so
-          # setup-java finds no Gradle files to hash at this point and fails.
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Write Google services JSON from secret
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
 
-      # Caches the Gradle user home (dependencies + wrapper distribution). Runs after
-      # prebuild and does not require Gradle files to exist in the checkout.
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
@@ -116,30 +178,178 @@ jobs:
           echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g" >> android/gradle.properties
           echo "android.useFullClasspathForDexingTransform=true" >> android/gradle.properties
 
-      - name: Write Google service plist from secret
-        env:
-          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-        run: printf '%s' "$GOOGLE_SERVICE_INFO_PLIST" > GoogleService-Info.plist
-
       - name: Build release APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
 
+      - name: Verify release APK is signed
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+          echo "Signature OK"
+
       - name: Print APK signing fingerprints (register in Firebase for Google sign-in)
         run: |
           keytool -list -v -keystore /tmp/release.keystore -alias "$REOVITA_RELEASE_KEY_ALIAS" -storepass "$REOVITA_RELEASE_STORE_PASSWORD" | grep -E "SHA1|SHA256"
 
-      - name: Collect APK
+      - name: Collect release APK
         run: |
           mkdir -p artifacts
           cp android/app/build/outputs/apk/release/app-release.apk artifacts/reovita-android-release.apk
 
-      - name: Upload Android artifact
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: reovita-android-apk
+          name: reovita-android-release
           path: artifacts/reovita-android-release.apk
           if-no-files-found: error
+          retention-days: 14
+
+  # Compiles the app for the iOS Simulator with Xcode. No Apple Developer account, signing or provisioning: the .app is unsigned,
+  # which is what the Simulator runs.
+  ios-simulator:
+    name: iOS Simulator .app
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
+      NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+      NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+      GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check required secrets are set
+        run: |
+          missing=0
+          for name in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID NEXT_PUBLIC_API_BASE_URL GOOGLE_SERVICE_INFO_PLIST; do
+            if [ -z "${!name}" ]; then echo "Missing secret: $name"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install
+
+      - name: Build .app for the iOS Simulator
+        run: |
+          workspace=$(ls -d ios/*.xcworkspace | head -n 1)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package .app into a zip
+        run: |
+          app=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$app" || { echo "No .app produced"; exit 1; }
+          mkdir -p artifacts
+          ditto -c -k --sequesterRsrc --keepParent "$app" artifacts/reovita-ios-simulator.zip
+
+      - name: Upload iOS Simulator artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reovita-ios-simulator
+          path: artifacts/reovita-ios-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  # Smoke test on an Android emulator. Reports whether the app installs and stays running. Never fails the build.
+  android-smoke:
+    name: Android emulator smoke test
+    needs: android-debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: reovita-android-debug
+          path: artifacts
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            mkdir -p logs
+            adb install -r artifacts/reovita-android-debug.apk
+            adb logcat -c
+            adb shell monkey -p com.reovita.app -c android.intent.category.LAUNCHER 1
+            sleep 20
+            if adb shell pidof com.reovita.app; then echo "LAUNCH OK: app is running"; else echo "LAUNCH FAILED: app is not running"; fi
+            adb logcat -d > logs/android-logcat.txt
+
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-smoke-logcat
+          path: logs/android-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Smoke test on an iPhone Simulator. Reports whether the app launches. Never fails the build.
+  ios-smoke:
+    name: iOS Simulator smoke test
+    needs: ios-simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Download iOS Simulator artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: reovita-ios-simulator
+          path: artifacts
+
+      - name: Boot an iPhone Simulator and launch the app
+        run: |
+          unzip -q artifacts/reovita-ios-simulator.zip -d unpacked
+          app=$(find unpacked -maxdepth 1 -name "*.app" | head -n 1)
+          device=$(xcrun simctl list devices available | grep -E "iPhone" | head -n 1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          if xcrun simctl launch "$device" com.reovita.app; then echo "LAUNCH OK: app launched"; else echo "LAUNCH FAILED: app did not launch"; fi
+          sleep 15
+          mkdir -p logs
+          xcrun simctl spawn "$device" log show --last 5m --predicate 'process == "Reovita"' > logs/ios-simulator-log.txt || true
+
+      - name: Upload simulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-smoke-log
+          path: logs/ios-simulator-log.txt
+          if-no-files-found: warn
           retention-days: 14
