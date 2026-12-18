@@ -95,6 +95,7 @@ export function ProfileMenu({
             accessibilityRole="button"
             accessibilityLabel={`Stop managing ${profile.nickname ?? profile.codename}`}
             hitSlop={10}
+            style={styles.action}
             onPress={() => setPending({ kind: 'unlink', subject_id: profile.subject_id, label: profile.nickname ?? profile.codename })}
           >
             <Ionicons name="unlink-outline" size={18} color={p.muted} />
@@ -106,10 +107,11 @@ export function ProfileMenu({
             accessibilityRole="button"
             accessibilityLabel={`Delete ${profile.nickname ?? 'family member'}`}
             hitSlop={10}
+            style={styles.action}
             disabled={remove.isPending}
             onPress={() => setPending({ kind: 'delete', subject_id: profile.subject_id, label: profile.nickname ?? 'This family member' })}
           >
-            <Ionicons name="trash-outline" size={18} color={p.muted} />
+            <Ionicons name="trash-outline" size={20} color={p.red} />
           </Pressable>
         ) : null}
         </View>
@@ -160,6 +162,8 @@ function makeStyles(p: Palette) {
       borderBottomWidth: Rule,
       borderBottomColor: p.border,
     },
+    // Icon buttons on a row: a 44pt tap area with the icon centred, so they are easy to see and hit.
+    action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     rowLocked: { opacity: 0.6 },
   rowOn: {},
     avatar: {

@@ -17,7 +17,7 @@ export function PlanCard({ onOpen }: { onOpen?: () => void }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Your plan: ${name}. Open the plans`}
-      onPress={() => (onOpen ? onOpen() : router.push('/(app)/subscription' as Href))}
+      onPress={() => (onOpen ? onOpen() : router.push('/(app)/settings/subscription' as Href))}
       style={[styles.row, { borderColor: p.border }]}>
       <View style={styles.icon}>
         <Ionicons name={paid ? 'diamond' : 'diamond-outline'} size={22} color={p.accent} />

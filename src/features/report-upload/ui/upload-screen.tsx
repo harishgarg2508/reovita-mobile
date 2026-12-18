@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState, useMemo } from 'react';
-import { BackHandler, Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LlmConsentSheet, useGrantLlmConsent } from '@entities/consent';
 import { isDocumentReport, useReportList, type ReportType } from '@entities/report';
 import { isApiError } from '@shared/api';
 import { ReportDropZone } from '@shared/ui/report-drop-zone';
+import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { usePalette } from '@shared/ui/theme';
 import { StepHeaderBadge } from '@shared/ui/step-header-badge';
@@ -57,7 +58,8 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
   const [typeSheetOpen, setTypeSheetOpen] = useState(autoPick);
   const [kind, setKind] = useState<UploadKind>({ reportType: 'blood_report', typeLabel: '' });
   const grantLlm = useGrantLlmConsent();
-  const reports = useReportList();
+  // The upload screen shows only the three most recent; the full list opens from See all.
+  const reports = useReportList(3);
   const reportItems = reports.data?.pages.flatMap((page) => page.items) ?? [];
   const hasReports = reportItems.length > 0;
   const [llmSheetOpen, setLlmSheetOpen] = useState(false);
@@ -189,25 +191,25 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
         {message ? <Text style={styles.error}>{message}</Text> : null}
         {hasReports ? (
           <View style={styles.listFill}>
-            {/* The ten most recent here. The full, paged list opens from "More". */}
+            <View style={styles.listHeadingRow}>
+              <Text style={[styles.listHeading, { color: p.text }]}>Recent reports</Text>
+              {hasReports ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="See all reports"
+                  hitSlop={8}
+                  onPress={() => router.push('/(app)/reports/list')}
+                  style={styles.headingMore}>
+                  <Text style={[styles.moreText, { color: p.accent }]}>See all</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <ReportList
-              items={reportItems.slice(0, 10)}
+              items={reportItems.slice(0, 3)}
               hasMore={false}
               loadingMore={false}
               onLoadMore={() => undefined}
               onOpen={(id) => router.push({ pathname: '/(app)/reports/[id]', params: { id } })}
-              footer={
-                reportItems.length > 10 || reports.hasNextPage ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Show all reports"
-                    onPress={() => router.push('/(app)/reports/list')}
-                    style={[styles.moreRow, { borderColor: p.border }]}>
-                    <Text style={[styles.moreText, { color: p.accent }]}>See all reports</Text>
-                    <Ionicons name="chevron-forward" size={18} color={p.accent} />
-                  </Pressable>
-                ) : null
-              }
             />
           </View>
         ) : null}
@@ -226,19 +228,17 @@ export function UploadScreen({ autoPick = false }: { autoPick?: boolean }) {
         onAllow={onAllowLlm}
         onDecline={() => setLlmSheetOpen(false)}
       />
-      <Modal visible={infoOpen} animationType="fade" transparent onRequestClose={() => setInfoOpen(false)}>
-        <Pressable accessibilityLabel="Close" style={styles.backdrop} onPress={() => setInfoOpen(false)}>
-          <Pressable style={[styles.dialog, { backgroundColor: p.card, borderColor: p.border }]} onPress={() => undefined}>
-            <Text style={[styles.dialogTitle, { color: p.text }]}>Your reports are encrypted</Text>
-            <Text style={[styles.dialogBody, { color: p.muted }]}>
-              Every report is encrypted before it is stored, and only you can read it. It stays private and is never used for advertising.
-            </Text>
-            <Pressable accessibilityRole="button" onPress={() => setInfoOpen(false)} style={styles.dialogButton}>
-              <Text style={styles.dialogButtonText}>Got it</Text>
-            </Pressable>
+      <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)}>
+        <View style={styles.infoSheet}>
+          <Text style={[styles.dialogTitle, { color: p.text }]}>Your reports are encrypted</Text>
+          <Text style={[styles.dialogBody, { color: p.muted }]}>
+            Every report is encrypted before it is stored, and only you can read it. It stays private and is never used for advertising.
+          </Text>
+          <Pressable accessibilityRole="button" onPress={() => setInfoOpen(false)} style={styles.dialogButton}>
+            <Text style={styles.dialogButtonText}>Got it</Text>
           </Pressable>
-        </Pressable>
-      </Modal>
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -315,6 +315,7 @@ const createStyles = (colors: FormColors) =>
   dialog: { width: '100%', maxWidth: 360, borderRadius: 20, borderWidth: 1, padding: 22, gap: 12 },
   dialogTitle: { fontSize: 18, fontWeight: '800' },
   dialogBody: { fontSize: 14, lineHeight: 20 },
+  infoSheet: { gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
   dialogButton: { alignSelf: 'flex-end', paddingHorizontal: 18, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill },
   dialogButtonText: { fontSize: 14, fontWeight: '700', color: colors.onAccent },
   listWrap: {
@@ -329,6 +330,9 @@ const createStyles = (colors: FormColors) =>
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   moreText: { fontFamily: 'Poppins_600SemiBold', fontSize: 15 },
+  listHeadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  listHeading: { fontFamily: 'Poppins_600SemiBold', fontSize: 16 },
+  headingMore: { paddingVertical: 4, paddingLeft: 12 },
   listFill: {
     flex: 1,
     minHeight: 0,

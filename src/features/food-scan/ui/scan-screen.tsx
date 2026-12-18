@@ -60,7 +60,8 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   const llm = useActiveConsent('llm_processing');
   const grant = useGrantConsentType();
   const scan = useScanFood(kind);
-  const history = useFoodScans(kind);
+  // Only the three latest on this screen; See all opens the full list.
+  const history = useFoodScans(kind, 3);
   const remove = useDeleteFoodScan();
   // The photo chosen and not scanned yet. Scanning it clears this, so the screen is fresh again when the person comes back from the answer.
   const [chosen, setChosen] = useState<ScanPhoto | null>(null);
@@ -144,7 +145,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
           <View style={styles.cameraAsk}>
             <Ionicons name="camera-outline" size={44} color="#FFFFFF" />
             <Text style={styles.cameraAskText}>Allow the camera to take a photo of your food.</Text>
-            <Pressable accessibilityRole="button" onPress={() => void requestPermission()} style={[styles.primary, { backgroundColor: p.accent }]}>
+            <Pressable accessibilityRole="button" onPress={() => void requestPermission()} style={[styles.primary, { backgroundColor: p.buttonFill }]}>
               <Text style={styles.primaryText}>Allow camera</Text>
             </Pressable>
           </View>
@@ -161,6 +162,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
       <ScreenHeader
+        style={styles.header}
         onBack={back}
         title={copy.title}
         right={<>{/* The info button explains how the estimate is made. Earlier scans stay one tap away under Recent scans. */}{kind === 'meal' || kind === 'fridge' ? ( <Pressable accessibilityRole="button" accessibilityLabel={kind === 'meal' ? 'How this estimate is made' : 'How this fridge scan works'} hitSlop={8} onPress={() => setInfoOpen(true)} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="information-circle-outline" size={20} color={p.accent} /></Pressable> ) : null}</>}
@@ -177,7 +179,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
             <Text style={[styles.cardText, { color: p.muted }]}>
               To read a photo, it is sent once to our AI service, together with your diet type and goal if you chose them. The photo is kept with the answer on your account, so you can see it next to the result, and you can delete the scan (and its photo) any time. You can take this permission back in Settings.
             </Text>
-            <Pressable accessibilityRole="button" disabled={grant.isPending} onPress={() => void agree()} style={[styles.primary, { backgroundColor: p.accent }]}>
+            <Pressable accessibilityRole="button" disabled={grant.isPending} onPress={() => void agree()} style={[styles.primary, { backgroundColor: p.buttonFill }]}>
               {grant.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>I agree</Text>}
             </Pressable>
           </View>
@@ -201,7 +203,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
             {photo ? (
               <>
                 <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="cover" />
-                <Pressable accessibilityRole="button" onPress={() => { scan.reset(); setScanning(photo); setChosen(null); scan.scan(photo); }} style={[styles.primary, { backgroundColor: p.accent }]}>
+                <Pressable accessibilityRole="button" onPress={() => { scan.reset(); setScanning(photo); setChosen(null); scan.scan(photo); }} style={[styles.primary, { backgroundColor: p.buttonFill }]}>
                   <Text style={styles.primaryText}>{copy.cta}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={() => { scan.reset(); setScanning(null); setChosen(null); }} style={[styles.secondary, { borderColor: p.accent, borderWidth: 1.5 }]}>
@@ -209,20 +211,16 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
                 </Pressable>
               </>
             ) : (
-              <>
-                <View style={[styles.viewfinder, { borderColor: p.border, backgroundColor: p.surface }]}>
-                  <Ionicons name={kind === 'meal' ? 'restaurant-outline' : 'snow-outline'} size={36} color={p.muted} />
-                  <Text style={[styles.cardText, { color: p.muted }]}>{kind === 'meal' ? 'Your meal photo goes here' : 'Your fridge photo goes here'}</Text>
-                </View>
-                <Pressable accessibilityRole="button" onPress={() => { setError(null); setCameraOpen(true); }} style={[styles.primary, { backgroundColor: p.accent }]}>
-                  <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+              <View style={styles.actionRow}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Take a photo" onPress={() => { setError(null); setCameraOpen(true); }} style={[styles.actionTile, { backgroundColor: p.buttonFill }]}>
+                  <Ionicons name="camera-outline" size={26} color="#FFFFFF" />
                   <Text style={styles.primaryText}>Take a photo</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => void choose()} style={[styles.secondary, { borderColor: p.accent, borderWidth: 1.5 }]}>
-                  <Ionicons name="image-outline" size={18} color={p.text} />
+                <Pressable accessibilityRole="button" accessibilityLabel="Choose a photo" onPress={() => void choose()} style={[styles.actionTile, { backgroundColor: p.card, borderColor: p.accent, borderWidth: 1.5 }]}>
+                  <Ionicons name="image-outline" size={26} color={p.accent} />
                   <Text style={[styles.secondaryText, { color: p.text }]}>Choose a photo</Text>
                 </Pressable>
-              </>
+              </View>
             )}
             {scan.failure ? <Text style={[styles.error, { color: p.red }]}>{FAILURES[scan.failure] ?? 'Something went wrong. Try again in a moment.'}</Text> : null}
           </View>
@@ -230,7 +228,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
         {error ? <Text style={[styles.error, { color: p.red }]}>{error}</Text> : null}
 
         <View style={styles.sectionRow}>
-          <Text style={[styles.section, { color: p.text, marginTop: 0 }]}>Recent scans</Text>
+          <Text style={[styles.section, { color: p.text, marginTop: 0 }]}>Recent scans{history.data?.length ? ` (${history.data.length})` : ''}</Text>
           {(history.data?.length ?? 0) > 0 ? (
             <Pressable accessibilityRole="button" accessibilityLabel={kind === 'fridge' ? 'See all fridge scans' : 'See all meal scans'} hitSlop={8} onPress={() => router.push((kind === 'fridge' ? '/(app)/fridge-history' : '/(app)/calorie-tracker/meal-history') as Href)}>
               <Text style={[styles.seeAll, { color: p.accent }]}>See all</Text>
@@ -244,15 +242,23 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
           <View key={item.id} style={[styles.historyRow, { backgroundColor: p.card, borderColor: p.border }]}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.id } } as Href)}
-              style={styles.historyText}>
-              <Text numberOfLines={1} style={[styles.cardTitle, { color: p.text }]}>{kind === 'meal' ? (item.result as MealScanResult).dish_name : `${'ingredients' in item.result ? item.result.ingredients.length : 0} foods seen`}</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                {kind === 'meal' ? ` · ${(item.result as MealScanResult).total.calories} kcal` : ''}
-              </Text>
+              accessibilityLabel={kind === 'meal' ? `Open ${(item.result as MealScanResult).dish_name}` : 'Open fridge scan'}
+              // Replace, not push: the scan screen leaves the stack, so native back from the result goes to the screen before it.
+              onPress={() => router.replace({ pathname: '/(app)/food-scan/[id]', params: { id: item.id } } as Href)}
+              style={({ pressed }) => [styles.historyOpen, pressed && { opacity: 0.7 }]}>
+              <View style={[styles.historyIcon, { backgroundColor: p.accentSoft }]}>
+                <Ionicons name={kind === 'meal' ? 'restaurant-outline' : 'basket-outline'} size={20} color={p.accent} />
+              </View>
+              <View style={styles.historyText}>
+                <Text numberOfLines={1} style={[styles.cardTitle, { color: p.text }]}>{kind === 'meal' ? (item.result as MealScanResult).dish_name : `${'ingredients' in item.result ? item.result.ingredients.length : 0} foods seen`}</Text>
+                <Text numberOfLines={1} style={[styles.cardText, { color: p.muted }]}>
+                  {new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                  {kind === 'meal' ? ` · ${(item.result as MealScanResult).total.calories} kcal` : ''}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={p.muted} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setDeleting(item)}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete scan" hitSlop={8} onPress={() => setDeleting(item)} style={styles.historyDelete}>
               <Ionicons name="trash-outline" size={18} color={p.muted} />
             </Pressable>
           </View>
@@ -313,6 +319,7 @@ export function ScanScreen({ kind }: { kind: FoodScanKind }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  header: { paddingHorizontal: 16 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 8 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   spacer: { width: 40, height: 40 },
@@ -330,16 +337,21 @@ const styles = StyleSheet.create({
   scanning: { width: '100%', borderRadius: 14, overflow: 'hidden' },
   scanningOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   scanningText: { textAlign: 'center', marginTop: 4 },
-  primary: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  actionRow: { flexDirection: 'row', gap: 12 },
+  actionTile: { flex: 1, minHeight: 96, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  primary: { height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   primaryText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-  secondary: { height: 46, borderRadius: 23, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  secondary: { height: 46, borderRadius: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   secondaryText: { fontSize: 14.5, fontWeight: '700' },
   error: { fontSize: 13, lineHeight: 18 },
   section: { fontSize: 16, fontWeight: '800', marginTop: 8 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   seeAll: { fontSize: 14, fontWeight: '800' },
-  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 4 },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 16, paddingLeft: 12, paddingRight: 4, paddingVertical: 10 },
+  historyOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  historyIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   historyText: { flex: 1, minWidth: 0, gap: 2 },
+  historyDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   cameraScreen: { flex: 1, backgroundColor: '#000000', gap: 12 },
   cameraBar: { paddingHorizontal: 16 },
   camera: { flex: 1 },

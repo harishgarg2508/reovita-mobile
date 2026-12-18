@@ -289,10 +289,10 @@ export function StepConditionsForm({
   const revealKey = useRef<string | null>(null);
   // The condition to scroll to once a new pick lays out: the one added before it, so the page stops at a condition already in the list.
   const revealTarget = useRef<string | null>(null);
-  // The highlight fades after a few seconds, so the list does not stay marked.
+  // The highlight fades after one second, so the list does not stay marked.
   useEffect(() => {
     if (!highlightKey) return;
-    const timer = setTimeout(() => setHighlightKey(null), 3000);
+    const timer = setTimeout(() => setHighlightKey(null), 1000);
     return () => clearTimeout(timer);
   }, [highlightKey]);
   useEffect(() => {

@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Plan, usePlanHistory, useUsage, useUsageEvents } from '@entities/subscription';
 import { ScreenHeader } from '@shared/ui';
-import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Rule, Type, usePalette } from '@shared/ui/theme';
 
 import { UsageBar } from './usage-bar';
@@ -31,7 +30,7 @@ export function UsageLogScreen() {
   const usage = useUsage();
   const events = useUsageEvents();
   const history = usePlanHistory();
-  const back = () => goBackOr(router, '/(app)/subscription' as Href);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)/settings/subscription' as Href));
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: Math.max(insets.top, 20) + 8 }]}>
