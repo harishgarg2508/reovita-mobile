@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { usePlanAnswers } from '@entities/calorie-tracker';
 import { useDietaryChart, useDietaryChartById, useDietaryHistory, type DietaryChartHistoryItem } from '@entities/dietary-chart';
@@ -30,7 +31,7 @@ const FAILURES: Record<string, string> = {
 
 // The diet chart: a calendar of the week, the chart of the day picked, the button to make today's chart, and the list of earlier days.
 // Every day keeps its own chart, so a day with a chart shows a dot and can be opened.
-export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
+export function DietaryChartScreen({ initialDay, showHeader = true }: { initialDay?: string; showHeader?: boolean }) {
   const scheme = useResolvedScheme();
   const t = TRACKER_TOKENS[scheme];
   const styles = useMemo(() => makeStyles(t), [t]);
@@ -51,7 +52,8 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
   const pickedItem: DietaryChartHistoryItem | null = isToday ? null : (itemByDay.get(day) ?? null);
   const viewed = useDietaryChartById(pickedItem?.id ?? null);
   const shown = isToday ? latest.data : viewed.data;
-  const hasTodayChart = latest.data ? dayOfTimestamp(latest.data.created_at) === todayKey : false;
+  // Today's chart counts as made once it exists for today's India day, whether its own day or the day it was made.
+  const hasTodayChart = latest.data ? (latest.data.chart.day ?? dayOfTimestamp(latest.data.created_at)) === todayKey : false;
   const working = make.phase === 'working';
   // Tomorrow's plan can be asked for from 8 pm India time, and only once.
   const nightNow = indiaHourNow() >= 20;
@@ -71,7 +73,8 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={[styles.page, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: 0 }]}>
+      <View style={[styles.page, { paddingTop: showHeader ? Math.max(insets.top, 20) + 8 : 0, paddingBottom: 0 }]}>
+        {showHeader ? (
         <ScreenHeader
           style={styles.appHeader}
           onBack={() => {
@@ -79,7 +82,21 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
             goBackOr(router, '/(app)/calorie-tracker' as Href);
           }}
           title="Diet chart"
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show diet chart history"
+              hitSlop={8}
+              onPress={() => {
+                tapSelection();
+                router.push('/(app)/dietary-history' as Href);
+              }}
+              style={({ pressed }) => [styles.historyIcon, pressed && styles.pressed]}>
+              <Ionicons name="time-outline" size={22} color={t.ink} />
+            </Pressable>
+          }
         />
+        ) : null}
       </View>
       {/* Keyed by the day: picking another day starts that day's chart at the top. */}
       <ScrollView
@@ -149,6 +166,7 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
               </View>
             )}
 
+
             {isToday && hasTodayChart && changed ? (
               <View style={styles.changedCard}>
                 <Text style={styles.changedTitle}>Your plan settings changed</Text>
@@ -165,7 +183,7 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
               </View>
             ) : null}
 
-            {isToday && !hasTodayChart && plan.data ? (
+            {isToday && !hasTodayChart && plan.data && make.phase !== 'done' ? (
               working ? (
                 <DietPlanWaiting title="We're working on today's diet plan" body="You can come back later. We'll notify you when it's ready." />
               ) : (
@@ -216,55 +234,6 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
               )
             ) : null}
 
-            {history.data && history.data.length > 0 ? (
-              <View style={styles.historySection}>
-                <View style={styles.historyHeader}>
-                  <Text style={styles.sectionTitle}>History</Text>
-                  {history.data.length >= 3 ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="See all diet charts"
-                      hitSlop={8}
-                      onPress={() => {
-                        tapSelection();
-                        router.push('/(app)/dietary-history' as Href);
-                      }}
-                      style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
-                      <Text style={styles.showMoreText}>See all</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                <View style={styles.card}>
-                  {history.data.slice(0, 3).map((item: DietaryChartHistoryItem, index: number) => {
-                    const isItemToday = item.day === todayKey;
-                    const selected = item.day === day;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Open the chart for ${isItemToday ? 'today' : formatChartDay(item.day)}`}
-                        onPress={() => {
-                          tapSelection();
-                          setPicked(isItemToday ? null : item.day);
-                        }}
-                        style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, selected && styles.rowSelected, pressed && styles.pressed]}>
-                        <View style={styles.rowText}>
-                          <Text style={styles.rowTitle}>{isItemToday ? 'Today' : formatChartDay(item.day)}</Text>
-                          <Text style={styles.rowValue}>
-                            {item.calories_min != null && item.calories_max != null
-                              ? `${item.calories_min.toLocaleString()}–${item.calories_max.toLocaleString()} kcal`
-                              : 'Chart saved'}
-                            {' · '}
-                            {GOAL_LABEL[item.goal] ?? item.goal}
-                          </Text>
-                        </View>
-                        <Text style={styles.chevron}>›</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
 
             <Disclaimer />
           </>
@@ -279,6 +248,10 @@ function makeStyles(t: TrackerTokens) {
     page: { paddingHorizontal: 22, gap: 16 },
     appHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     intro: { gap: 4 },
+    waterLink: { borderRadius: 20, padding: 16, gap: 4, backgroundColor: t.accentSoft },
+    waterLinkTitle: { fontFamily: Font.bold, fontSize: 16, color: t.ink },
+    waterLinkBody: { fontFamily: Font.regular, fontSize: 13, lineHeight: 19, color: t.inkMuted },
+    historyIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accentSoft },
     pageTitle: { fontFamily: Font.bold, fontSize: 28, lineHeight: 33, letterSpacing: -0.8, color: t.ink },
     pageSubtitle: { fontFamily: Font.regular, fontSize: 14, lineHeight: 19, color: t.inkMuted },
     week: { flexDirection: 'row', gap: 5 },

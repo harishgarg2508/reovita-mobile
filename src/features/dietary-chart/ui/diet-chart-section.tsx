@@ -8,13 +8,10 @@ import { Font, useResolvedScheme } from '@shared/ui/theme';
 
 import { TRACKER_TOKENS, type TrackerTokens } from '@shared/ui/theme/tracker-tokens';
 
-import { useFoodScans } from '@entities/food-scan';
 import { useRouter, type Href } from 'expo-router';
 
-import { dayOfTimestamp, todayIndiaKey } from '../model/chart-day';
 import { useDietaryAlternative } from '../model/use-dietary-alternative';
 import { AlternativeSheet } from './alternative-sheet';
-import { Disclaimer } from '@shared/ui/disclaimer';
 
 type GuideTab = 'eat_more' | 'limit' | 'habits' | 'improve';
 
@@ -47,6 +44,13 @@ function recipeVideoUrl(items: { food: string }[]): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
+// The server sends object keys in snake_case, so a slot name such as "Breakfast" comes back as "_breakfast". Look up both forms.
+function alternativeFor(chart: DietaryChartData, slot: string): NonNullable<DietaryChartData['alternatives']>[string] | undefined {
+  const alternatives = chart.alternatives;
+  if (!alternatives) return undefined;
+  return alternatives[slot] ?? alternatives[slot.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)];
+}
+
 // Personalized dietary chart laid out in the app's editorial system:
 // one mint summary/targets hero, a ruled meal timeline, and a tabbed guidance section (no stacked cards).
 export function DietChartSection({ chart, chartId, dayLabel, canChange }: { chart: DietaryChartData; chartId: string; dayLabel?: string; canChange: boolean }) {
@@ -56,61 +60,18 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
   const alternative = useDietaryAlternative(chartId);
   const router = useRouter();
   const [sheetSlot, setSheetSlot] = useState<string | null>(null);
-  // Today's fridge scan, if there is one: its ingredients make the meal for the slot.
-  const fridgeScans = useFoodScans('fridge', 5);
-  const todayFridge = canChange ? (fridgeScans.data ?? []).find((scan) => dayOfTimestamp(scan.created_at) === todayIndiaKey()) : undefined;
-  const fridgeIngredients = todayFridge
-    ? ((todayFridge.result as { ingredients?: { name: string }[] }).ingredients ?? []).map((item) => item.name)
-    : null;
+  // Food scans are not loaded on the diet chart, so there are no fridge ingredients to use here.
+  const fridgeIngredients: string[] | null = null;
 
   const availableTabs = GUIDE_TABS.filter((tab) => (chart[tab.key]?.length ?? 0) > 0);
   const [activeTab, setActiveTab] = useState<GuideTab>(availableTabs[0]?.key ?? 'eat_more');
   const currentTab = availableTabs.some((tab) => tab.key === activeTab) ? activeTab : availableTabs[0]?.key;
   const activeItems = currentTab ? (chart[currentTab] ?? []) : [];
 
-  const targets = chart.targets;
   const mealPlan = chart.meal_plan ?? [];
 
   return (
     <View style={styles.wrap}>
-      {/* Hero overview + targets in one unified mint block */}
-      {(chart.summary || chart.bmi != null || targets) ? (
-        <View style={styles.hero}>
-          <View style={styles.heroHead}>
-            <Text style={styles.heroTitle}>{dayLabel ? `Diet chart · ${dayLabel}` : 'Your diet chart'}</Text>
-          </View>
-
-          {chart.bmi != null ? (
-            <Text style={styles.rangeText}>BMI {chart.bmi}{chart.bmi_label ? `, ${chart.bmi_label.toLowerCase()}` : ''}</Text>
-          ) : null}
-
-          {targets ? (
-            <View style={styles.targetsStrip}>
-              <View style={styles.targetCol}>
-                <Text style={styles.targetVal}>
-                  {targets.calories_min.toLocaleString()}–{targets.calories_max.toLocaleString()}
-                </Text>
-                <Text style={styles.targetLbl}>kcal / day</Text>
-              </View>
-              <View style={styles.targetDivider} />
-              <View style={styles.targetCol}>
-                <Text style={styles.targetVal}>
-                  {targets.protein_g_min}–{targets.protein_g_max} g
-                </Text>
-                <Text style={styles.targetLbl}>protein</Text>
-              </View>
-              <View style={styles.targetDivider} />
-              <View style={styles.targetCol}>
-                <Text style={styles.targetVal}>
-                  {targets.water_litres_min}–{targets.water_litres_max} L
-                </Text>
-                <Text style={styles.targetLbl}>water</Text>
-              </View>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
       {/* Weekly focus: editorial left-accented callout */}
       {chart.weekly_tip ? (
         <View style={styles.tipCallout}>
@@ -127,19 +88,43 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
             {mealPlan.map((slot, idx) => (
               <View key={`${slot.slot}-${idx}`} style={[styles.slotRow, idx === mealPlan.length - 1 && styles.lastRow]}>
                 {alternative.working && alternative.activeSlot === slot.slot ? <PulseHighlight color={t.mint} /> : null}
-                <View style={styles.slotHeader}>
-                  <Text style={styles.slotTitle}>{slot.slot}</Text>
-                  {slot.time ? <Text style={styles.slotTime}>{slot.time}</Text> : null}
+                {/* Once another option exists, the original is kept on the chart but faded, so it is clear which one is the other option. */}
+                <View style={alternativeFor(chart, slot.slot) ? styles.originalFaded : undefined}>
+                  {alternativeFor(chart, slot.slot) ? <Text style={styles.slotNote}>Original option</Text> : null}
+                  <View style={styles.slotHeader}>
+                    <Text style={styles.slotTitle}>{slot.slot}</Text>
+                    {slot.time ? <Text style={styles.slotTime}>{slot.time}</Text> : null}
+                  </View>
+                  <View style={styles.itemsCol}>
+                    {slot.items.map((item, itemIdx) => (
+                      <View key={`${item.food}-${itemIdx}`} style={styles.itemRow}>
+                        <Text style={styles.itemFood}>{capitalizeFirst(item.food)}</Text>
+                        {item.portion ? <Text style={styles.itemPortion}>{item.portion}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                  {slot.note ? <Text style={styles.slotNote}>{capitalizeFirst(slot.note)}</Text> : null}
                 </View>
-                <View style={styles.itemsCol}>
-                  {slot.items.map((item, itemIdx) => (
-                    <View key={`${item.food}-${itemIdx}`} style={styles.itemRow}>
-                      <Text style={styles.itemFood}>{capitalizeFirst(item.food)}</Text>
-                      {item.portion ? <Text style={styles.itemPortion}>{item.portion}</Text> : null}
-                    </View>
-                  ))}
-                </View>
-                {slot.note ? <Text style={styles.slotNote}>{capitalizeFirst(slot.note)}</Text> : null}
+                {alternativeFor(chart, slot.slot) ? (
+                  <View style={styles.altBlock}>
+                    <Text style={styles.altTitle}>Other options for this meal</Text>
+                    {[...(alternativeFor(chart, slot.slot)!.previous ?? []), alternativeFor(chart, slot.slot)!].map((option, optionIdx, all) => {
+                      const isCurrent = optionIdx === all.length - 1;
+                      return (
+                        <View key={`alt-${optionIdx}`} style={styles.altThread}>
+                          <Text style={styles.altThreadLabel}>{isCurrent ? `Option ${optionIdx + 1} · current` : `Option ${optionIdx + 1} · earlier`}</Text>
+                          {option.items.map((item, itemIdx) => (
+                            <View key={`alt-${optionIdx}-${item.food}-${itemIdx}`} style={styles.itemRow}>
+                              <Text style={styles.itemFood}>{capitalizeFirst(item.food)}</Text>
+                              {item.portion ? <Text style={styles.itemPortion}>{item.portion}</Text> : null}
+                            </View>
+                          ))}
+                          {option.note ? <Text style={styles.slotNote}>{capitalizeFirst(option.note)}</Text> : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel={`Watch a recipe for ${slot.slot} on YouTube`}
@@ -153,29 +138,10 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
                     <Text style={styles.youtubeText}>Watch on YouTube</Text>
                   </View>
                 </Pressable>
-                {chart.alternatives?.[slot.slot] ? (
-                  <View style={styles.altBlock}>
-                    <Text style={styles.altTitle}>Another option</Text>
-                    {chart.alternatives[slot.slot].items.map((item, itemIdx) => (
-                      <View key={`alt-${item.food}-${itemIdx}`} style={styles.itemRow}>
-                        <Text style={styles.itemFood}>{capitalizeFirst(item.food)}</Text>
-                        {item.portion ? <Text style={styles.itemPortion}>{item.portion}</Text> : null}
-                      </View>
-                    ))}
-                    {chart.alternatives[slot.slot].note ? (
-                      <Text style={styles.slotNote}>{capitalizeFirst(chart.alternatives[slot.slot].note)}</Text>
-                    ) : null}
-                    {(chart.alternatives[slot.slot].previous ?? []).map((old, oldIdx) => (
-                      <Text key={`prev-${oldIdx}`} style={styles.slotNote}>
-                        Earlier: {old.items.map((item) => capitalizeFirst(item.food)).join(', ')}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
                 {canChange ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${chart.alternatives?.[slot.slot] ? 'Try a different option' : 'Another option'} for ${slot.slot}`}
+                    accessibilityLabel={`${alternativeFor(chart, slot.slot) ? 'Try a different option' : 'Another option'} for ${slot.slot}`}
                     onPress={() => {
                       tapSelection();
                       setSheetSlot(slot.slot);
@@ -184,7 +150,7 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
                     <Text style={styles.altActionText}>
                       {alternative.working && alternative.activeSlot === slot.slot
                         ? 'Finding another option'
-                        : chart.alternatives?.[slot.slot]
+                        : alternativeFor(chart, slot.slot)
                           ? 'Try a different option'
                           : 'Another option'}
                     </Text>
@@ -253,18 +219,13 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
           setSheetSlot(null);
         }}
       />
-
-      {/* Fixed disclaimer, the same text as every other health screen. */}
-      <View style={styles.footerNotes}>
-        <Disclaimer />
-      </View>
     </View>
   );
 }
 
 const ALTERNATIVE_FAILURES: Record<string, string> = {
   fridge_scan_not_found: 'There is no fridge scan from today. Scan your fridge first.',
-  alternatives_limit: 'You have used all the other options for this chart.',
+  alternatives_limit: 'You can ask for 6 other options on one chart',
   llm_consent_required: 'Allow AI processing in your consents first, then try again.',
   chart_not_found: 'This chart could not be found.',
   default: 'Another option could not be made just now. Try again.',
@@ -283,7 +244,10 @@ function makeStyles(t: TrackerTokens) {
     youtubeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     youtubeText: { fontFamily: Font.semibold, fontSize: 14, color: t.ink },
     altActionText: { fontFamily: Font.semibold, fontSize: 13.5, color: t.accent },
-    altBlock: { marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: t.mint, gap: 6 },
+    altBlock: { marginTop: 8, gap: 6 },
+    originalFaded: { opacity: 0.45 },
+    altThread: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.border },
+    altThreadLabel: { fontFamily: Font.semibold, fontSize: 12, color: t.inkMuted },
     altTitle: { fontFamily: Font.semibold, fontSize: 12.5, color: t.inkMuted },
     altError: { fontFamily: Font.regular, fontSize: 12.5, lineHeight: 18, color: t.accent },
     pressed: { opacity: 0.7 },
@@ -331,12 +295,16 @@ function makeStyles(t: TrackerTokens) {
     sectionHeading: { fontFamily: Font.bold, fontSize: 17, letterSpacing: -0.2, color: t.ink },
     ruledList: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     slotRow: {
-      paddingVertical: 13,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: t.border,
+      paddingVertical: 14,
+      paddingHorizontal: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 14,
+      backgroundColor: t.card,
       gap: 6,
     },
-    lastRow: { borderBottomWidth: 0 },
+    lastRow: { marginBottom: 0 },
     slotHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
     slotTitle: { fontFamily: Font.semibold, fontSize: 15, color: t.ink },
     slotTime: { fontFamily: Font.medium, fontSize: 12.5, color: t.accent, fontVariant: ['tabular-nums'] },

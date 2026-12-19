@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
@@ -11,7 +12,7 @@ export interface OpenableFile {
 
 // Opens a file the API serves behind sign-in. The download needs the sign-in token, so the bytes are fetched through
 // the API client. On web the file opens in a new tab. On the phone it is saved to the cache and handed to the share
-// sheet, where the user can pick a viewer.
+// viewer for its type. If no app can open it, the share sheet is used instead.
 export async function openApiFile(path: string, file: OpenableFile & { id: string }): Promise<void> {
   const { data } = await api.get<ArrayBuffer>(path, { responseType: 'arraybuffer' });
 
@@ -29,5 +30,17 @@ export async function openApiFile(path: string, file: OpenableFile & { id: strin
   }
   const uri = `${FileSystem.cacheDirectory ?? ''}${file.id}-${file.name}`;
   await FileSystem.writeAsStringAsync(uri, btoa(binary), { encoding: FileSystem.EncodingType.Base64 });
+
+  if (Platform.OS === 'android') {
+    try {
+      const contentUri = await FileSystem.getContentUriAsync(uri);
+      // FLAG_GRANT_READ_URI_PERMISSION lets the viewer read the file.
+      await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: contentUri, flags: 1, type: file.mime_type });
+      return;
+    } catch {
+      // No app opened it: fall through to the share sheet.
+    }
+  }
+
   await Sharing.shareAsync(uri, { mimeType: file.mime_type, dialogTitle: file.name });
 }

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, useRef, type ComponentRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,13 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReportDraft, useReportInterpretation, useReportStatus } from '@entities/report';
 import { useRefreshNotificationsWhen } from '@entities/notification';
-import { isApiError } from '@shared/api';
+import { isApiError, queryKeys } from '@shared/api';
 import { DISCLAIMER_V1 } from '@shared/config/constants';
 import { ScreenHeader, goBackOr } from '@shared/ui';
 import { Chip } from '@shared/ui/chip';
 import { Skeleton } from '@shared/ui/skeleton';
 import { useFormColors, type FormColors } from '@shared/ui/theme/form-colors';
-import { useScrollToTopOnFocus } from '@shared/lib';
+import { tapSelection, useScrollToTopOnFocus } from '@shared/lib';
 
 const STATUS_COLOR: Record<string, string> = {
   Normal: '#3D5500',
@@ -63,8 +64,21 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
 
   // Not confirmed yet (or needs the user): the review screen handles observations, confirm and retakes.
   const needsReview = status === 'AWAITING_CONFIRMATION' || status === 'NEEDS_RETAKE' || status === 'FAILED';
-  // While the interpretation is being written, "not found" is expected: show the analysing state instead.
+  // While the interpretation is being written, "not found" is expected: show the interpreting state instead.
   const analysing = status === 'INTERPRETING' && !interpretation.data;
+  const queryClient = useQueryClient();
+  // While it is being written, the saved interpretation is checked again every few seconds, so the screen fills in by itself.
+  useEffect(() => {
+    if (!analysing) return;
+    const timer = setInterval(() => void interpretation.refetch(), 5000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysing]);
+  const checkAgain = () => {
+    tapSelection();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.report.root });
+    void interpretation.refetch();
+  };
   // "Not found" only sends the user back once the status is known. Before that, an old "not found" kept from earlier (while the report
   // was still being analysed) would wrongly look like "not confirmed" and bounce the screen back to the review the moment it opened.
   const notConfirmed = status !== null && status !== 'INTERPRETING' && status !== 'DONE' && isApiError(interpretation.error, 'interpretation_not_found');
@@ -126,7 +140,16 @@ export function InterpretationScreen({ reportId }: { reportId: string }) {
         </>
       ) : null}
 
-      {analysing ? <Text style={styles.error}>Your report is being analysed. This can take a minute.</Text> : null}
+      {analysing ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Interpreting your report</Text>
+          <Text style={styles.body}>We are reading your results. This can take a minute. The page checks again on its own.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Check again" onPress={checkAgain} style={({ pressed }) => [styles.refreshButton, pressed && { opacity: 0.6 }]}>
+            <Ionicons name="refresh-outline" size={18} color={colors.accent} />
+            <Text style={styles.refreshText}>Refresh</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
 
       {output?.summary ? (
@@ -263,6 +286,19 @@ const createStyles = (colors: FormColors) =>
     fontSize: 14,
     color: colors.error,
     textAlign: 'center',
+  },
+  refreshButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 4,
+  },
+  refreshText: {
+    fontSize: 14,
+    fontFamily: 'Poppins_600SemiBold',
+    color: colors.accent,
   },
   disclaimer: {
     fontSize: 12,

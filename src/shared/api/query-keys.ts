@@ -11,6 +11,17 @@ export const queryKeys = {
     history: () => [...queryKeys.dietaryChart.root, 'history'] as const,
     detail: (id: string) => [...queryKeys.dietaryChart.root, 'detail', id] as const,
   },
+  waterIntake: {
+    root: ['water-intake'] as const,
+    day: (day: string) => [...queryKeys.waterIntake.root, 'day', day] as const,
+    history: (limit: number) => [...queryKeys.waterIntake.root, 'history', limit] as const,
+  },
+  unifiedProfile: {
+    root: ['unified-profile'] as const,
+    profile: () => [...queryKeys.unifiedProfile.root, 'profile'] as const,
+    updates: () => [...queryKeys.unifiedProfile.root, 'updates'] as const,
+    summary: (reportId: string) => [...queryKeys.unifiedProfile.root, 'summary', reportId] as const,
+  },
   home: {
     root: ['home'] as const,
     detail: () => [...queryKeys.home.root, 'detail'] as const,

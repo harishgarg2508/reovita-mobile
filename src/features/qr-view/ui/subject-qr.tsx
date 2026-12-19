@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
-import { tapConfirm } from '@shared/lib';
+import { REOVITA_APP_NAME, REOVITA_LOGO_URL, shareHealthCode, tapConfirm, type QrSvgRef } from '@shared/lib';
 
 // Shows the subject's codename as a QR code, with the code text, a copy button and a share button.
 export function SubjectQr({ codename }: { codename: string }) {
   const [copied, setCopied] = useState(false);
+  const qrRef = useRef<QrSvgRef | null>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -24,13 +25,31 @@ export function SubjectQr({ codename }: { codename: string }) {
 
   function shareCode() {
     tapConfirm();
-    void Share.share({ message: `My Reovita code: ${codename}` });
+    void shareHealthCode(codename, qrRef.current);
   }
 
   return (
     <View style={styles.card}>
+      <View style={styles.brandRow}>
+        <Image source={{ uri: REOVITA_LOGO_URL }} style={styles.brandLogo} />
+        <Text style={styles.brandName}>{REOVITA_APP_NAME}</Text>
+      </View>
+
       <View style={styles.qrWrap}>
-        <QRCode value={codename} size={184} color="#171717" backgroundColor="#FFFFFF" />
+        <QRCode
+          value={codename}
+          size={184}
+          color="#171717"
+          backgroundColor="#FFFFFF"
+          logo={{ uri: REOVITA_LOGO_URL }}
+          logoSize={36}
+          logoBackgroundColor="#FFFFFF"
+          logoMargin={4}
+          logoBorderRadius={8}
+          getRef={(ref: unknown) => {
+            qrRef.current = (ref as QrSvgRef | null) ?? null;
+          }}
+        />
       </View>
 
       <View style={styles.codeRow}>
@@ -63,6 +82,21 @@ const styles = StyleSheet.create({
     borderColor: '#ECEAEF',
     borderRadius: 22,
     backgroundColor: '#FFFFFF',
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  brandLogo: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+  },
+  brandName: {
+    fontSize: 15,
+    fontFamily: 'Poppins_600SemiBold',
+    color: '#171717',
   },
   qrWrap: {
     padding: 12,

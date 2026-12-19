@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,7 +11,14 @@ import { useCurrentSubject } from '@entities/subject';
 import { useDeactivateAccount } from '@features/account-deactivate';
 import { ProfileDetailsCard } from '@features/profile-details';
 import { AddProfileSheet, ProfileMenu } from '@features/profile-switch';
-import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
+import {
+  REOVITA_APP_NAME,
+  REOVITA_LOGO_URL,
+  shareHealthCode,
+  tapConfirm,
+  useScrollToTopOnFocus,
+  type QrSvgRef,
+} from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
 import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
 import { Skeleton } from '@shared/ui/skeleton';
@@ -125,6 +132,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
   }, [copied]);
 
   const codename = subject.data?.codename;
+  const qrRef = useRef<QrSvgRef | null>(null);
   // The profile list that opens from the profile card, and the sheet for adding a profile.
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [addingProfile, setAddingProfile] = useState(false);
@@ -139,7 +147,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
   function shareCode() {
     if (!codename) return;
     tapConfirm();
-    void Share.share({ message: `My Reovita code: ${codename}` });
+    void shareHealthCode(codename, qrRef.current);
   }
 
   // Switch on: grant right here. Switch off: close the sheet and show the warning popup before revoking.
@@ -250,6 +258,10 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
 
       {/* Health Code & QR sheet */}
       <BottomSheet visible={activeSheet === 'code'} onClose={() => setActiveSheet(null)}>
+        <View style={styles.brandRow}>
+          <Image source={{ uri: REOVITA_LOGO_URL }} style={styles.brandLogo} />
+          <Text style={styles.brandName}>{REOVITA_APP_NAME}</Text>
+        </View>
         <Text style={styles.sheetTitle}>Health Code & QR</Text>
         <Text style={styles.sectionLine}>Show this code to link your health records.</Text>
         <View style={styles.codeSection}>
@@ -260,7 +272,20 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
               {codename ? (
                 <View style={styles.qrBox}>
                   {/* The QR keeps a white background and black modules in both themes, so it scans. */}
-                  <QRCode value={codename} size={132} color="#171717" backgroundColor="#FFFFFF" />
+                  <QRCode
+                    value={codename}
+                    size={132}
+                    color="#171717"
+                    backgroundColor="#FFFFFF"
+                    logo={{ uri: REOVITA_LOGO_URL }}
+                    logoSize={28}
+                    logoBackgroundColor="#FFFFFF"
+                    logoMargin={3}
+                    logoBorderRadius={6}
+                    getRef={(ref: unknown) => {
+                      qrRef.current = (ref as QrSvgRef | null) ?? null;
+                    }}
+                  />
                 </View>
               ) : null}
               <View style={styles.codeSide}>
@@ -446,6 +471,9 @@ function makeStyles(p: Palette) {
     menuSub: { ...Type.small, color: p.muted },
     menuBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
     menuBadgeText: { fontSize: 12, fontWeight: '700' },
+    brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+    brandLogo: { width: 22, height: 22, borderRadius: 6 },
+    brandName: { ...Type.label, color: p.accent, letterSpacing: 0.3 },
     sheetTitle: { ...Type.title, color: p.textStrong },
     detailsScroll: { maxHeight: 520 },
     detailsScrollContent: { paddingBottom: 8 },

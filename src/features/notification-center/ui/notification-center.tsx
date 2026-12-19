@@ -50,10 +50,6 @@ export function NotificationCenter() {
     if (item.food_scan_id) {
       router.push({ pathname: '/(app)/food-scan/[id]', params: { id: item.food_scan_id } });
     }
-    // Today's diet chart is made in the background each day: it opens on the diet chart screen.
-    if (item.type === 'DIETARY_CHART_READY') {
-      router.push('/(app)/dietary-chart' as Href);
-    }
   }
 
   function loadMore() {

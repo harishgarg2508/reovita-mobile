@@ -56,17 +56,19 @@ export function PlanListScreen({ feature }: { feature?: string }) {
           const planKey = card.key as Plan;
           const copy = PLAN_COPY[planKey];
           const isCurrent = card.key === current.plan;
+          // Only the Free card can be opened; Plus and Pro are shown greyed out and cannot be tapped.
+          const locked = card.key !== 'free';
           const isPaid = planKey !== 'free';
           return (
             <Pressable
               key={card.key}
               accessibilityRole="button"
               accessibilityLabel={`${card.label} plan. ${copy.tagline}`}
-              onPress={() => router.push(`/(app)/settings/subscription/${card.key}` as Href)}
-              style={({ pressed }) => [
+              accessibilityState={{ disabled: locked }}
+              disabled={locked}
+              style={[
                 styles.card,
-                { backgroundColor: p.card, borderColor: isCurrent ? p.accent : p.border, borderWidth: isCurrent ? 1.5 : 1 },
-                pressed && { opacity: 0.88 },
+                { backgroundColor: p.card, borderColor: isCurrent ? p.accent : p.border, borderWidth: isCurrent ? 1.5 : 1, opacity: locked ? 0.55 : 1 },
               ]}>
               <View style={[styles.cardHero, { backgroundColor: isPaid ? p.accentSoft : p.surface, borderBottomColor: p.border }]}>
                 <View style={styles.cardHead}>
@@ -85,25 +87,25 @@ export function PlanListScreen({ feature }: { feature?: string }) {
 
               <View style={styles.cardBody}>
                 <View style={styles.limitsRow}>
-                  <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
-                    <Ionicons name="document-text-outline" size={14} color={p.accent} />
-                    <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.reports} report uploads</Text>
+                  <View style={[styles.limitPill, locked && styles.limitPillOff, { backgroundColor: p.surface, borderColor: p.border }]}>
+                    <Ionicons name="document-text-outline" size={14} color={locked ? p.muted : p.accent} />
+                    <Text style={[styles.limitPillText, { color: locked ? p.muted : p.textStrong }]}>{card.limits.reports} report uploads</Text>
                   </View>
-                  <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
-                    <Ionicons name="scan-outline" size={14} color={p.accent} />
-                    <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.fridge_scan} fridge scans</Text>
+                  <View style={[styles.limitPill, locked && styles.limitPillOff, { backgroundColor: p.surface, borderColor: p.border }]}>
+                    <Ionicons name="scan-outline" size={14} color={locked ? p.muted : p.accent} />
+                    <Text style={[styles.limitPillText, { color: locked ? p.muted : p.textStrong }]}>{card.limits.fridge_scan} fridge scans</Text>
                   </View>
-                  {card.limits.meal_scan !== undefined ? <View style={[styles.limitPill, { backgroundColor: p.surface, borderColor: p.border }]}>
-                    <Ionicons name="restaurant-outline" size={14} color={p.accent} />
-                    <Text style={[styles.limitPillText, { color: p.textStrong }]}>{card.limits.meal_scan} meal scans</Text>
+                  {card.limits.meal_scan !== undefined ? <View style={[styles.limitPill, locked && styles.limitPillOff, { backgroundColor: p.surface, borderColor: p.border }]}>
+                    <Ionicons name="restaurant-outline" size={14} color={locked ? p.muted : p.accent} />
+                    <Text style={[styles.limitPillText, { color: locked ? p.muted : p.textStrong }]}>{card.limits.meal_scan} meal scans</Text>
                   </View> : null}
                 </View>
 
                 <View style={[styles.cardFoot, { borderTopColor: p.border }]}>
-                  <Text style={[styles.footAction, { color: p.accent }]}>
+                  <Text style={[styles.footAction, { color: locked ? p.muted : p.accent }]}>
                     {card.features.length} features · {isCurrent ? 'Manage plan' : 'View details'}
                   </Text>
-                  <Ionicons name="chevron-forward" size={17} color={p.accent} />
+                  <Ionicons name="chevron-forward" size={17} color={locked ? p.muted : p.accent} />
                 </View>
               </View>
             </Pressable>
@@ -147,6 +149,7 @@ const styles = StyleSheet.create({
   limitsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   limitPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1 },
   limitPillText: { fontSize: 12.5, fontWeight: '600' },
+  limitPillOff: { opacity: 0.5 },
   cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: Rule },
   footAction: { fontSize: 14, fontWeight: '700' },
   usage: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 14 },
