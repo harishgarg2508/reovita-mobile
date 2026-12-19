@@ -1224,8 +1224,9 @@ function makeStyles(t: FitMeTokens) {
       borderRadius: FIT_ME_RADIUS.pill,
       backgroundColor: t.accent,
     },
+    // Done tag: green with white text, so the label stays readable in light and dark mode.
     categoryPillAdded: {
-      backgroundColor: t.inkSelectedBg,
+      backgroundColor: '#1F6F3F',
     },
     categoryPillText: {
       fontFamily: Font.semibold,
