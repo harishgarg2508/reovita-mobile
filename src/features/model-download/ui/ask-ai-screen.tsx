@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '@shared/ui';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
@@ -15,6 +15,23 @@ import { askMedGemma, unloadMedGemma, type ChatTurn } from '../model/medgemma-ru
 import { refreshModelStatuses, useModelStatuses, useSelectedModelId } from '../model/model-store';
 
 const MAX_QUESTION_CHARS = 500;
+
+// Three dots that rise in turn while the model is answering.
+function ThinkingDots({ color }: { color: string }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((n) => (n + 1) % 4), 400);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 20 }}>
+      <Text style={{ fontFamily: Font.medium, fontSize: 13, color }}>Thinking</Text>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color, opacity: step > i ? 1 : 0.25, transform: [{ translateY: step === i + 1 ? -3 : 0 }] }} />
+      ))}
+    </View>
+  );
+}
 
 // Offline chat with the selected on-device model. Questions and answers stay on this phone; nothing is sent to the server.
 export function AskAiScreen() {
@@ -90,8 +107,8 @@ export function AskAiScreen() {
         ListFooterComponent={
           <View style={styles.footer}>
             {busy ? (
-              <View style={[styles.bubble, styles.assistant, { backgroundColor: p.card, borderColor: p.border }]}>
-                <ActivityIndicator color={p.accent} />
+              <View style={[styles.bubble, styles.assistant, { backgroundColor: p.card, borderColor: p.border }]} accessibilityLabel="Thinking" accessibilityRole="progressbar">
+                <ThinkingDots color={p.accent} />
               </View>
             ) : null}
             {error ? <Text style={[styles.error, { color: p.red }]}>{error}</Text> : null}

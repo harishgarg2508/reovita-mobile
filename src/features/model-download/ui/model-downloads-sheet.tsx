@@ -166,12 +166,12 @@ function ModelRow({
         <View style={styles.progressRow}>
           <View style={styles.installed}>
             <Ionicons name="checkmark-circle" size={18} color={p.accent} />
-            <Text style={[styles.size, { color: p.accent }]}>Installed · {formatBytes(status.bytes)}</Text>
+            <Text style={[styles.size, { color: p.accent }]}>{selected ? 'In use' : 'Installed'} · {formatBytes(status.bytes)}</Text>
           </View>
           <View style={styles.actions}>
             {canUse ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Use ${spec.name} in Ask AI`} onPress={handleUse} style={styles.linkBtn}>
-                <Text style={[styles.linkText, { color: p.accent }]}>{selected ? 'Active · Open' : 'Use'}</Text>
+                <Text style={[styles.linkText, { color: p.accent }]}>{selected ? 'Open Ask AI' : 'Use in Ask AI'}</Text>
               </Pressable>
             ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${spec.name}`} onPress={confirmRemove} style={styles.linkBtn}>
