@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DietaryChartData } from '@entities/dietary-chart';
 import { tapSelection } from '@shared/lib';
@@ -13,6 +14,7 @@ import { useRouter, type Href } from 'expo-router';
 import { dayOfTimestamp, todayIndiaKey } from '../model/chart-day';
 import { useDietaryAlternative } from '../model/use-dietary-alternative';
 import { AlternativeSheet } from './alternative-sheet';
+import { Disclaimer } from '@shared/ui/disclaimer';
 
 type GuideTab = 'eat_more' | 'limit' | 'habits' | 'improve';
 
@@ -37,6 +39,12 @@ function PulseHighlight({ color }: { color: string }) {
     return () => loop.stop();
   }, [pulse]);
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, borderRadius: 14, opacity: pulse }]} />;
+}
+
+// A YouTube search for the meal's foods, so the person can find a recipe video. Only food names go in the link.
+function recipeVideoUrl(items: { food: string }[]): string {
+  const query = [...items.slice(0, 3).map((item) => item.food), 'recipe'].filter(Boolean).join(' ');
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
 // Personalized dietary chart laid out in the app's editorial system:
@@ -132,6 +140,19 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
                   ))}
                 </View>
                 {slot.note ? <Text style={styles.slotNote}>{capitalizeFirst(slot.note)}</Text> : null}
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Watch a recipe for ${slot.slot} on YouTube`}
+                  onPress={() => {
+                    tapSelection();
+                    void Linking.openURL(recipeVideoUrl(slot.items)).catch(() => undefined);
+                  }}
+                  style={({ pressed }) => [styles.altAction, pressed && styles.pressed]}>
+                  <View style={styles.youtubeRow}>
+                    <Ionicons name="logo-youtube" size={22} color="#FF0000" />
+                    <Text style={styles.youtubeText}>Watch on YouTube</Text>
+                  </View>
+                </Pressable>
                 {chart.alternatives?.[slot.slot] ? (
                   <View style={styles.altBlock}>
                     <Text style={styles.altTitle}>Another option</Text>
@@ -144,6 +165,11 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
                     {chart.alternatives[slot.slot].note ? (
                       <Text style={styles.slotNote}>{capitalizeFirst(chart.alternatives[slot.slot].note)}</Text>
                     ) : null}
+                    {(chart.alternatives[slot.slot].previous ?? []).map((old, oldIdx) => (
+                      <Text key={`prev-${oldIdx}`} style={styles.slotNote}>
+                        Earlier: {old.items.map((item) => capitalizeFirst(item.food)).join(', ')}
+                      </Text>
+                    ))}
                   </View>
                 ) : null}
                 {canChange ? (
@@ -228,13 +254,10 @@ export function DietChartSection({ chart, chartId, dayLabel, canChange }: { char
         }}
       />
 
-      {/* Professional guidance & disclaimer */}
-      {(chart.see_a_professional || chart.disclaimer) ? (
-        <View style={styles.footerNotes}>
-          {chart.see_a_professional ? <Text style={styles.footerBody}>{chart.see_a_professional}</Text> : null}
-          {chart.disclaimer ? <Text style={styles.disclaimer}>{chart.disclaimer}</Text> : null}
-        </View>
-      ) : null}
+      {/* Fixed disclaimer, the same text as every other health screen. */}
+      <View style={styles.footerNotes}>
+        <Disclaimer />
+      </View>
     </View>
   );
 }
@@ -257,6 +280,8 @@ function makeStyles(t: TrackerTokens) {
   return StyleSheet.create({
     wrap: { gap: 22 },
     altAction: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingVertical: 4 },
+    youtubeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    youtubeText: { fontFamily: Font.semibold, fontSize: 14, color: t.ink },
     altActionText: { fontFamily: Font.semibold, fontSize: 13.5, color: t.accent },
     altBlock: { marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: t.mint, gap: 6 },
     altTitle: { fontFamily: Font.semibold, fontSize: 12.5, color: t.inkMuted },

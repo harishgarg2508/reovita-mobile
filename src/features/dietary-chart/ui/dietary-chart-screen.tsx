@@ -189,7 +189,7 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
               </Pressable>
             ) : null}
 
-            {planning === 'tomorrow' && plan.data ? (
+            {planning === 'tomorrow' && plan.data && !hasTomorrow && make.phase !== 'done' ? (
               working ? (
                 <DietPlanWaiting title="We're working on tomorrow's diet plan" body="You can come back later. We'll notify you when it's ready." />
               ) : (
@@ -218,7 +218,22 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
 
             {history.data && history.data.length > 0 ? (
               <View style={styles.historySection}>
-                <Text style={styles.sectionTitle}>History</Text>
+                <View style={styles.historyHeader}>
+                  <Text style={styles.sectionTitle}>History</Text>
+                  {history.data.length >= 3 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="See all diet charts"
+                      hitSlop={8}
+                      onPress={() => {
+                        tapSelection();
+                        router.push('/(app)/dietary-history' as Href);
+                      }}
+                      style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
+                      <Text style={styles.showMoreText}>See all</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <View style={styles.card}>
                   {history.data.slice(0, 3).map((item: DietaryChartHistoryItem, index: number) => {
                     const isItemToday = item.day === todayKey;
@@ -248,18 +263,6 @@ export function DietaryChartScreen({ initialDay }: { initialDay?: string }) {
                     );
                   })}
                 </View>
-                {history.data.length >= 3 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Show all diet charts"
-                    onPress={() => {
-                      tapSelection();
-                      router.push('/(app)/dietary-history' as Href);
-                    }}
-                    style={({ pressed }) => [styles.showMore, pressed && styles.pressed]}>
-                    <Text style={styles.showMoreText}>Show more</Text>
-                  </Pressable>
-                ) : null}
               </View>
             ) : null}
 
@@ -317,6 +320,8 @@ function makeStyles(t: TrackerTokens) {
     changedBody: { fontFamily: Font.regular, fontSize: 13.5, lineHeight: 19, color: t.inkMuted },
     tomorrowCard: { backgroundColor: t.card, borderRadius: 20, padding: 16, gap: 6, borderWidth: 1, borderColor: t.accent },
     tomorrowTitle: { fontFamily: Font.bold, fontSize: 16, color: t.accent },
+    historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    seeAll: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
     showMore: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     showMoreText: { fontFamily: Font.semibold, fontSize: 14, color: t.accent },
     pressed: { opacity: 0.7 },

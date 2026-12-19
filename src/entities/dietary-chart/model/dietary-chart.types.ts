@@ -38,7 +38,7 @@ export interface DietaryChartData {
   see_a_professional?: string;
   disclaimer?: string;
   // Another option for a meal, keyed by the meal's slot name. Made on request; the first option in meal_plan stays as it is.
-  alternatives?: Record<string, { items: DietaryMealItem[]; note: string; source?: 'ai' | 'fridge'; made_at?: string }>;
+  alternatives?: Record<string, { items: DietaryMealItem[]; note: string; source?: 'ai' | 'fridge'; made_at?: string; previous?: { items: DietaryMealItem[]; note: string; source?: 'ai' | 'fridge'; made_at?: string }[] }>;
   alternatives_used?: number;
   // The times the chart was worked around, and the India day it is for.
   meal_times?: { breakfast: string; lunch: string; dinner: string };
