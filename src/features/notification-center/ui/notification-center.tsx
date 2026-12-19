@@ -54,10 +54,6 @@ export function NotificationCenter() {
     if (item.type === 'TIMETABLE_READY') {
       router.push('/(app)/fit-me/week' as never);
     }
-    // Today's diet chart is made in the background each day: it opens on the diet chart screen.
-    if (item.type === 'DIETARY_CHART_READY') {
-      router.push('/(app)/dietary-chart' as Href);
-    }
   }
 
   function loadMore() {

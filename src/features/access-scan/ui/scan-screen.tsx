@@ -505,7 +505,7 @@ export function ScanScreen() {
             <Text style={styles.primaryText}>{blocked ? 'Open settings' : 'Allow camera'}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={openCodeInput} style={styles.permSecondary}>
-            <Ionicons name="keypad-outline" size={17} color={p.accent} />
+            <Ionicons name="keypad-outline" size={17} color="#1F6F3F" />
             <Text style={styles.permSecondaryText}>Enter code instead</Text>
           </Pressable>
         </View>
@@ -761,9 +761,9 @@ function makeStyles(p: Palette) {
     permPoints: { alignSelf: 'stretch', gap: 10, padding: 14, borderRadius: 16, backgroundColor: p.surface },
     permPoint: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     permPointText: { flex: 1, fontSize: 12.5, lineHeight: 18, color: p.text },
-    permPrimary: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 16, backgroundColor: p.accent },
-    permSecondary: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 16, borderWidth: 1, borderColor: p.border },
-    permSecondaryText: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: p.accent },
+    permPrimary: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 16, backgroundColor: '#1F6F3F' },
+    permSecondary: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 16, borderWidth: 1, borderColor: '#1F6F3F' },
+    permSecondaryText: { fontSize: 14, fontFamily: 'Poppins_600SemiBold', color: '#1F6F3F' },
     primaryBtn: { height: 48, borderRadius: 16, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
     primaryText: { fontSize: 15, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
     fitBtn: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 26, paddingHorizontal: 28, backgroundColor: '#1F6F3F' },

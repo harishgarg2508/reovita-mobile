@@ -259,3 +259,62 @@ export function exerciseThumbnail(exerciseId: string, slot: string | null): { so
     },
   };
 }
+
+export interface TimetablePlanItem {
+  id: string;
+  goal: string;
+  source: 'ai' | 'template';
+  created_at: string;
+  ended_at: string | null;
+  status: 'current' | 'ended';
+}
+
+export interface TimetablePlanDetail {
+  id: string;
+  goal: string;
+  source: 'ai' | 'template';
+  created_at: string;
+  ended_at: string | null;
+  // The report advice this week was built from. Null when the report had none.
+  report_advice: { focus: string; notes: string[]; report_id: string; updated_at: string } | null;
+  days: {
+    day: string;
+    date: string | null;
+    title: string;
+    exercises: { name: string; sets: number | null; reps: string | null; sets_done: number | null; reps_done: number | null; logged: boolean }[];
+  }[];
+}
+
+export interface TimetablePlanPage {
+  plans: TimetablePlanItem[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
+}
+
+// One page of every timetable the person made: the current one first, then the ended ones newest first.
+export function useTimetablePlans(page: number, pageSize = 10) {
+  return useQuery({
+    queryKey: ['timetable', 'plans', page, pageSize] as const,
+    queryFn: async (): Promise<TimetablePlanPage> => {
+      const { data } = await api.get<TimetablePlanPage>('/v1/timetable/plans', { params: { page, page_size: pageSize } });
+      return data;
+    },
+    staleTime: 0,
+    placeholderData: (previous) => previous,
+  });
+}
+
+// One timetable with its seven days and what was logged on each day.
+export function useTimetablePlan(id: string) {
+  return useQuery({
+    queryKey: ['timetable', 'plan', id] as const,
+    queryFn: async (): Promise<TimetablePlanDetail> => {
+      const { data } = await api.get<TimetablePlanDetail>(`/v1/timetable/plans/${encodeURIComponent(id)}`);
+      return data;
+    },
+    enabled: id.length > 0,
+    staleTime: 0,
+  });
+}

@@ -5,3 +5,5 @@ export { FitMeNotificationsScreen } from './ui/fit-me-notifications';
 
 export { WorkoutPlayerScreen } from './ui/workout-player-screen';
 export { FitMeHistoryScreen } from './ui/fit-me-history-screen';
+export { FitMePlansScreen } from './ui/fit-me-plans-screen';
+export { FitMePlanDetailScreen } from './ui/fit-me-plan-detail-screen';

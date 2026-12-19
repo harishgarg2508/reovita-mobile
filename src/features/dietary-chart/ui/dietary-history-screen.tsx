@@ -23,6 +23,19 @@ export function DietaryHistoryScreen() {
   const history = useDietaryHistory();
   const todayKey = todayIndiaKey();
 
+  // Split by the day each chart is for: today, upcoming (later days, nearest first) and past (latest first).
+  const sections = useMemo(() => {
+    const items = history.data ?? [];
+    const today = items.filter((item) => item.day === todayKey);
+    const upcoming = items.filter((item) => item.day > todayKey).sort((a, b) => (a.day < b.day ? -1 : 1));
+    const past = items.filter((item) => item.day < todayKey).sort((a, b) => (a.day < b.day ? 1 : -1));
+    return [
+      { key: 'today', title: 'Today', items: today },
+      { key: 'upcoming', title: 'Upcoming', items: upcoming },
+      { key: 'past', title: 'Past', items: past },
+    ].filter((section) => section.items.length > 0);
+  }, [history.data, todayKey]);
+
   const open = (item: DietaryChartHistoryItem) => {
     tapSelection();
     router.push({ pathname: '/(app)/dietary-chart', params: { day: item.day } } as unknown as Href);
@@ -45,7 +58,7 @@ export function DietaryHistoryScreen() {
         contentContainerStyle={[styles.page, { paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 24 }]}
         showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
-          <Text style={styles.pageTitle}>Previous charts</Text>
+          <Text style={styles.pageTitle}>Diet charts</Text>
           <Text style={styles.pageSubtitle}>One chart is kept for each day it was made.</Text>
         </View>
 
@@ -59,28 +72,31 @@ export function DietaryHistoryScreen() {
         ) : null}
 
         {history.data && history.data.length > 0 ? (
-          <View style={styles.card}>
-            {history.data.map((item, index) => (
+          sections.map((section) => (
+          <View key={section.key} style={styles.section}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.cards}>
+            {section.items.map((item) => (
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
                 accessibilityLabel={`Open the chart for ${item.day === todayKey ? 'today' : formatChartDay(item.day)}`}
                 onPress={() => open(item)}
-                style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
                 <View style={styles.rowText}>
-                  <Text style={styles.rowTitle}>{item.day === todayKey ? 'Today' : formatChartDay(item.day)}</Text>
+                  <Text style={styles.rowTitle}>Diet chart · {GOAL_LABEL[item.goal] ?? item.goal}</Text>
                   <Text style={styles.rowValue}>
                     {item.calories_min != null && item.calories_max != null
                       ? `${item.calories_min.toLocaleString()}–${item.calories_max.toLocaleString()} kcal`
                       : 'Chart saved'}
-                    {' · '}
-                    {GOAL_LABEL[item.goal] ?? item.goal}
                   </Text>
                 </View>
-                <Text style={styles.chevron}>›</Text>
+                <Text style={styles.rowDate}>{item.day === todayKey ? 'Today' : formatChartDay(item.day)}</Text>
               </Pressable>
             ))}
+            </View>
           </View>
+          ))
         ) : null}
       </ScrollView>
     </View>
@@ -99,6 +115,11 @@ function makeStyles(t: TrackerTokens) {
     emptyBody: { fontFamily: Font.regular, fontSize: 14, lineHeight: 19, color: t.inkMuted },
     card: { backgroundColor: t.card, borderRadius: 20, overflow: 'hidden' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, minHeight: 56 },
+    cards: { gap: 10 },
+    section: { gap: 10 },
+    sectionTitle: { fontFamily: Font.semibold, fontSize: 16, color: t.ink },
+    historyCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 16, minHeight: 64, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card },
+    rowDate: { fontFamily: Font.regular, fontSize: 13, color: t.inkMuted },
     rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     rowText: { flex: 1, gap: 2 },
     rowTitle: { fontFamily: Font.semibold, fontSize: 15, color: t.ink },

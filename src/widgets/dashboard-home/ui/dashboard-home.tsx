@@ -821,6 +821,13 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
     // The quick access list as it was when editing began. Done stays disabled until the list differs from it.
     const [editStart, setEditStart] = useState<string | null>(() => (editing ? JSON.stringify(quickSelected) : null));
     const quickChanged = editStart !== null && JSON.stringify(quickSelected) !== editStart;
+    // Each time the screen opens, the list starts at the top.
+    const listRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+    useFocusEffect(
+      useCallback(() => {
+        listRef.current?.scrollTo({ y: 0, animated: false });
+      }, []),
+    );
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         {/* The header stays fixed at the top; only the list below scrolls. */}
@@ -842,6 +849,7 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
           </Pressable>
         </View>
         <ScrollView
+          ref={listRef}
           style={{ flex: 1 }}
           scrollEnabled={!reordering}
           contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>

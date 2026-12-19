@@ -30,6 +30,13 @@ let refreshing: Promise<SessionTokens | null> | null = null;
 // renews its ID token (which lasts one hour) by itself when it is asked for one, so a fresh ID token is always available while the
 // user is signed in to Firebase. That ID token goes to the server exactly as at sign-in, and a new VITA session comes back.
 // Returns null when there is no Firebase sign-in, or the server does not accept it; it rejects when the network is the problem.
+// Firebase sometimes throws the browser's own fetch error instead of its network code. Offline, that is a network failure, not a sign-out.
+function isNetworkFailure(error: unknown): boolean {
+  if ((error as { code?: string }).code === 'auth/network-request-failed') return true;
+  if (error instanceof TypeError) return true;
+  return /failed to fetch|network/i.test((error as { message?: string }).message ?? '');
+}
+
 async function signInFromFirebase(): Promise<SessionTokens | null> {
   const auth = getFirebaseAuth();
   if (!auth) return null;
@@ -38,13 +45,15 @@ async function signInFromFirebase(): Promise<SessionTokens | null> {
   if (ready) await Promise.race([ready, new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
   const user = auth.currentUser;
   if (!user) return null;
+  // Offline, the Firebase user on the device still stands: keep the session and do not ask for a sign-in.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('refresh_unavailable');
 
   let idToken: string;
   try {
     // getIdToken renews the token when it has expired or is about to.
     idToken = await user.getIdToken();
   } catch (error) {
-    if ((error as { code?: string }).code === 'auth/network-request-failed') throw new Error('refresh_unavailable');
+    if (isNetworkFailure(error)) throw new Error('refresh_unavailable');
     return null;
   }
   try {

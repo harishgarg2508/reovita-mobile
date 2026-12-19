@@ -14,6 +14,7 @@ import { useNotifications } from '@entities/notification';
 import { fitnessNotifications } from './fit-me-notifications';
 import { clearAllWeekProgress } from '../model/day-progress';
 import { PlanSheet } from './plan-sheet';
+import { WorkoutGuidanceDrawer } from './workout-guidance-drawer';
 
 // The icon and colour that go with each goal, so the four cards are easy to tell apart.
 // The BMI band colours: green for the healthy range, blue for below it, red for above it.
@@ -63,6 +64,14 @@ export function FitMeHubScreen() {
           <Ionicons name="chevron-back" size={20} color={p.text} />
         </Pressable>
         <Text style={{ color: p.text, fontFamily: 'Poppins_600SemiBold', fontSize: 26, lineHeight: 32, marginLeft: 12, flex: 1 }}>Fit me</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="My timetables"
+          hitSlop={8}
+          onPress={() => router.push('/(app)/fit-me/plans' as Href)}
+          style={[styles.round, { marginRight: 8 }]}>
+          <Ionicons name="time-outline" size={20} color={p.text} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Fit me notifications" hitSlop={8} onPress={() => router.push('/(app)/fit-me/notifications' as Href)} style={styles.round}>
           <Ionicons name="notifications-outline" size={20} color={p.text} />
           {fitnessNotifications(notes.data?.pages.flatMap((page) => page.items) ?? []).some((item) => item.read_at === null) ? <View style={styles.bellDot} /> : null}
@@ -169,6 +178,7 @@ export function FitMeHubScreen() {
           scrollRef.current?.scrollTo({ y: 0, animated: true });
         }} /> : null}
       </BottomSheet>
+      <WorkoutGuidanceDrawer onCreate={() => setGoal(categories.data?.suggested ?? (week.data?.goal as FitnessGoal | undefined) ?? 'general_fitness')} />
     </View>
   );
 }

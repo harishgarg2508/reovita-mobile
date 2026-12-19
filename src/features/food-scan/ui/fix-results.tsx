@@ -69,7 +69,7 @@ export function FixResults({ id }: { id: string }) {
             disabled={!ready}
             onPress={() => fix.fix(text.trim())}
             style={[styles.primary, { backgroundColor: p.accent, opacity: ready ? 1 : 0.5 }]}>
-            {working ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Update estimate</Text>}
+            {working ? <ActivityIndicator color={p.onAccent} /> : <Text style={[styles.primaryText, { color: p.onAccent }]}>Update estimate</Text>}
           </Pressable>
         </View>
       </BottomSheet>
@@ -87,5 +87,5 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12.5, textAlign: 'right' },
   error: { fontSize: 13, lineHeight: 18 },
   primary: { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+  primaryText: { fontSize: 15, fontWeight: '700' },
 });
