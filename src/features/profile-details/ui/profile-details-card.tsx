@@ -19,6 +19,7 @@ import {
   relationLabel,
   sexLabel,
   smokingLabel,
+  familyConditionLabel,
 } from '../model/profile-details.format';
 import { useProfileStepSaved, type ProfileStepNumber } from '../model/use-profile-details';
 
@@ -237,7 +238,7 @@ function MedicalHistory({
 
 export function historyRows(d: Record<string, unknown>): Row[] {
   const conditions = (d.conditions as { tag: string; free_text: string | null }[] | undefined) ?? [];
-  const family = (d.family_history as { relation: string; condition: string }[] | undefined) ?? [];
+  const family = (d.family_history as { relation: string; condition: string; library_name?: string | null; free_text?: string | null }[] | undefined) ?? [];
   const medications = (d.medications as { name: string | null; dose: string | null }[] | undefined) ?? [];
 
   const conditionText = conditions.map((c) => conditionLabel(c.tag, c.free_text)).join(', ');
@@ -247,7 +248,7 @@ export function historyRows(d: Record<string, unknown>): Row[] {
     .join(', ');
 
   const familyRows: Row[] = RELATION_ORDER.map((relation) => {
-    const items = family.filter((f) => f.relation === relation).map((f) => f.condition);
+    const items = family.filter((f) => f.relation === relation).map((f) => familyConditionLabel(f));
     return { label: `${relationLabel(relation)} history`, value: items.length ? items.join(', ') : null };
   });
 

@@ -96,9 +96,23 @@ export function activityLabel(value: unknown) {
   return labelOf(ACTIVITY, value);
 }
 
+// A library code such as autoimmune-disease-unspecified, shown as a readable name: Autoimmune disease unspecified.
+export function libraryCodeLabel(code: string): string {
+  const words = code.replace(/[-_]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : code;
+}
+
 export function conditionLabel(tag: string, freeText: string | null | undefined): string {
   if (tag === 'other') return freeText?.trim() || 'Other';
+  if (tag.startsWith('lib:')) return libraryCodeLabel(tag.slice(4));
   return CONDITION[tag] ?? tag;
+}
+
+// A family condition: the library name or typed text when there is one, otherwise the server's family tag.
+export function familyConditionLabel(f: { condition: string; library_name?: string | null; free_text?: string | null }): string {
+  if (f.library_name?.trim()) return f.library_name.trim();
+  if (f.condition === 'other') return f.free_text?.trim() || 'Other';
+  return CONDITION[f.condition] ?? libraryCodeLabel(f.condition);
 }
 
 export function relationLabel(relation: string): string {
