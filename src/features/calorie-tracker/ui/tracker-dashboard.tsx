@@ -292,14 +292,14 @@ export function TrackerDashboard({
 
   const dockRight: DockItem[] = [
     {
-      key: 'meals',
-      label: 'Meals',
-      accessibilityLabel: 'Meal history',
+      key: 'diet',
+      label: 'Diet',
+      accessibilityLabel: 'Diet chart',
       focused: false,
-      renderIcon: (color) => <Ionicons name="restaurant-outline" size={20} color={color} />,
+      renderIcon: (color) => <Ionicons name="nutrition-outline" size={20} color={color} />,
       onPress: () => {
         tapSelection();
-        router.push('/(app)/meal-history' as Href);
+        router.push('/(app)/dietary-chart' as Href);
       },
     },
     {

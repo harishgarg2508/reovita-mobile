@@ -4,6 +4,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -82,6 +83,12 @@ export function WorkoutPlayerScreen() {
   // The session id is new each time Start exercise is pressed, so every start begins at the first step.
   const { day, session } = useLocalSearchParams<{ day: string; session?: string }>();
   const dayDetail = useTimetableDay(day ?? null);
+  const queryClient = useQueryClient();
+  // Saves the day's done exercises, then refreshes the timetable so the week and day cards show the server's state.
+  const saveCompletion = (dayName: string, ids: string[]) =>
+    saveDayCompletion(dayName, ids)
+      .then(() => void queryClient.invalidateQueries({ queryKey: ['timetable'] }))
+      .catch(() => undefined);
   const exercises = useMemo(() => dayDetail.data?.exercises ?? [], [dayDetail.data]);
   // The week's progress is the same record the week screen shows, so finishing here ticks the day there too.
   const week = useTimetableWeek();
@@ -95,7 +102,7 @@ export function WorkoutPlayerScreen() {
       .filter((e) => e.name === exercise.name || e.saved_to_cloud || progress.done.includes(`${day}|${e.name}`))
       .map((e) => e.exercise_id)
       .filter((id): id is string => !!id);
-    void saveDayCompletion(day, ids).catch(() => undefined);
+    void saveCompletion(day, ids);
   };
   const weekKey = datesFrom(week.data?.starts_on ?? null)[0].toISOString().slice(0, 10);
   const progress = useWeekProgress(weekKey);
@@ -439,7 +446,7 @@ export function WorkoutPlayerScreen() {
       });
       progress.recordDayTotal(day, exercises.length);
       const ids = exercises.map((exercise) => exercise.exercise_id).filter((id): id is string => !!id);
-      void saveDayCompletion(day, ids).catch(() => undefined);
+      void saveCompletion(day, ids);
     }
     back();
   }
