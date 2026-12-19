@@ -1,1 +1,1 @@
-export { DashboardHome } from './ui/dashboard-home';
+export { DashboardHome, MetricsToolsScreen } from './ui/dashboard-home';

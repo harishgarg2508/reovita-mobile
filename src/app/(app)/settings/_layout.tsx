@@ -1,6 +1,6 @@
-// Route placeholder. Replace with the screen.
-import { View } from 'react-native';
+import { Stack } from 'expo-router';
 
-export default function Screen() {
-  return <View />;
+// Settings and the screens opened from it (for example /settings/subscription). Each one is a page in this stack, so the back button goes to the previous one.
+export default function SettingsStackLayout() {
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

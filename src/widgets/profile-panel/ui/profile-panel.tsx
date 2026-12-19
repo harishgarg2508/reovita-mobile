@@ -1,18 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useConsentGrants, useGrantConsentType, useRevokeConsent, type ConsentType } from '@entities/consent';
 import { useCurrentSubject } from '@entities/subject';
 import { useDeactivateAccount } from '@features/account-deactivate';
-import { tapConfirm } from '@shared/lib';
+import { ProfileDetailsCard } from '@features/profile-details';
+import { AddProfileSheet, ProfileMenu } from '@features/profile-switch';
+import { tapConfirm, useScrollToTopOnFocus } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
-import { usePalette, type Palette } from '@shared/ui/theme';
+import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
 import { Skeleton } from '@shared/ui/skeleton';
+import { BottomSheet } from '@shared/ui/bottom-sheet';
+import { useSubscription } from '@entities/subscription';
 
 // What turning each permission off costs the user. Shown in the popup before the change.
 const REVOKE_COPY: Partial<Record<ConsentType, { title: string; message: string; confirmLabel: string; destructive: boolean }>> = {
@@ -25,7 +29,7 @@ const REVOKE_COPY: Partial<Record<ConsentType, { title: string; message: string;
   },
   llm_processing: {
     title: 'Turn off LLM processing?',
-    message: 'Reports will not be interpreted by AI, and daily briefings will stop. You can turn it back on anytime.',
+    message: 'Reports will not be interpreted by AI. You can turn it back on anytime.',
     confirmLabel: 'Turn off',
     destructive: true,
   },
@@ -47,24 +51,37 @@ const PERMISSIONS: { type: ConsentType; title: string; body: string; icon: keyof
   },
 ];
 
-// Profile tab: the subject's code, the permissions, and log out. Colours come from the theme palette,
-// so the page follows light and dark mode.
-export function ProfilePanel({ onSignOut }: { onSignOut: () => void }) {
+type ActiveSheet = null | 'code' | 'details' | 'permissions' | 'danger';
+
+// Profile tab: big section buttons that open each detail group in a focused sheet.
+export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () => void; signingOut?: boolean }) {
   const p = usePalette();
   const styles = useMemo(() => makeStyles(p), [p]);
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  useScrollToTopOnFocus(scrollRef);
   const router = useRouter();
+  const plan = useSubscription();
   const subject = useCurrentSubject();
   const consents = useConsentGrants();
   const revoke = useRevokeConsent();
   const grant = useGrantConsentType();
   const deactivate = useDeactivateAccount();
 
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
   // The popup currently open: deactivation, or turning a permission off.
   const [dialog, setDialog] = useState<null | { kind: 'deactivate' } | { kind: 'revoke'; type: ConsentType }>(null);
 
+  // Close any open detail sheet when navigating away (e.g. tapping Edit inside My details or Upgrade inside Plan).
+  useFocusEffect(
+    useCallback(() => {
+      return () => setActiveSheet(null);
+    }, []),
+  );
+
   // Hides the account and its data. Nothing is deleted, and signing in again with Recover restores it.
   function confirmDeactivate() {
+    setActiveSheet(null);
     setDialog({ kind: 'deactivate' });
   }
 
@@ -108,6 +125,9 @@ export function ProfilePanel({ onSignOut }: { onSignOut: () => void }) {
   }, [copied]);
 
   const codename = subject.data?.codename;
+  // The profile list that opens from the profile card, and the sheet for adding a profile.
+  const [profilesOpen, setProfilesOpen] = useState(false);
+  const [addingProfile, setAddingProfile] = useState(false);
 
   async function copyCode() {
     if (!codename) return;
@@ -122,102 +142,205 @@ export function ProfilePanel({ onSignOut }: { onSignOut: () => void }) {
     void Share.share({ message: `My Reovita code: ${codename}` });
   }
 
-  // Switch on: grant right here. Switch off: show the warning popup, then revoke when the user confirms.
+  // Switch on: grant right here. Switch off: close the sheet and show the warning popup before revoking.
   function togglePermission(type: ConsentType, granted: boolean) {
     if (!granted) {
       grant.mutate(type);
       return;
     }
+    setActiveSheet(null);
     setDialog({ kind: 'revoke', type });
   }
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.scroll}
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 120 }]}>
+      contentContainerStyle={[styles.container, { paddingTop: Math.max(insets.top, 20) + 8, paddingBottom: insets.bottom + 120 }]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Profile</Text>
-          <Text style={styles.subtitle}>Show this code to link your health records.</Text>
+          <Text style={styles.subtitle}>Tap a section below to view or manage your details.</Text>
         </View>
-      </View>
-
-      {/* Code card: QR on the left, code and actions on the right, log out below. */}
-      <View style={styles.card}>
-        <View style={styles.codeRow}>
-          {subject.isLoading ? <Skeleton height={150} /> : null}
-          {codename ? (
-            <View style={styles.qrBox}>
-              {/* The QR keeps a white background and black modules in both themes, so it scans. */}
-              <QRCode value={codename} size={132} color="#171717" backgroundColor="#FFFFFF" />
-            </View>
-          ) : null}
-          <View style={styles.codeSide}>
-            <View style={styles.codeLabelRow}>
-              <Ionicons name="qr-code-outline" size={16} color={p.accent} />
-              <Text style={styles.codeLabel}>Your Unique Code</Text>
-            </View>
-            <Text selectable style={styles.code}>
-              {codename ?? '-'}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={copyCode} disabled={!codename} style={styles.outlineBtn}>
-              <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color={p.accent} />
-              <Text style={styles.outlineBtnText}>{copied ? 'Copied' : 'Copy Code'}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={shareCode} disabled={!codename} style={styles.solidBtn}>
-              <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.solidBtnText}>Share Code</Text>
-            </Pressable>
-          </View>
-        </View>
-        {subject.isError ? <Text style={styles.error}>Could not load your code. Reopen this tab to try again.</Text> : null}
-
-        <Pressable accessibilityRole="button" onPress={onSignOut} style={styles.logout}>
-          <Ionicons name="log-out-outline" size={18} color={p.red} />
-          <Text style={styles.logoutText}>Log out</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Switch profile" hitSlop={8} onPress={() => setProfilesOpen(true)} style={styles.groupBtn}>
+          <Ionicons name="people-outline" size={20} color={p.accent} />
+          <Ionicons name="chevron-forward" size={14} color={p.accent} />
         </Pressable>
       </View>
 
-      {/* Permissions card: toggles follow the consent records on the server. */}
-      <View style={styles.card}>
-        <View style={styles.permHeader}>
-          <View style={styles.lockBubble}>
-            <Ionicons name="lock-closed-outline" size={22} color={p.accent} />
-          </View>
-          <View style={styles.permHeaderText}>
-            <Text style={styles.permTitle}>Permissions</Text>
-            <Text style={styles.permSubtitle}>You can control what data and features are accessible to this application.</Text>
-          </View>
-        </View>
-
-        {consents.isLoading ? <Skeleton height={72} /> : null}
-        {PERMISSIONS.map((item) => {
-          const granted = consents.granted.has(item.type);
-          return (
-            <View key={item.type} style={styles.permRow}>
-              <View style={styles.permIcon}>
-                <Ionicons name={item.icon} size={20} color={p.accent} />
-              </View>
-              <View style={styles.permText}>
-                <Text style={styles.permRowTitle}>{item.title}</Text>
-                <Text style={styles.permRowBody}>{item.body}</Text>
-              </View>
-              <Switch
-                accessibilityLabel={item.title}
-                value={granted}
-                disabled={grant.isPending || revoke.isPending}
-                onValueChange={() => togglePermission(item.type, granted)}
-                trackColor={{ false: p.border, true: p.accent }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          );
-        })}
-        {consents.isError ? <Text style={styles.error}>Could not load your permissions.</Text> : null}
+      {/* Big section buttons: each opens its full details in a sheet. */}
+      <View style={styles.menuList}>
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="qr-code-outline"
+          title="Health Code & QR"
+          subtitle={codename ? `Code: ${codename}` : 'View QR code, copy or share'}
+          onPress={() => setActiveSheet('code')}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="person-outline"
+          title="My Details"
+          subtitle="Basics, medical history & lifestyle"
+          onPress={() => setActiveSheet('details')}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="chatbubble-ellipses-outline"
+          title="Ask AI"
+          subtitle="Offline questions on this phone"
+          onPress={() => router.push('/(app)/ask-ai' as never)}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="hardware-chip-outline"
+          title="AI Models"
+          subtitle="Download models to this phone"
+          onPress={() => router.push('/(app)/ai-models' as never)}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="diamond-outline"
+          title="Subscription & Plan"
+          subtitle={plan.locked ? 'Free plan · See the plans and your usage' : (plan.data?.plan_label ?? 'Paid') + ' plan · See the plans and your usage'}
+          badge={plan.data?.plan_label ?? 'Free'}
+          onPress={() => router.push('/(app)/settings/subscription' as never)}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="shield-checkmark-outline"
+          title="Permissions & Privacy"
+          subtitle="Health data access & AI processing"
+          onPress={() => setActiveSheet('permissions')}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
+          icon="warning-outline"
+          title="Account & Danger Zone"
+          subtitle="Deactivate your account"
+          danger
+          onPress={() => setActiveSheet('danger')}
+        />
       </View>
 
-      {/* Danger zone: deactivating hides the account. It is recoverable, so nothing is deleted. */}
-      <View style={styles.dangerCard}>
+      {/* Log out sits below the section buttons. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ busy: signingOut, disabled: signingOut }}
+        disabled={signingOut}
+        onPress={onSignOut}
+        style={({ pressed }) => [styles.logout, pressed && { opacity: 0.78 }, signingOut && { opacity: 0.6 }]}>
+        {signingOut ? (
+          <ActivityIndicator size="small" color={p.red} />
+        ) : (
+          <>
+            <Ionicons name="log-out-outline" size={20} color={p.red} />
+            <Text style={styles.logoutText}>Log out</Text>
+          </>
+        )}
+      </Pressable>
+
+      {/* Profiles switcher sheet */}
+      <BottomSheet visible={profilesOpen} onClose={() => setProfilesOpen(false)}>
+        <Text style={styles.sheetTitle}>Profiles</Text>
+        <ProfileMenu
+          onClose={() => setProfilesOpen(false)}
+          onAdd={() => {
+            if (plan.locked) {
+              setProfilesOpen(false);
+              setTimeout(() => router.push('/(app)/settings/subscription' as never), 250);
+            } else {
+              setAddingProfile(true);
+            }
+          }}
+        />
+        <AddProfileSheet visible={addingProfile} onClose={() => setAddingProfile(false)} />
+      </BottomSheet>
+
+      {/* Health Code & QR sheet */}
+      <BottomSheet visible={activeSheet === 'code'} onClose={() => setActiveSheet(null)}>
+        <Text style={styles.sheetTitle}>Health Code & QR</Text>
+        <Text style={styles.sectionLine}>Show this code to link your health records.</Text>
+        <View style={styles.codeSection}>
+          {subject.isLoading ? (
+            <Skeleton height={150} />
+          ) : (
+            <View style={styles.codeRow}>
+              {codename ? (
+                <View style={styles.qrBox}>
+                  {/* The QR keeps a white background and black modules in both themes, so it scans. */}
+                  <QRCode value={codename} size={132} color="#171717" backgroundColor="#FFFFFF" />
+                </View>
+              ) : null}
+              <View style={styles.codeSide}>
+                <Text style={styles.codeLabel}>Your unique code</Text>
+                <Text selectable style={styles.code}>
+                  {codename ?? '-'}
+                </Text>
+                <Pressable accessibilityRole="button" onPress={copyCode} disabled={!codename} style={styles.outlineBtn}>
+                  <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={16} color={p.accent} />
+                  <Text style={styles.outlineBtnText}>{copied ? 'Copied' : 'Copy code'}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={shareCode} disabled={!codename} style={styles.solidBtn}>
+                  <Ionicons name="share-social-outline" size={16} color={p.onAccent} />
+                  <Text style={styles.solidBtnText}>Share code</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+          {subject.isError ? <Text style={styles.error}>Could not load your code. Reopen this tab to try again.</Text> : null}
+        </View>
+      </BottomSheet>
+
+      {/* My Details sheet */}
+      <BottomSheet visible={activeSheet === 'details'} onClose={() => setActiveSheet(null)} dragHandleOnly swipeToClose={false}>
+        <ScrollView style={styles.detailsScroll} contentContainerStyle={styles.detailsScrollContent} showsVerticalScrollIndicator={false}>
+          <ProfileDetailsCard />
+        </ScrollView>
+      </BottomSheet>
+
+
+      {/* Permissions & Privacy sheet */}
+      <BottomSheet visible={activeSheet === 'permissions'} onClose={() => setActiveSheet(null)}>
+        <Text style={styles.sheetTitle}>Permissions</Text>
+        <Text style={styles.sectionLine}>You can control what data and features are accessible to this application.</Text>
+        {consents.isLoading ? <Skeleton height={72} /> : null}
+        <View style={styles.permList}>
+          {PERMISSIONS.map((item) => {
+            const granted = consents.granted.has(item.type);
+            return (
+              <View key={item.type} style={styles.permRow}>
+                <View style={styles.permIcon}>
+                  <Ionicons name={item.icon} size={22} color={p.accent} />
+                </View>
+                <View style={styles.permText}>
+                  <Text style={styles.permRowTitle}>{item.title}</Text>
+                  <Text style={styles.permRowBody}>{item.body}</Text>
+                </View>
+                <Switch
+                  accessibilityLabel={item.title}
+                  value={granted}
+                  disabled={grant.isPending || revoke.isPending}
+                  onValueChange={() => togglePermission(item.type, granted)}
+                  trackColor={{ false: p.border, true: p.accent }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            );
+          })}
+        </View>
+        {consents.isError ? <Text style={styles.error}>Could not load your permissions.</Text> : null}
+      </BottomSheet>
+
+      {/* Danger Zone sheet */}
+      <BottomSheet visible={activeSheet === 'danger'} onClose={() => setActiveSheet(null)}>
         <Text style={styles.dangerTitle}>Danger zone</Text>
         <Text style={styles.dangerBody}>
           Deactivating hides your account and health data from the app. Nothing is deleted, and you can recover it anytime by
@@ -231,7 +354,8 @@ export function ProfilePanel({ onSignOut }: { onSignOut: () => void }) {
           <Text style={styles.dangerBtnText}>{deactivate.isPending ? 'Deactivating...' : 'Deactivate account'}</Text>
         </Pressable>
         {deactivate.isError ? <Text style={styles.error}>Could not deactivate the account. Try again.</Text> : null}
-      </View>
+      </BottomSheet>
+
       <ConfirmDialog
         visible={dialog !== null}
         title={dialogCopy?.title ?? ''}
@@ -246,124 +370,126 @@ export function ProfilePanel({ onSignOut }: { onSignOut: () => void }) {
   );
 }
 
+function ProfileMenuButton({
+  p,
+  styles,
+  icon,
+  title,
+  subtitle,
+  badge,
+  danger = false,
+  onPress,
+}: {
+  p: Palette;
+  styles: ReturnType<typeof makeStyles>;
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  const iconColor = danger ? p.red : p.accent;
+  const iconBg = danger ? 'rgba(220, 38, 38, 0.12)' : p.accentSoft;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.menuBtn, danger && styles.menuBtnDanger, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.menuIconWrap, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={22} color={iconColor} />
+      </View>
+      <View style={styles.menuText}>
+        <Text style={[styles.menuTitle, danger && { color: p.red }]}>{title}</Text>
+        <Text style={styles.menuSub} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+      {badge ? (
+        <View style={[styles.menuBadge, { backgroundColor: p.accentSoft }]}>
+          <Text style={[styles.menuBadgeText, { color: p.accent }]}>{badge}</Text>
+        </View>
+      ) : null}
+      <Ionicons name="chevron-forward" size={18} color={danger ? p.red : p.muted} />
+    </Pressable>
+  );
+}
+
 function makeStyles(p: Palette) {
   return StyleSheet.create({
-    scroll: { flex: 1, backgroundColor: p.surface },
-    container: { paddingHorizontal: 18, gap: 16 },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    scroll: { flex: 1, backgroundColor: p.bg },
+    container: { paddingHorizontal: Gap.edge, gap: Gap.group },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     headerText: { flex: 1, gap: 4 },
-    title: { fontSize: 28, fontWeight: '800', color: p.textStrong },
-    subtitle: { fontSize: 13, color: p.accent },
-    bell: {
+    groupBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      height: 44,
+      paddingHorizontal: 14,
+      borderRadius: 22,
+      backgroundColor: p.card,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    title: { ...Type.display, color: p.textStrong },
+    subtitle: { ...Type.body, color: p.muted },
+    menuList: { gap: 12 },
+    menuBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      minHeight: 80,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      borderRadius: 22,
+      backgroundColor: p.card,
+      borderWidth: 1,
+      borderColor: p.border,
+    },
+    menuBtnDanger: {
+      borderColor: 'rgba(220, 38, 38, 0.28)',
+    },
+    menuIconWrap: {
       width: 46,
       height: 46,
-      borderRadius: 23,
-      backgroundColor: p.card,
-      borderWidth: 1,
-      borderColor: p.border,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    card: {
-      backgroundColor: p.card,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: p.border,
-      padding: 18,
-      gap: 16,
-    },
-    codeRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-    qrBox: {
-      padding: 12,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: p.border,
-      backgroundColor: '#FFFFFF',
-    },
+    menuText: { flex: 1, gap: 3 },
+    menuTitle: { fontSize: 16, fontWeight: '700', color: p.textStrong },
+    menuSub: { ...Type.small, color: p.muted },
+    menuBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    menuBadgeText: { fontSize: 12, fontWeight: '700' },
+    sheetTitle: { ...Type.title, color: p.textStrong },
+    detailsScroll: { maxHeight: 520 },
+    detailsScrollContent: { paddingBottom: 8 },
+    // The QR and the code: no frame around them. The QR keeps a thin frame because it is a picture.
+    codeSection: { gap: Gap.inner, marginTop: 4 },
+    codeRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+    qrBox: { padding: 12, borderRadius: 16, borderWidth: Rule, borderColor: p.border, backgroundColor: '#FFFFFF' },
     codeSide: { flex: 1, gap: 10 },
-    codeLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    codeLabel: { fontSize: 13, color: p.accent },
-    code: { fontSize: 24, fontWeight: '800', color: p.textStrong, letterSpacing: 0.5 },
-    outlineBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      height: 40,
-      borderRadius: 20,
-      borderWidth: 1.5,
-      borderColor: p.accent,
-    },
-    outlineBtnText: { fontSize: 14, fontWeight: '600', color: p.accent },
-    solidBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: p.accent,
-    },
-    solidBtnText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
-    logout: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: p.redSoft,
-    },
-    logoutText: { fontSize: 15, fontWeight: '700', color: p.red },
-    permHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-    lockBubble: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-      backgroundColor: p.accentSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    permHeaderText: { flex: 1, gap: 4 },
-    permTitle: { fontSize: 18, fontWeight: '800', color: p.textStrong },
-    permSubtitle: { fontSize: 12.5, lineHeight: 17, color: p.muted },
-    permRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 14,
-      borderRadius: 18,
-      backgroundColor: p.surface,
-    },
-    permIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: p.card,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    codeLabel: { ...Type.small, color: p.muted },
+    code: { ...Type.title, color: p.textStrong },
+    outlineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: p.accent },
+    outlineBtnText: { ...Type.label, color: p.accent },
+    solidBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, backgroundColor: p.accent },
+    solidBtnText: { ...Type.label, color: p.onAccent },
+    sectionLine: { ...Type.small, color: p.muted },
+    permList: { marginTop: Gap.inner, borderTopWidth: Rule, borderTopColor: p.border },
+    permRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, borderBottomWidth: Rule, borderBottomColor: p.border },
+    permIcon: { width: 28, alignItems: 'center' },
     permText: { flex: 1, gap: 2 },
-    permRowTitle: { fontSize: 14.5, fontWeight: '700', color: p.textStrong },
-    permRowBody: { fontSize: 12.5, lineHeight: 17, color: p.muted },
-    error: { fontSize: 13, color: p.red },
-    dangerCard: {
-      backgroundColor: p.card,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: p.red,
-      padding: 18,
-      gap: 12,
-    },
-    dangerTitle: { fontSize: 18, fontWeight: '800', color: p.red },
-    dangerBody: { fontSize: 12.5, lineHeight: 17, color: p.muted },
-    dangerBtn: {
-      height: 46,
-      borderRadius: 23,
-      backgroundColor: p.red,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    dangerBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+    permRowTitle: { ...Type.bodyStrong, color: p.textStrong },
+    permRowBody: { ...Type.small, color: p.muted },
+    // Log out: an outline in the danger colour, not a pink slab.
+    logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 28, borderWidth: 1, borderColor: p.red },
+    logoutText: { ...Type.bodyStrong, color: p.red },
+    error: { ...Type.small, color: p.red },
+    dangerTitle: { ...Type.title, color: p.red },
+    dangerBody: { ...Type.small, color: p.muted },
+    dangerBtn: { height: 48, borderRadius: 24, backgroundColor: p.red, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+    dangerBtnText: { ...Type.bodyStrong, color: '#FFFFFF' },
   });
 }
