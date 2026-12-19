@@ -9,10 +9,8 @@ export interface ReportTypeOption {
   icon: keyof typeof Ionicons.glyphMap;
 }
 
-// What the person can say they are uploading. Each one is stored in its own folder on the server.
+// What the person can say they are uploading. Only lab reports are offered in the app for now; the other kinds
+// (prescription, scan, other) are kept out of the UI until they are opened up again.
 export const REPORT_TYPE_OPTIONS: ReportTypeOption[] = [
   { value: 'blood_report', label: 'Lab report', hint: 'Lab results. Read, explained and added to your score.', icon: 'water-outline' },
-  { value: 'prescription', label: 'Prescription', hint: 'A doctor’s note with medicines. Written out in plain words.', icon: 'medkit-outline' },
-  { value: 'scan', label: 'Scan or imaging', hint: 'X-ray, MRI, CT or ultrasound report.', icon: 'scan-outline' },
-  { value: 'other', label: 'Other', hint: 'Any other health document. You can name it.', icon: 'document-text-outline' },
 ];

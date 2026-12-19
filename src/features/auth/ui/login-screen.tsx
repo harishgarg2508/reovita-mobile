@@ -1,4 +1,5 @@
 import { USE_NATIVE_DRIVER } from '@shared/lib';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -48,6 +49,8 @@ const TEXT_MUTED = '#60646C';
  * - Staggered cascade entrance and tactile spring press animations
  */
 export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRecover }: LoginScreenProps) {
+  // A deactivated account: the same button becomes Recover my account.
+  const recovering = !!showRecover && !!onRecover;
   const insets = useSafeAreaInsets();
 
   // Entrance animations
@@ -218,16 +221,24 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
           ]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Sign in with Google"
+            accessibilityLabel={recovering ? 'Recover my account' : 'Sign in with Google'}
             disabled={pending}
             onPressIn={onPressIn}
             onPressOut={onPressOut}
-            onPress={onSignIn}
+            onPress={recovering ? onRecover : onSignIn}
             style={styles.googlePillButton}>
             {pending ? (
               <View style={styles.loadingRow}>
                 <ActivityIndicator size="small" color={ROYAL_PURPLE} />
                 <Text style={styles.loadingText}>Signing in...</Text>
+              </View>
+            ) : recovering ? (
+              <View style={styles.buttonInnerRow}>
+                <View style={styles.googleIconBox}>
+                  <Ionicons name="refresh-circle-outline" size={28} color={ROYAL_PURPLE} />
+                </View>
+                <View style={styles.verticalBar} />
+                <Text style={styles.buttonLabel}>Recover my account</Text>
               </View>
             ) : (
               <View style={styles.buttonInnerRow}>
@@ -246,13 +257,8 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
           </Pressable>
 
           {/* Error Message Feedback */}
-          {errorMessage ? (
+          {errorMessage && !recovering ? (
             <Text style={styles.errorText}>{errorMessage}</Text>
-          ) : null}
-          {showRecover && onRecover ? (
-            <Pressable accessibilityRole="button" onPress={onRecover} disabled={pending} style={{ marginTop: 12, alignSelf: 'center', padding: 8 }}>
-              <Text style={{ color: '#1F6F3F', fontWeight: '700', fontSize: 15 }}>Recover my account</Text>
-            </Pressable>
           ) : null}
         </Animated.View>
       </View>

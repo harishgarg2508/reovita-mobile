@@ -66,6 +66,7 @@ export function PlanListScreen({ feature }: { feature?: string }) {
               accessibilityLabel={`${card.label} plan. ${copy.tagline}`}
               accessibilityState={{ disabled: locked }}
               disabled={locked}
+              onPress={() => router.push(`/(app)/settings/subscription/${card.key}` as Href)}
               style={[
                 styles.card,
                 { backgroundColor: p.card, borderColor: isCurrent ? p.accent : p.border, borderWidth: isCurrent ? 1.5 : 1, opacity: locked ? 0.55 : 1 },
