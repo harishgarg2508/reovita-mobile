@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { isApiError, queryKeys } from '@shared/api';
-import { requestDietaryAlternative } from '@entities/dietary-chart';
+import { fetchDietaryAlternative, requestDietaryAlternative, type DietaryChartResponse } from '@entities/dietary-chart';
 import { useJobStatus } from '@entities/job';
 
 // Asks for another option for one meal of a chart and follows the job that makes it. When it is done the charts are read again.
@@ -29,9 +29,27 @@ export function useDietaryAlternative(chartId: string) {
         : null;
   const working = !failure && !done && (start.isPending || !!jobId);
 
+  // When the option is ready, only that meal is read and put into the chart already on screen. The rest of the chart is not read again.
   useEffect(() => {
-    if (done) void queryClient.invalidateQueries({ queryKey: queryKeys.dietaryChart.root });
-  }, [done, queryClient]);
+    if (!done || !activeSlot) return;
+    fetchDietaryAlternative(chartId, activeSlot)
+      .then((view) => {
+        const merge = (old: DietaryChartResponse | undefined) =>
+          old && old.id === chartId
+            ? {
+                ...old,
+                chart: {
+                  ...old.chart,
+                  alternatives: { ...(old.chart.alternatives ?? {}), ...(view.option ? { [activeSlot]: view.option } : {}) },
+                  alternatives_used: view.alternatives_used,
+                },
+              }
+            : old;
+        queryClient.setQueryData<DietaryChartResponse | undefined>(queryKeys.dietaryChart.latest(), merge);
+        queryClient.setQueryData<DietaryChartResponse | undefined>(queryKeys.dietaryChart.detail(chartId), merge);
+      })
+      .catch(() => void queryClient.invalidateQueries({ queryKey: queryKeys.dietaryChart.root }));
+  }, [done, activeSlot, chartId, queryClient]);
 
   return {
     working,

@@ -1,6 +1,6 @@
 import { api } from '@shared/api';
 
-import type { DietaryChartHistoryItem, DietaryChartResponse } from './dietary-chart.types';
+import type { DietaryChartData, DietaryChartHistoryItem, DietaryChartResponse } from './dietary-chart.types';
 
 // The newest chart the person has, or null when none has been made yet.
 export async function fetchDietaryChart(): Promise<DietaryChartResponse | null> {
@@ -38,6 +38,18 @@ export interface DietaryChartRequest {
 
 export async function requestDietaryChart(input: DietaryChartRequest): Promise<{ job_id: string }> {
   const { data } = await api.post<{ job_id: string }>('/v1/dietary-chart', input);
+  return data;
+}
+
+// One meal's option of a chart, with its earlier options. Only that meal is read, not the whole chart.
+export interface DietaryAlternativeView {
+  slot: string;
+  option: NonNullable<DietaryChartData['alternatives']>[string] | null;
+  alternatives_used: number;
+}
+
+export async function fetchDietaryAlternative(chartId: string, slot: string): Promise<DietaryAlternativeView> {
+  const { data } = await api.get<DietaryAlternativeView>(`/v1/dietary-chart/${chartId}/alternatives/${encodeURIComponent(slot)}`);
   return data;
 }
 
