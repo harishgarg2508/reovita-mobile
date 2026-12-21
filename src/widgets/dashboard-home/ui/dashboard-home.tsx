@@ -1,9 +1,9 @@
   import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
   import { useQueryClient } from '@tanstack/react-query';
   import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-  import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+  import { useCallback, useEffect, useId, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
   import { queryKeys } from '@shared/api';
@@ -16,7 +16,7 @@ import { QUICK_ACCESS_LIMIT, QuickAccessPicker, quickAccessItem, useQuickAccess,
 import { SOCIAL_HOME } from '@features/social';
 import { useMyHandle, useSocialUnread } from '@entities/social';
   import { PullIndicator, usePullToRefresh } from '@shared/ui/pull-to-refresh';
-  import { SCORE_ZONES } from '@entities/score';
+  import { SCORE_ZONES, useConditionGroups, type ConditionAwareness, type IndicatorLevel } from '@entities/score';
   import { useNotificationStream, useUnreadCount } from '@entities/notification';
   import { USE_NATIVE_DRIVER } from '@shared/lib';
   import { useIsOffline } from '@shared/lib/network-status';
@@ -183,13 +183,6 @@ import { StackIn } from '@shared/ui/stack-in';
     );
   }
 
-  // The three range bar segments shown in the Health Score hero card.
-  const RANGE_SEGMENTS = [
-    { key: 'critical', color: '#D6384B' },
-    { key: 'watch', color: '#DDA026' },
-    { key: 'normal', color: '#28964B' },
-  ] as const;
-
   // Pulses the critical banner's icon, so the warning is noticed.
   function PulseDot({ color }: { color: string }) {
     const [pulse] = useState(() => new Animated.Value(1));
@@ -211,6 +204,153 @@ import { StackIn } from '@shared/ui/stack-in';
   }
 
   const BRAND_GREEN = "#1F6F3F";
+  const GLASS_CANVAS_LIGHT = '#16382E';
+  const GLASS_CANVAS_DARK = '#091411';
+
+  function GlassCard({
+    scheme,
+    children,
+    style,
+  }: {
+    scheme: 'light' | 'dark';
+    children: React.ReactNode;
+    style?: object;
+    intensity?: number;
+  }) {
+    const gradId = useId();
+    const border = scheme === 'dark' ? 'rgba(111, 208, 140, 0.20)' : 'rgba(167, 243, 208, 0.26)';
+    const c1 = scheme === 'dark' ? '#1E3C32' : '#356D59';
+    const c2 = scheme === 'dark' ? '#132821' : '#234C3E';
+    const c3 = scheme === 'dark' ? '#0C1A15' : '#19392F';
+    return (
+      <View
+        style={[
+          glassStyles.card,
+          { backgroundColor: c2, borderColor: border },
+          style,
+        ]}>
+        <Svg
+          pointerEvents="none"
+          width="100%"
+          height="100%"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={c1} stopOpacity="1" />
+              <Stop offset="0.52" stopColor={c2} stopOpacity="1" />
+              <Stop offset="1" stopColor={c3} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
+        </Svg>
+        <View pointerEvents="none" style={[glassStyles.sheen, { backgroundColor: scheme === 'dark' ? 'rgba(167, 243, 208, 0.14)' : 'rgba(255, 255, 255, 0.22)' }]} />
+        {children}
+      </View>
+    );
+  }
+
+  function HeroGauge({
+    score,
+    zoneWord,
+    zoneColor,
+    scheme,
+  }: {
+    score: number | null;
+    zoneWord: string;
+    zoneColor: string;
+    scheme: 'light' | 'dark';
+  }) {
+    // The dial fills the screen width less the card's side padding, so it follows the phone's size.
+    const { width: screenWidth } = useWindowDimensions();
+    const gaugeW = Math.min(Math.max(screenWidth - 24, 280), 520);
+    const pct = score !== null ? Math.min(100, Math.max(0, score)) : 0;
+    const cx = 166;
+    const cy = 158;
+    const r = 148;
+    const polar = (deg: number, radius = r) => {
+      const rad = (deg * Math.PI) / 180;
+      return { x: cx + radius * Math.cos(rad), y: cy - radius * Math.sin(rad) * 0.8 };
+    };
+    const startPt = polar(180);
+    const endPt = polar(0);
+    const trackD = `M ${startPt.x} ${startPt.y} A ${r} ${r * 0.8} 0 0 1 ${endPt.x} ${endPt.y}`;
+    const activeAngle = 180 - (pct / 100) * 180;
+    const activePt = polar(activeAngle);
+    const activeD = `M ${startPt.x} ${startPt.y} A ${r} ${r * 0.8} 0 0 1 ${activePt.x} ${activePt.y}`;
+    const needleTip = polar(activeAngle, r - 24);
+    const trackColor = scheme === 'dark' ? '#2A3532' : '#DDE4E0';
+    const tickColor = scheme === 'dark' ? '#33433F' : '#C9DCD2';
+    const inkColor = scheme === 'dark' ? '#F3F7F5' : '#191C24';
+    const mutedColor = scheme === 'dark' ? '#93A8A0' : '#596170';
+    const arcColor = score === null ? trackColor : zoneColor;
+    const dialFont = Platform.select({
+      ios: 'System',
+      android: 'sans-serif',
+      default: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    });
+    const dialTicks = Array.from({ length: 21 }, (_, i) => {
+      const deg = 180 - (i / 20) * 180;
+      const major = i % 5 === 0;
+      const outer = polar(deg, r - 10);
+      const inner = polar(deg, r - (major ? 20 : 16));
+      return { key: i, x1: outer.x, y1: outer.y, x2: inner.x, y2: inner.y, major };
+    });
+
+    return (
+      <View style={designStyles.gaugeWrap}>
+        <Svg width={gaugeW} height={(gaugeW * 162) / 352} viewBox="-10 10 352 162">
+          <Defs>
+            <LinearGradient id="heroGaugeGrad" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={arcColor} stopOpacity="0.16" />
+              <Stop offset="0.55" stopColor={arcColor} stopOpacity="0.65" />
+              <Stop offset="1" stopColor={arcColor} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          {dialTicks.map((t) => (
+            <Line
+              key={t.key}
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              stroke={tickColor}
+              strokeWidth={t.major ? 2 : 1.35}
+              strokeLinecap="round"
+            />
+          ))}
+          <Path d={trackD} stroke={trackColor} strokeWidth={1.75} strokeLinecap="round" fill="none" />
+          {[0, 25, 50, 75, 100].map((value) => {
+            const p = polar(180 - (value / 100) * 180, r + 14);
+            return (
+              <SvgText key={value} x={p.x} y={p.y + 4} textAnchor="middle" fontFamily={dialFont} fontSize="11" fontWeight="600" fill={mutedColor}>
+                {value}
+              </SvgText>
+            );
+          })}
+          {score !== null && pct > 0 ? (
+            <Path d={activeD} stroke="url(#heroGaugeGrad)" strokeWidth={3.5} strokeLinecap="round" fill="none" />
+          ) : null}
+          {score !== null ? (
+            <>
+              <Circle cx={activePt.x} cy={activePt.y} r={9} fill={arcColor} opacity={0.16} />
+              <Circle cx={activePt.x} cy={activePt.y} r={5} fill={inkColor} stroke="#FFFFFF" strokeWidth={2} />
+              <Line
+                x1={cx}
+                y1={cy}
+                x2={needleTip.x}
+                y2={needleTip.y}
+                stroke={inkColor}
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+              <Circle cx={cx} cy={cy} r={6} fill={inkColor} />
+            </>
+          ) : null}
+        </Svg>
+      </View>
+    );
+  }
 
   // The three part cards. Each opens the step that adds its information (reports open the upload screen).
   const PART_CARDS: { key: 'lifestyle' | 'conditions' | 'reports'; label: string; icon: keyof typeof Ionicons.glyphMap; route: '/onboarding/step-3' | '/onboarding/step-2' | '/(app)/reports/upload' }[] = [
@@ -226,25 +366,118 @@ import { StackIn } from '@shared/ui/stack-in';
     return 'Critical';
   }
 
-  function partStatusColor(score: number | null, p: Palette): string {
-    if (score === null) return p.purple;
-    if (score >= 70) return '#1F7A3E';
-    if (score >= 40) return '#B26A00';
-    return p.red;
+  function partStatusColor(score: number | null, _p: Palette): string {
+    if (score === null) return '#CBD5E1';
+    if (score >= 70) return '#86EFAC';
+    if (score >= 40) return '#FDE047';
+    return '#FCA5A5';
   }
 
-  // The headline follows the score band: 70 and above is good, 40 to 69 needs some care, below 40 needs attention.
-  function heroTitle(score: number | null): string {
+  // Word and colour for each server level. Used by the hero when the server has sent a level.
+  const LEVEL_ZONE: Record<IndicatorLevel, { word: string; color: string }> = {
+    healthy: { word: 'Normal', color: '#2E9E5B' },
+    recorded: { word: 'Recorded', color: '#2E9E5B' },
+    watch: { word: 'Watch', color: '#E0A526' },
+    critical: { word: 'Critical', color: '#D6334A' },
+  };
+
+  // The headline follows the same band as the dial's label (SCORE_ZONES), so the two never disagree.
+  function heroZoneWord(score: number): string {
+    return SCORE_ZONES.find((z) => score <= z.to)?.word ?? 'Critical';
+  }
+
+  // The conditions indicator overrides the headline, so a user with recorded or critical conditions never sees "Good Health".
+  function conditionOverride(level: IndicatorLevel | null): { title: string; sub: string } | null {
+    if (level === 'recorded') return { title: 'Conditions Recorded', sub: 'Some conditions on your record are not yet scored.' };
+    if (level === 'watch') return { title: 'Keep Improving', sub: 'Some conditions on your record need attention.' };
+    if (level === 'critical') return { title: 'Needs Attention', sub: 'Some conditions on your record need timely review.' };
+    return null;
+  }
+
+  function heroTitle(score: number | null, level: IndicatorLevel | null): string {
+    const override = conditionOverride(level);
+    if (override) return override.title;
     if (score === null) return "Let's get started";
-    if (score >= 70) return 'Good Health!';
-    if (score >= 40) return 'Keep Improving';
+    const word = heroZoneWord(score);
+    if (word === 'Normal') return 'Good Health!';
+    if (word === 'Watch') return 'Keep Improving';
     return 'Needs Attention';
   }
 
-  function heroSubtitle(score: number): string {
-    if (score >= 70) return "Keep going, you're on the right track.";
-    if (score >= 40) return 'A few steps will lift your score.';
+  function heroSubtitle(score: number, level: IndicatorLevel | null): string {
+    const override = conditionOverride(level);
+    if (override) return override.sub;
+    const word = heroZoneWord(score);
+    if (word === 'Normal') return "Keep going, you're on the right track.";
+    if (word === 'Watch') return 'A few steps will lift your score.';
     return 'Review your lifestyle and reports with your doctor.';
+  }
+
+  // Conditions on the record, grouped by the body area they relate to. For awareness only: not a diagnosis, not advice.
+  const CATEGORY_LABEL: Record<string, string> = {
+    cardiovascular: 'Heart and blood vessels',
+    inflammatory: 'Immune and inflammation',
+    renal: 'Kidneys',
+    metabolic: 'Blood sugar and metabolism',
+    thyroid: 'Thyroid',
+    blood: 'Blood',
+    congenital: 'Present from birth',
+    congenital_or_genetic: 'Inherited or present from birth',
+    endocrine_metabolic: 'Hormones and metabolism',
+    eye: 'Eyes',
+    family_history: 'Family history',
+    gastroenterology: 'Digestive system',
+    genetic: 'Inherited conditions',
+    hematological: 'Blood',
+    hepatology: 'Liver',
+    mental_health: 'Mood and mental health',
+    musculoskeletal: 'Bones and joints',
+    neurological: 'Brain and nerves',
+    neuromuscular: 'Muscles and nerves',
+    oncology: 'Cancers',
+    ophthalmology: 'Eyes',
+    other: 'Other conditions',
+    reproductive: 'Pregnancy and reproduction',
+    respiratory: 'Lungs and breathing',
+    sensory: 'Hearing and vision',
+    not_grouped: 'Other conditions',
+  };
+
+  const LEVEL_LABEL: Record<string, string> = {
+    healthy: 'Healthy',
+    recorded: 'Recorded',
+    watch: 'Watch',
+    critical: 'Critical',
+  };
+  const LEVEL_COLOR: Record<string, string> = {
+    healthy: '#2E9E5B',
+    recorded: '#94A3B8',
+    watch: '#E8A33D',
+    critical: '#E34255',
+  };
+
+  // Awareness card. Levels and groups come from the server. The card shows no amounts or counts.
+  function ConditionGroupsCard({ scheme, awareness }: { scheme: 'light' | 'dark'; awareness: ConditionAwareness }) {
+    const keys = Object.keys(awareness.groups);
+    if (keys.length === 0) return null;
+    const light = scheme === 'light';
+    const ink = light ? '#191C24' : '#F5FAF7';
+    const muted = light ? '#596170' : 'rgba(245, 250, 247, 0.72)';
+    const levelFor = (key: string) => awareness.indicators?.categories.find((c) => c.category === key)?.level ?? 'recorded';
+    return (
+      <View style={[designStyles.metricsSection, { backgroundColor: light ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)', borderColor: light ? '#E3EAE6' : 'rgba(255, 255, 255, 0.14)', borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }]}>
+        <Text style={[designStyles.glassSectionHeading, { color: ink, fontSize: 16 }]}>Conditions on your record</Text>
+        <Text style={{ color: muted, fontSize: 12.5, lineHeight: 17 }}>Grouped by the body area they relate to. This is to keep you aware. It is not a diagnosis or advice.</Text>
+        {keys.map((key) => (
+          <View key={key} style={{ gap: 4 }}>
+            <Text style={{ color: ink, fontSize: 13.5, fontWeight: '700' }}>{CATEGORY_LABEL[key] ?? key}: {LEVEL_LABEL[levelFor(key)] ?? levelFor(key)}</Text>
+            {awareness.groups[key].map((item) => (
+              <Text key={item.name} style={{ color: muted, fontSize: 13 }}>• {item.name}</Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    );
   }
 
   // Dashboard: header, the most urgent card first, then the health score, briefing and reports.
@@ -258,6 +491,8 @@ import { StackIn } from '@shared/ui/stack-in';
     const lockedFor = (feature: string) => plan.isSuccess && !plan.hasFeature(feature);
     const insets = useSafeAreaInsets();
     const offline = useIsOffline();
+    const conditionAwareness = useConditionGroups();
+    const overallLevel = conditionAwareness.data?.indicators?.overall ?? null;
     const home = useHome();
     const queryClient = useQueryClient();
     const profiles = useAccountProfiles();
@@ -344,206 +579,213 @@ import { StackIn } from '@shared/ui/stack-in';
     // A score exists, but no lab report has added its part yet.
     const partialScore = !!data?.health_score && data?.health_score_parts?.reports == null;
 
+    const canvasBg = scheme === 'dark' ? GLASS_CANVAS_DARK : GLASS_CANVAS_LIGHT;
+    const heroBg = scheme === 'dark' ? '#161B1A' : '#FFFFFF';
+    const heroBorder = scheme === 'dark' ? '#242D2A' : '#E2EBE5';
+    const heroInk = scheme === 'dark' ? '#F3F7F5' : '#191C24';
+    const heroMuted = scheme === 'dark' ? '#93A8A0' : '#596170';
+    const heroBtnBg = scheme === 'dark' ? '#1F2725' : '#FFFFFF';
+    const heroBtnBorder = scheme === 'dark' ? '#2D3835' : '#E2EBE5';
+
     return (
       <ScrollView
         ref={scrollRef}
         {...pullRefresh.listProps}
         {...pullRefresh.touch}
         refreshControl={Platform.OS === 'web' || offline ? undefined : <RefreshControl refreshing={nativeRefreshing} onRefresh={refreshFromPhone} />}
+        style={{ flex: 1, backgroundColor: canvasBg }}
         contentContainerStyle={[
           styles.container,
-          // Offline, the banner above already sits below the status bar, so the header starts right under it.
-          { backgroundColor: p.bg, paddingTop: offline ? 0 : Math.max(insets.top, 20) + 8, paddingBottom: Math.max(insets.bottom, 16) + 84 },
+          { backgroundColor: canvasBg, paddingBottom: Math.max(insets.bottom, 16) + 92 },
         ]}>
         <PullIndicator pull={pullRefresh.pull} busy={pullRefresh.busy} />
         {banner}
-        <View style={styles.header}>
-          {greeting}
-          <View style={styles.headerActions}>
-            {/* The calendar and notifications belong to the account's own data; a family view does not show them. */}
-            {familyView ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Calendar"
-                onPress={() => router.push('/(app)/calendar')}
-                style={[styles.bellBtn, { backgroundColor: p.card, borderColor: p.border }]}>
-                <Ionicons name="calendar-outline" size={20} color={p.text} />
-              </Pressable>
-            )}
-            {familyView ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Notifications"
-                onPress={() => router.push('/(app)/notifications')}
-                style={[styles.bellBtn, { backgroundColor: p.card, borderColor: p.border }]}>
-                <Ionicons name="notifications-outline" size={20} color={p.text} />
-                {unread > 0 ? <View style={styles.unreadDot} /> : null}
-              </Pressable>
-            )}
-          </View>
-        </View>
 
-        {data?.critical_banner ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              data?.critical_report_id
-                ? router.push({ pathname: '/(app)/reports/interpretation/[id]', params: { id: data.critical_report_id } })
-                : router.push('/(app)/notifications')
-            }
-            style={[styles.alert, { backgroundColor: p.redSoft, borderColor: p.redBorder }]}>
-            <PulseDot color={p.red} />
-            <View style={styles.flex}>
-              <Text style={[styles.alertTitle, { color: p.red }]}>Contact your doctor now!</Text>
-              <Text style={[styles.alertText, { color: p.muted }]}>Critical findings in your report.</Text>
+        {/* Top curved white/elevated hero card (Figma Mint redesign + glassmorphic reference) */}
+        <View
+          style={[
+            designStyles.heroSurface,
+            {
+              backgroundColor: heroBg,
+              borderColor: heroBorder,
+              paddingTop: offline ? 12 : Math.max(insets.top, 20) + 8,
+            },
+          ]}>
+          <View style={styles.header}>
+            {greeting}
+            <View style={styles.headerActions}>
+              {familyView ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Calendar"
+                  onPress={() => router.push('/(app)/calendar')}
+                  style={[styles.bellBtn, { backgroundColor: heroBtnBg, borderColor: heroBtnBorder }]}>
+                  <Ionicons name="calendar-outline" size={19} color={heroInk} />
+                </Pressable>
+              )}
+              {familyView ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications"
+                  onPress={() => router.push('/(app)/notifications')}
+                  style={[styles.bellBtn, { backgroundColor: heroBtnBg, borderColor: heroBtnBorder }]}>
+                  <Ionicons name="notifications-outline" size={19} color={heroInk} />
+                  {unread > 0 ? <View style={styles.unreadDot} /> : null}
+                </Pressable>
+              )}
             </View>
-            <Ionicons name="chevron-forward" size={20} color={p.red} />
-          </Pressable>
-        ) : null}
+          </View>
 
-        {!familyView && data && data.percent < 60 ? (
+          {data?.critical_banner ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push(nextStep ? stepHref(STEP_OF[nextStep]) : '/(app)/reports/upload')}
-              style={[styles.profile, { backgroundColor: p.card, borderColor: p.border }]}>
-              <View style={styles.rowTop}>
-                <Text style={[styles.cardTitle, styles.flex, { color: p.text }]}>Complete your profile</Text>
-                <Ionicons name="chevron-forward" size={20} color={p.purple} />
+              onPress={() =>
+                data?.critical_report_id
+                  ? router.push({ pathname: '/(app)/reports/interpretation/[id]', params: { id: data.critical_report_id } })
+                  : router.push('/(app)/notifications')
+              }
+              style={[styles.alert, { backgroundColor: p.redSoft, borderColor: p.redBorder }]}>
+              <PulseDot color={p.red} />
+              <View style={styles.flex}>
+                <Text style={[styles.alertTitle, { color: p.red }]}>Contact your doctor now!</Text>
+                <Text style={[styles.alertText, { color: p.muted }]}>Critical findings in your report.</Text>
               </View>
-              <ProgressBar percent={data.percent} />
-              <Text style={[styles.cardText, { color: p.muted }]}>{data.percent}% complete</Text>
+              <Ionicons name="chevron-forward" size={20} color={p.red} />
             </Pressable>
           ) : null}
 
-          {familyView ? <FamilyHealthSummary displayName={familyName} /> : (
-          <>
-          {/* Hero: the health score, 3-segment range bar, and link to history. */}
-          <View
-            style={[
-              styles.hero,
-              {
-                backgroundColor: scheme === 'dark' ? p.card : '#EEF8F2',
-                borderColor: p.border,
-              },
-            ]}>
-            <View style={[designStyles.cardRule, { backgroundColor: p.border }]} />
-            <View style={styles.heroTop}>
-              <View style={designStyles.labelRow}>
-                <Text style={[designStyles.heroKicker, { color: p.muted }]}>HEALTH SCORE</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="How is the score calculated" onPress={() => setScoreInfoOpen(true)} hitSlop={8}>
-                  <Ionicons name="information-circle-outline" size={16} color={p.muted} />
+          {!familyView && data && data.percent < 60 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(nextStep ? stepHref(STEP_OF[nextStep]) : '/(app)/reports/upload')}
+              style={[styles.profile, { backgroundColor: scheme === 'dark' ? '#1D2523' : '#F4F9F6', borderColor: heroBtnBorder }]}>
+              <View style={styles.rowTop}>
+                <Text style={[styles.cardTitle, styles.flex, { color: heroInk }]}>Complete your profile</Text>
+                <Ionicons name="chevron-forward" size={20} color={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN} />
+              </View>
+              <ProgressBar percent={data.percent} />
+              <Text style={[styles.cardText, { color: heroMuted }]}>{data.percent}% complete</Text>
+            </Pressable>
+          ) : null}
+
+          {familyView ? (
+            <FamilyHealthSummary displayName={familyName} />
+          ) : (
+            <View style={designStyles.heroInner}>
+              <View style={styles.heroTop}>
+                <View style={designStyles.labelRow}>
+                  <Text style={[designStyles.heroKicker, { color: heroMuted }]}>HEALTH SCORE</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="How is the score calculated" onPress={() => setScoreInfoOpen(true)} hitSlop={8}>
+                    <Ionicons name="information-circle-outline" size={15} color={heroMuted} />
+                  </Pressable>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Score history" onPress={() => router.push('/(app)/health-score')} hitSlop={8} style={styles.historyLink}>
+                  <Text style={[Type.label, { color: scheme === 'dark' ? '#6FD08C' : '#226B4B' }]}>History</Text>
+                  <Ionicons name="arrow-forward" size={14} color={scheme === 'dark' ? '#6FD08C' : '#226B4B'} />
                 </Pressable>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Score history" onPress={() => router.push('/(app)/health-score')} hitSlop={8} style={styles.historyLink}>
-                <Text style={[Type.label, { color: scheme === 'dark' ? '#6FD08C' : BRAND_GREEN }]}>History</Text>
-                <Ionicons name="arrow-forward" size={14} color={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN} />
-              </Pressable>
-            </View>
-            {(() => {
-              const heroScore = data?.health_score ? Number(data.health_score) : null;
-              const zone = heroScore === null ? null : SCORE_ZONES.find((z) => heroScore <= z.to) ?? null;
-              const pointerPct = heroScore !== null ? Math.min(94, Math.max(6, heroScore)) : null;
-              return (
-                <View style={designStyles.heroLeft}>
-                  <Text style={[designStyles.heroTitle, { color: p.text }]}>{partialScore ? 'Partial score' : heroTitle(heroScore)}</Text>
-                  <Text style={[designStyles.heroSub, { color: p.muted }]}>
-                    {partialScore
-                      ? 'Based on your lifestyle and conditions only. Add a lab report to complete it.'
-                      : heroScore !== null
-                        ? heroSubtitle(heroScore)
-                        : (data?.unlock_lines[0] ?? 'Add your details to see your score.')}
-                  </Text>
-
-                  <View style={designStyles.rangeWrap}>
-                    <View style={designStyles.pointerTrack}>
-                      {pointerPct !== null ? (
-                        <View style={[designStyles.pointerAnchor, { left: `${pointerPct}%` }]}>
-                          <Ionicons name="caret-down" size={13} color={p.text} />
-                        </View>
-                      ) : null}
-                    </View>
-                    <View style={designStyles.segmentRow}>
-                      {RANGE_SEGMENTS.map((seg) => (
-                        <View
-                          key={seg.key}
-                          style={[
-                            designStyles.segmentBar,
-                            { backgroundColor: seg.color, opacity: heroScore === null ? 0.35 : 1 },
-                          ]}
-                        />
-                      ))}
-                    </View>
-                  </View>
-
-                  <View style={designStyles.rangeFooter}>
-                    <Text style={[designStyles.heroKicker, { color: p.muted }]}>HEALTH RANGE</Text>
+              <Text style={[designStyles.heroReportTitle, { color: heroInk }]}>Health Score Report</Text>
+              {(() => {
+                const heroScore = data?.health_score ? Number(data.health_score) : null;
+                // The server's level for the total decides the word and colour, so the hero matches the score the server computed.
+                const serverTotal = conditionAwareness.data?.partLevels?.total ?? null;
+                const zone = serverTotal ? LEVEL_ZONE[serverTotal] : heroScore === null ? null : SCORE_ZONES.find((z) => heroScore <= z.to) ?? null;
+                const zoneColor = zone?.color ?? '#226B4B';
+                const override = conditionOverride(overallLevel);
+                const zoneWord = override ? override.title : zone?.word ?? 'Not scored';
+                return (
+                  <>
+                    <HeroGauge score={heroScore} zoneWord={zoneWord} zoneColor={zoneColor} scheme={scheme} />
                     {zone ? (
-                      <View style={[designStyles.pill, { backgroundColor: zone.color + '20' }]}>
-                        <View style={[designStyles.dot, { backgroundColor: zone.color }]} />
-                        <Text style={[Type.label, { color: zone.color }]}>{zone.word}</Text>
-                      </View>
-                    ) : (
-                      <View style={[designStyles.pill, { backgroundColor: p.track }]}>
-                        <Text style={[Type.label, { color: p.muted }]}>Not scored</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              );
-            })()}
-            <View style={[designStyles.cardRule, { backgroundColor: p.border }]} />
-          </View>
-
-          <View style={designStyles.overviewSection}>
-            <View style={designStyles.overviewRow}>
-            {PART_CARDS.map((part) => {
-              const score = data?.health_score_parts?.[part.key] ?? null;
-              const color = partStatusColor(score, p);
-              const iconColor = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
-              return (
-                <Pressable
-                  key={part.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${part.label}: ${partStatus(score)}`}
-                  onPress={() =>
-                    router.push(part.route === '/(app)/reports/upload' ? part.route : { pathname: part.route, params: { edit: 'true' } })
-                  }
-                  style={[designStyles.overviewCard, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
-                  <View style={designStyles.overviewTop}>
-                    <Ionicons name={part.icon} size={20} color={iconColor} />
-                    <Ionicons name="chevron-forward" size={14} color={p.muted} />
-                  </View>
-                  <Text style={[designStyles.overviewLabel, { color: p.text }]}>{part.label}</Text>
-                  <View style={designStyles.statusRow}>
-                    <View style={[designStyles.dot, { backgroundColor: color }]} />
-                    <Text style={[Type.small, { color }]}>{partStatus(score)}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+                      <Text style={[designStyles.heroSub, { color: zone.color, textAlign: 'center', fontWeight: '800', fontSize: 18, lineHeight: 24, marginTop: -6 }]}>
+                        {zone.word === 'Normal' ? 'On track' : zone.word === 'Watch' ? 'Watch' : 'Attention'}
+                      </Text>
+                    ) : null}
+                    <View style={designStyles.heroStatusBlock}>
+                      <Text style={[designStyles.heroTitle, { color: heroInk }]}>{partialScore ? 'Partial score' : heroTitle(heroScore, overallLevel)}</Text>
+                      <Text style={[designStyles.heroSub, { color: heroMuted }]}>
+                        {partialScore
+                          ? 'Based on your lifestyle and conditions only. Add a lab report to complete it.'
+                          : heroScore !== null
+                            ? heroSubtitle(heroScore, overallLevel)
+                            : (data?.unlock_lines[0] ?? 'Add your details to see your score.')}
+                      </Text>
+                    </View>
+                  </>
+                );
+              })()}
             </View>
-          </View>
-          </>
+          )}
+        </View>
+
+        {/* Atmospheric lower glassmorphic section */}
+        <View style={designStyles.lowerBody}>
+          <View pointerEvents="none" style={[glassStyles.orbTopRight, { backgroundColor: scheme === 'dark' ? 'rgba(111, 208, 140, 0.14)' : 'rgba(167, 243, 208, 0.18)' }]} />
+          <View pointerEvents="none" style={[glassStyles.orbBottomLeft, { backgroundColor: scheme === 'dark' ? 'rgba(45, 212, 191, 0.08)' : 'rgba(255, 255, 255, 0.10)' }]} />
+
+          {familyView ? null : (
+            <View style={designStyles.overviewSection}>
+              <Text style={designStyles.glassSectionHeading}>Health overview</Text>
+              <View style={designStyles.overviewRow}>
+                {PART_CARDS.map((part) => {
+                  const score = data?.health_score_parts?.[part.key] ?? null;
+                  // Every tile reads the server's level for its part, so the label matches the score the server computed.
+                  const serverLevel = conditionAwareness.data?.partLevels?.[part.key] ?? null;
+                  const statusLabel = serverLevel ? LEVEL_LABEL[serverLevel] : partStatus(score);
+                  const statusColor = serverLevel ? LEVEL_COLOR[serverLevel] : partStatusColor(score, p);
+                  return (
+                    <Pressable
+                      key={part.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${part.label}: ${statusLabel}`}
+                      onPress={() =>
+                        router.push(part.route === '/(app)/reports/upload' ? part.route : { pathname: part.route, params: { edit: 'true' } })
+                      }
+                      style={designStyles.overviewCardPressable}>
+                      <GlassCard scheme={scheme} style={designStyles.overviewCard}>
+                        <View style={designStyles.overviewTop}>
+                          <View style={designStyles.overviewIconPill}>
+                            <Ionicons name={part.icon} size={15} color="#E6F7EE" />
+                          </View>
+                          <Ionicons name="chevron-forward" size={14} color="rgba(245, 250, 247, 0.72)" />
+                        </View>
+                        <Text style={designStyles.overviewLabel} numberOfLines={1}>
+                          {part.label}
+                        </Text>
+                        <View style={designStyles.statusRow}>
+                          <View style={[designStyles.dot, { backgroundColor: statusColor }]} />
+                          <Text style={[Type.small, { color: statusColor }]} numberOfLines={1}>
+                            {statusLabel}
+                          </Text>
+                        </View>
+                      </GlassCard>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           )}
 
-        {familyView ? null : (
-          <>
-          <View style={styles.toolsList}>
-            <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} lockedFor={lockedFor} />
-          </View>
-          </>
-        )}
+          {familyView ? null : (
+            <View style={styles.toolsList}>
+              <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} lockedFor={lockedFor} />
+            </View>
+          )}
 
-        <DashboardFooter p={p} scheme={scheme} />
+          <DashboardFooter p={p} scheme={scheme} />
+        </View>
 
-        <Modal visible={scoreInfoOpen} animationType="fade" transparent onRequestClose={() => setScoreInfoOpen(false)}>
+        <Modal visible={scoreInfoOpen} animationType="slide" transparent onRequestClose={() => setScoreInfoOpen(false)}>
           <Pressable style={styles.infoBackdrop} onPress={() => setScoreInfoOpen(false)}>
-            <Pressable style={[styles.infoSheet, { backgroundColor: p.card, borderColor: p.border, maxHeight: '85%' }]} onPress={() => undefined}>
+            <Pressable style={[styles.infoSheet, { backgroundColor: p.card, maxHeight: '85%' }]} onPress={() => undefined}>
+              <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginBottom: 8 }} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setScoreInfoOpen(false)} hitSlop={10} style={{ position: 'absolute', top: 12, right: 16, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', zIndex: 1 }}>
+                <Ionicons name="close" size={22} color={p.muted} />
+              </Pressable>
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.infoBody}>
-              <Text style={[styles.cardTitle, { color: p.text }]}>How your score is calculated</Text>
+              <Text style={[styles.cardTitle, { color: p.text }]}>How your indicator is calculated</Text>
               <Text style={[styles.cardText, { color: p.muted }]}>
-                Your score is shown as an indicator, Normal, Watch or Critical, from the three parts below. A part only counts once you have
-                added its information. Until a lab report is added, the score is labelled Partial, because it covers only lifestyle and conditions.
+                Your indicator is worked out from the information you have added, using the app's settings. A part counts once you have added its information. Until a lab report is added, the indicator is labelled Partial, because it covers only lifestyle and conditions.
               </Text>
               <Text style={[styles.infoHead, { color: p.text }]}>Lifestyle</Text>
               <Text style={[styles.cardText, { color: p.muted }]}>
@@ -563,11 +805,11 @@ import { StackIn } from '@shared/ui/stack-in';
               </Text>
               <Text style={[styles.infoHead, { color: p.text }]}>Note</Text>
               <Text style={[styles.cardText, { color: p.muted }]}>
-                This weighting is provisional and is being reviewed by a clinician. It is not a diagnosis.
+                Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
               </Text>
               <Text style={[styles.infoHead, { color: p.text }]}>Total</Text>
               <Text style={[styles.cardText, { color: p.muted }]}>
-                The average of the parts you have, shown as one of these indicators:
+                The average of the parts you have, shown as one indicator:
               </Text>
               {/* The same three bands and colours as the dial and the history graph. */}
               <View style={styles.legend}>
@@ -575,16 +817,13 @@ import { StackIn } from '@shared/ui/stack-in';
                   <View key={zone.word} style={styles.legendRow}>
                     <View style={[styles.legendDot, { backgroundColor: zone.color }]} />
                     <Text style={[styles.cardText, { color: p.muted }]}>
-                      <Text style={{ color: zone.color, fontWeight: '800' }}>{zone.word}</Text>
-                      {zone.word === 'Normal' ? ': you are on track' : zone.word === 'Watch' ? ': worth some attention' : ': needs attention soon'}
+                      <Text style={{ color: zone.color, fontWeight: '800' }}>{zone.word === 'Normal' ? 'On track' : zone.word === 'Watch' ? 'Watch' : 'Attention'}</Text>
+                      {zone.word === 'Normal' ? ': steady' : zone.word === 'Watch' ? ': some below range' : ': well below range'}
                     </Text>
                   </View>
                 ))}
               </View>
               </ScrollView>
-              <Pressable accessibilityRole="button" onPress={() => setScoreInfoOpen(false)} style={styles.infoClose}>
-                <Text style={styles.infoCloseText}>Got it</Text>
-              </Pressable>
             </Pressable>
           </Pressable>
         </Modal>
@@ -605,10 +844,8 @@ function withReturn(route: string, returnTo: string) {
   return `${route}${separator}return=${encodeURIComponent(returnTo)}` as never;
 }
 
-function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; lockedFor: (feature: string) => boolean }) {
+function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Palette; scheme: 'light' | 'dark'; offline: boolean; familyView: boolean; lockedFor: (feature: string) => boolean }) {
   const router = useRouter();
-  const tileBg = scheme === 'dark' ? '#0F2A1C' : '#E6F5EC';
-  const tileIcon = scheme === 'dark' ? '#6FD08C' : BRAND_GREEN;
   // The tiles the person chose on the Metrics and tools screen, hidden when this view cannot show them.
   const quickIds = useQuickAccess();
   const quickItems = quickIds
@@ -617,47 +854,63 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
   const isLocked = (item: QuickAccessItem) => !!item.feature && lockedFor(item.feature);
   const openQuick = (item: QuickAccessItem) => (isLocked(item) ? router.push('/(app)/settings/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
   const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false, locked = false) => (
-    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[designStyles.tile, { backgroundColor: p.card, borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }, tall ? { padding: 10 } : null]}>
-      <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
-        <Ionicons name={icon} size={20} color={tileIcon} />
-      </View>
-      <View style={designStyles.flex}>
-        <Text style={[designStyles.tileTitle, { color: p.text }, tall ? { fontSize: 17 } : null]}>{title}</Text>
-        {subtitle ? <Text style={[Type.small, { color: p.muted }]}>{subtitle}</Text> : null}
-      </View>
-      {locked ? <PremiumBadge /> : <Ionicons name="chevron-forward" size={18} color={p.muted} />}
+    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={{ flex: 1 }}>
+      <GlassCard scheme={scheme} style={[designStyles.tile, { flex: 1 }, tall ? { paddingVertical: 12, paddingHorizontal: 14 } : null]}>
+        <View style={designStyles.glassTileIcon}>
+          <Ionicons name={icon} size={18} color="#E6F7EE" />
+        </View>
+        <View style={designStyles.flex}>
+          <Text style={[designStyles.glassTileTitle, tall ? { fontSize: 15 } : null]} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={designStyles.glassTileSub} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        {locked ? <PremiumBadge /> : <Ionicons name="chevron-forward" size={16} color="rgba(245, 250, 247, 0.72)" />}
+      </GlassCard>
     </Pressable>
   );
   return (
     <View style={designStyles.metricsSection}>
       <View style={styles.metricHead}>
-        <Text style={[designStyles.sectionHeading, { color: p.text }]}>Metrics and tools</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Explore all metrics and tools" onPress={() => router.push('/(app)/metrics' as never)} hitSlop={10} style={styles.exploreLink}>
-          <Text style={[styles.exploreText, { color: scheme === 'dark' ? '#6FD08C' : BRAND_GREEN }]}>Explore all</Text>
-          <Ionicons name="arrow-forward" size={14} color={scheme === 'dark' ? '#6FD08C' : BRAND_GREEN} />
+        <Text style={designStyles.glassSectionHeading}>Metrics and tools</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Explore all metrics and tools" onPress={() => router.push('/(app)/metrics' as never)} hitSlop={10}>
+          <GlassCard scheme={scheme} style={designStyles.exploreGlassPill} intensity={20}>
+            <Text style={designStyles.exploreGlassText}>Explore all</Text>
+            <Ionicons name="arrow-forward" size={13} color="#F5FAF7" />
+          </GlassCard>
         </Pressable>
       </View>
       {quickItems.length === 0 ? (
-        <Text style={[Type.small, { color: p.muted }]}>No tiles are showing. Tap Edit on Metrics and tools to choose up to 4.</Text>
+        <Text style={[Type.small, { color: 'rgba(245, 250, 247, 0.72)' }]}>No tiles are showing. Tap Edit on Metrics and tools to choose up to 4.</Text>
       ) : (
         <>
           <View style={designStyles.bento}>
             {quickItems[0] ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={quickItems[0].title} onPress={() => openQuick(quickItems[0])} style={[designStyles.bentoBig, { backgroundColor: scheme === 'dark' ? p.card : '#EEF8F2', borderColor: scheme === 'dark' ? p.border : '#D6DCE4' }]}>
-                <View style={designStyles.bentoTop}>
-                  <View style={[designStyles.tileIcon, { backgroundColor: tileBg }]}>
-                    <Ionicons name={quickItems[0].icon} size={20} color={tileIcon} />
-                  </View>
-                  {isLocked(quickItems[0]) ? <PremiumBadge /> : (
-                    <View style={designStyles.diagArrow}>
-                      <Ionicons name="arrow-up-outline" size={17} color={p.muted} />
+              <Pressable accessibilityRole="button" accessibilityLabel={quickItems[0].title} onPress={() => openQuick(quickItems[0])} style={designStyles.bentoBigPressable}>
+                <GlassCard scheme={scheme} style={designStyles.bentoBig}>
+                  <View style={designStyles.bentoTop}>
+                    <View style={designStyles.glassTileIcon}>
+                      <Ionicons name={quickItems[0].icon} size={18} color="#E6F7EE" />
                     </View>
-                  )}
-                </View>
-                <View>
-                  <Text style={[designStyles.bigTitle, { color: p.text }]}>{quickItems[0].title}</Text>
-                  <Text style={[Type.small, { color: p.muted }]}>{quickItems[0].subtitle}</Text>
-                </View>
+                    {isLocked(quickItems[0]) ? <PremiumBadge /> : (
+                      <View style={designStyles.diagArrow}>
+                        <Ionicons name="arrow-up-outline" size={16} color="rgba(245, 250, 247, 0.85)" />
+                      </View>
+                    )}
+                  </View>
+                  <Svg width="100%" height={34} viewBox="0 0 120 34" style={{ marginVertical: 2 }}>
+                    <Path
+                      d="M 4 24 L 22 24 L 30 12 L 38 30 L 46 6 L 54 26 L 62 20 L 76 20 L 84 11 L 92 27 L 100 18 L 116 18"
+                      stroke="rgba(230, 247, 238, 0.55)"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </Svg>
+                  <View>
+                    <Text style={designStyles.glassBigTitle} numberOfLines={1}>{quickItems[0].title}</Text>
+                    <Text style={designStyles.glassTileSub} numberOfLines={1}>{quickItems[0].subtitle}</Text>
+                  </View>
+                </GlassCard>
               </Pressable>
             ) : null}
             {quickItems.length > 1 ? (
@@ -666,7 +919,7 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
               </View>
             ) : null}
           </View>
-          {quickItems[3] ? row(quickItems[3].title, null, quickItems[3].icon, () => openQuick(quickItems[3]), true, isLocked(quickItems[3])) : null}
+          {quickItems[3] ? row(quickItems[3].title, quickItems[3].subtitle, quickItems[3].icon, () => openQuick(quickItems[3]), true, isLocked(quickItems[3])) : null}
         </>
       )}
     </View>
@@ -852,7 +1105,7 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
           ref={listRef}
           style={{ flex: 1 }}
           scrollEnabled={!reordering}
-          contentContainerStyle={[styles.container, { backgroundColor: p.bg, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40 }]}>
+          contentContainerStyle={{ backgroundColor: p.bg, paddingHorizontal: 22, gap: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 40, flexGrow: 1 }}>
           {editing ? <QuickAccessPicker familyView={familyView} offline={offline} onReorderChange={setReordering} onReset={() => router.replace('/(app)/metrics' as never)} /> : <ToolRowsGroups p={p} scheme={scheme} offline={offline} familyView={familyView} lockedFor={lockedFor} openPremium={openPremium} reportsCount={home.data?.reports_count ?? 0} />}
         </ScrollView>
       </View>
@@ -863,8 +1116,8 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
   const styles = StyleSheet.create({
   heroGauge: { alignItems: 'center', gap: 6 },
   scorePill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 999 },
-    // Even 24px gap between top-level sections, matching Figma Home content.
-    container: { paddingHorizontal: 22, gap: 24, flexGrow: 1 },
+    // Even vertical rhythm; horizontal padding lives inside heroSurface and lowerBody so the curved hero spans edge-to-edge.
+    container: { paddingHorizontal: 0, gap: 0, flexGrow: 1 },
     block: { gap: 2, marginBottom: -Gap.inner },
     list: { borderTopWidth: Rule },
     listRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, borderBottomWidth: Rule },
@@ -925,9 +1178,9 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
     // Status text and arrow on one centred line.
     partFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, width: '100%' },
     partStatus: { ...Type.label, flexShrink: 1 },
-    infoBackdrop: { flex: 1, backgroundColor: 'rgba(15, 12, 24, 0.45)', justifyContent: 'center', padding: 20, ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as object) : {}), },
-    infoSheet: { borderRadius: 22, borderWidth: 1, padding: 20, gap: 8, flexShrink: 1 },
-    infoBody: { gap: 8, paddingBottom: 4 },
+    infoBackdrop: { flex: 1, backgroundColor: 'rgba(15, 12, 24, 0.45)', justifyContent: 'flex-end', ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as object) : {}), },
+    infoSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32, gap: 8, flexShrink: 1 },
+    infoBody: { gap: 8, paddingBottom: 4, paddingRight: 36 },
     legend: { gap: 6, marginTop: 2 },
     legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     legendDot: { width: 10, height: 10, borderRadius: 5 },
@@ -1078,14 +1331,61 @@ function MetricTiles({ p, scheme, offline, familyView, lockedFor }: { p: Palette
     },
   });
 
+// Ink for the white cards in light mode; dark mode keeps the glass text colours.
+const glassStyles = StyleSheet.create({
+  card: {
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderRadius: 18,
+  },
+  sheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+  },
+  orbTopRight: {
+    position: 'absolute',
+    top: -30,
+    right: -40,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+  },
+  orbBottomLeft: {
+    position: 'absolute',
+    bottom: 60,
+    left: -50,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+  },
+});
+
 const designStyles = StyleSheet.create({
   flex: { flex: 1 },
+  heroSurface: {
+    paddingHorizontal: 22,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    borderBottomWidth: 1,
+    gap: 14,
+  },
+  heroInner: { gap: 4 },
+  heroReportTitle: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.6 },
+  gaugeWrap: { alignItems: 'center', justifyContent: 'center', paddingTop: 6 },
+  heroStatusBlock: { alignItems: 'center', gap: 4, marginTop: -4 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, marginTop: 2 },
+  lowerBody: { paddingHorizontal: 22, paddingTop: 20, gap: 22, position: 'relative', overflow: 'hidden' },
+  glassSectionHeading: { fontSize: 18, lineHeight: 24, fontWeight: '700', letterSpacing: -0.3, color: '#F5FAF7' },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   cardRule: { height: 1, width: '100%' },
-  heroKicker: { fontSize: 10, fontWeight: '500', letterSpacing: 1 },
+  heroKicker: { fontSize: 10, fontWeight: '600', letterSpacing: 1 },
   heroLeft: { gap: 7 },
-  heroTitle: { fontSize: 38, lineHeight: 46, fontWeight: '700', letterSpacing: -0.6 },
-  heroSub: { fontSize: 13, lineHeight: 16 },
+  heroTitle: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.6, textAlign: 'center' },
+  heroSub: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   rangeWrap: { marginTop: 2, gap: 2 },
   pointerTrack: { height: 14, position: 'relative' },
   pointerAnchor: { position: 'absolute', top: 0, marginLeft: -6.5 },
@@ -1093,23 +1393,32 @@ const designStyles = StyleSheet.create({
   segmentBar: { flex: 1, height: 8, borderRadius: 4 },
   rangeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 30 },
-  overviewSection: { gap: 9 },
+  overviewSection: { gap: 10 },
   metricsSection: { gap: 10 },
   sectionHeading: { fontSize: 22, lineHeight: 27, fontWeight: '700', letterSpacing: -0.4 },
-  overviewRow: { flexDirection: 'row', gap: 7 },
-  overviewCard: { flex: 1, borderWidth: 1, borderRadius: 5, paddingHorizontal: 9, paddingVertical: 12, gap: 5 },
+  overviewRow: { flexDirection: 'row', gap: 8 },
+  overviewCardPressable: { flex: 1 },
+  overviewCard: { borderRadius: 15, paddingHorizontal: 10, paddingVertical: 10, gap: 4 },
+  overviewIconPill: { width: 26, height: 26, borderRadius: 9, backgroundColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' },
   overviewTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  overviewLabel: { fontSize: 12, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  overviewLabel: { fontSize: 12.5, fontWeight: '600', color: '#F5FAF7', marginTop: 2 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  bento: { flexDirection: 'row', gap: 7 },
-  quickList: { gap: 7 },
-  bentoBig: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 10, justifyContent: 'space-between', minHeight: 104 },
+  bento: { flexDirection: 'row', gap: 8 },
+  quickList: { gap: 8 },
+  bentoBigPressable: { flex: 1 },
+  bentoBig: { flex: 1, borderRadius: 20, padding: 13, justifyContent: 'space-between', minHeight: 128 },
   bentoTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   diagArrow: { transform: [{ rotate: '45deg' }] },
-  bentoSide: { width: 168, gap: 7 },
+  bentoSide: { width: 164, gap: 8 },
+  glassBigTitle: { fontSize: 17, fontWeight: '700', color: '#F5FAF7' },
+  exploreGlassPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
+  exploreGlassText: { fontSize: 12, fontWeight: '600', color: '#F5FAF7' },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 10 },
+  glassTileIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' },
+  glassTileTitle: { fontSize: 13.5, fontWeight: '600', color: '#F5FAF7' },
+  glassTileSub: { fontSize: 11.5, color: 'rgba(229, 244, 235, 0.78)', marginTop: 1 },
   bigTitle: { fontSize: 18, fontWeight: '600' },
-  tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 8 },
   tileIcon: { width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontSize: 13, fontWeight: '600' },
 });
@@ -1117,8 +1426,8 @@ const designStyles = StyleSheet.create({
 // The CSS monospace stack (ui-monospace, Menlo, Consolas, ...) as the platform's own monospace font: React Native takes one family name.
 
 // Ink footer from the Reovita website: the wordmark, three link columns and the legal lines. The colours are the site's, fixed in both themes.
-function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
-  const markRgb = scheme === 'dark' ? '#FFFFFF' : '#14121C';
+function DashboardFooter({ p: _p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
+  const markRgb = '#FFFFFF';
   const { width: windowWidth } = useWindowDimensions();
   const [wrapWidth, setWrapWidth] = useState(Math.max(240, windowWidth - 44));
   const activeWidth = wrapWidth > 0 ? wrapWidth : Math.max(240, windowWidth - 44);
@@ -1130,9 +1439,9 @@ function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }
   });
 
   return (
-    <View style={[footerStyles.footer, { borderTopColor: p.border }]}>
-      <Text style={[footerStyles.legal, { color: p.muted }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
-      <Text style={[footerStyles.legal, { color: p.muted }]}>
+    <View style={[footerStyles.footer, { borderTopColor: 'rgba(255, 255, 255, 0.16)' }]}>
+      <Text style={[footerStyles.legal, { color: 'rgba(245, 250, 247, 0.65)' }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
+      <Text style={[footerStyles.legal, { color: 'rgba(245, 250, 247, 0.65)' }]}>
         Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
       </Text>
       <View
@@ -1144,8 +1453,8 @@ function DashboardFooter({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }
         <Svg width={activeWidth} height={svgHeight} viewBox="0 0 400 70">
           <Defs>
             <LinearGradient id="reovitaFade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.13' : '0.09'} />
-              <Stop offset="0.55" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.07' : '0.045'} />
+              <Stop offset="0" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.16' : '0.20'} />
+              <Stop offset="0.55" stopColor={markRgb} stopOpacity={scheme === 'dark' ? '0.08' : '0.10'} />
               <Stop offset="1" stopColor={markRgb} stopOpacity="0" />
             </LinearGradient>
           </Defs>

@@ -6,8 +6,8 @@ export interface PreferencesState {
   themeMode: ThemeMode;
 }
 
-// The app follows the phone's light or dark setting. There is no manual theme choice.
-const initialState: PreferencesState = { themeMode: 'system' };
+// The app opens in the light theme. The phone's dark setting is not followed until dark is restored.
+const initialState: PreferencesState = { themeMode: 'light' };
 
 export const preferencesSlice = createSlice({
   name: 'preferences',

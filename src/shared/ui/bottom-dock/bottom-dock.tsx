@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, type Tabs } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import Svg, { Path } from 'react-native-svg';
 import {
   Animated,
   Dimensions,
@@ -114,7 +115,7 @@ export interface DockItem {
 /**
  * Animated individual tab item with subtle lift & spring scale pop on select.
  */
-function AnimatedTabItem({ item, colors }: { item: DockItem; colors?: DockColors }) {
+function AnimatedTabItem({ item, colors, flat = false }: { item: DockItem; colors?: DockColors; flat?: boolean }) {
   const isFocused = item.focused;
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [liftAnim] = useState(() => new Animated.Value(isFocused ? -2.5 : 0));
@@ -165,6 +166,25 @@ function AnimatedTabItem({ item, colors }: { item: DockItem; colors?: DockColors
   const accentColor = colors?.accent ?? (dark ? '#6FD08C' : '#1F6F3F');
   const inactiveColor = colors?.inactive ?? (dark ? '#9CA3AF' : '#8E8B99');
   const color = isFocused ? accentColor : inactiveColor;
+
+  // The flat main bar: an icon on a soft green pill when active, dark ink otherwise, with the label beneath.
+  if (flat) {
+    const flatInk = dark ? '#C9D1CD' : '#3C4650';
+    const ink = isFocused ? (dark ? '#6FD08C' : '#226B4B') : flatInk;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: isFocused }}
+        accessibilityLabel={item.accessibilityLabel ?? item.label}
+        onPress={item.onPress}
+        style={styles.flatBtn}>
+        <View style={[styles.flatPill, isFocused ? { backgroundColor: dark ? '#0F2A1C' : '#E1F2E8' } : null]}>
+          {item.renderIcon(ink, isFocused)}
+        </View>
+        <Text style={[styles.flatLabel, { color: ink }, isFocused ? styles.flatLabelActive : null]}>{item.label}</Text>
+      </Pressable>
+    );
+  }
 
   if (item.plain) {
     return (
@@ -407,7 +427,7 @@ export function AnimatedDock({
 }
 
 /**
- * A flat row of equal items: the main tab bar. Every item sits on the same line at the same size, with no raised centre button.
+ * A flat row of equal items: the main tab bar. A full-width white bar with rounded top corners.
  */
 function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?: number }) {
   const dockScheme = useResolvedScheme();
@@ -415,10 +435,10 @@ function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?:
   const liveInsets = useSafeAreaInsets();
   const bottom = Math.max(bottomInset, liveInsets.bottom);
   return (
-    <View pointerEvents="box-none" style={[styles.dockWrap, { bottom: Math.max(bottom, 12) + 4 }]}>
-      <View style={[styles.dockSurface, dockDark ? styles.dockSurfaceDark : null]}>
+    <View pointerEvents="box-none" style={[styles.flatWrap]}>
+      <View style={[styles.flatSurface, dockDark ? styles.flatSurfaceDark : null, { paddingBottom: Math.max(bottom, 8) }]}>
         {items.map((item) => (
-          <AnimatedTabItem key={item.key} item={item} />
+          <AnimatedTabItem key={item.key} item={item} flat />
         ))}
       </View>
     </View>
@@ -465,7 +485,7 @@ export function BottomDock({ state, emitter, navigateToTab, insets }: BottomTabB
     key: 'qr',
     label: 'QR',
     accessibilityLabel: 'Scan a QR code',
-    renderIcon: () => <Ionicons name="qr-code-outline" size={21} color="#9185AA" />,
+    renderIcon: (color: string) => <Ionicons name="qr-code-outline" size={21} color={color} />,
     focused: false,
     plain: true,
     onPress: () => {
@@ -479,7 +499,17 @@ export function BottomDock({ state, emitter, navigateToTab, insets }: BottomTabB
     key: 'upload',
     label: 'Upload',
     accessibilityLabel: 'Upload a report',
-    renderIcon: () => <Ionicons name="cloud-upload-outline" size={21} color="#9185AA" />,
+    renderIcon: (color: string) => (
+      <Svg width={21} height={17} viewBox="0 0 19.8588 15.8568" fill="none">
+        <Path
+          d="M4.14818 11.836C3.26412 11.8692 2.40311 11.5498 1.75454 10.9481C1.10598 10.3464 0.722998 9.51172 0.689846 8.62767C0.656694 7.74361 0.976089 6.8826 1.57777 6.23403C2.17945 5.58547 3.01412 5.20249 3.89818 5.16934C4.18481 3.96583 4.84666 2.88463 5.78808 2.08195C6.7295 1.27927 7.90175 0.796682 9.13543 0.703924C10.3691 0.611166 11.6003 0.913039 12.6512 1.56592C13.7021 2.21881 14.5181 3.18889 14.9815 4.336C15.9761 4.2255 16.9738 4.5146 17.7552 5.13972C18.5366 5.76485 19.0377 6.67477 19.1482 7.66934C19.2587 8.6639 18.9696 9.66162 18.3445 10.443C17.7193 11.2244 16.8094 11.7255 15.8148 11.836M9.98151 15.1693V6.00267M13.3148 9.336L9.98151 6.00267L6.64818 9.336"
+          stroke={color}
+          strokeWidth={1.375}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    ),
     focused: false,
     plain: true,
     onPress: () => {
@@ -615,6 +645,27 @@ const styles = StyleSheet.create({
     height: 26,
     tintColor: '#FFFFFF',
   },
+  flatWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 100 },
+  flatSurface: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-around',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 10,
+    paddingHorizontal: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  flatSurfaceDark: { backgroundColor: '#181B20' },
+  flatBtn: { flex: 1, alignItems: 'center', gap: 4 },
+  flatPill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  flatLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12 },
+  flatLabelActive: { fontFamily: 'Poppins_600SemiBold' },
   insightsIconWrap: {
     flexDirection: 'row',
     alignItems: 'flex-end',

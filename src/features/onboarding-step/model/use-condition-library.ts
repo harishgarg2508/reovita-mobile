@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api } from '@shared/api';
 
@@ -45,6 +45,25 @@ export function useConditionLibrary(query: string) {
     isFetchingNextPage: infinite.isFetchingNextPage,
     fetchNextPage: infinite.fetchNextPage,
   };
+}
+
+export interface ConditionLibraryGroup {
+  category: string;
+  label: string;
+  items: ConditionLibraryItem[];
+}
+
+// The approved library grouped by body area, in display order. Used by the picker when nothing is typed.
+export function useConditionLibraryGroups() {
+  return useQuery({
+    queryKey: ['onboarding', 'condition-library-groups'],
+    queryFn: async (): Promise<ConditionLibraryGroup[]> => {
+      const { data } = await api.get<{ groups: ConditionLibraryGroup[] }>('/v1/onboarding/conditions/library/groups');
+      return data.groups;
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
 }
 
 // The name a picked entry is saved under. Commas are removed because the saved Other text is a comma-separated list.
