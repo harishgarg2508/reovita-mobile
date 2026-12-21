@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { AppProviders } from '@app-root/providers/app-providers';
+import { AppLoading } from '@app-root/providers/app-loading';
 import { ReturnPathSync } from '@shared/ui/screen-back/return-path-sync';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthGuard } from '@app-root/providers/auth-guard';
@@ -87,7 +88,7 @@ export default function RootLayout() {
   }, [ready]);
 
   // Keep the splash up until the brand font is ready, so no text flashes in a fallback face.
-  if (!ready) return null;
+  if (!ready) return <AppLoading />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

@@ -6,6 +6,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { useRouter, type Tabs } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
+import { BlurView } from 'expo-blur';
 import {
   Animated,
   Dimensions,
@@ -24,12 +25,12 @@ export type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<type
 type TabRoute = BottomTabBarProps['state']['routes'][number];
 
 const CREST_SVG = `<svg viewBox="0 0 104 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20 L 104 28 L 0 28 Z" fill="#FFFFFF" />
+  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20 L 104 28 L 0 28 Z" fill="#FFFFFF" fill-opacity="0.8" />
   <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20" stroke="#EDE8F5" stroke-width="1.2" fill="none" />
 </svg>`;
 const CREST_SVG_DARK = `<svg viewBox="0 0 104 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20 L 104 28 L 0 28 Z" fill="#181B20" />
-  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20" stroke="#2A2E37" stroke-width="1.2" fill="none" />
+  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20 L 104 28 L 0 28 Z" fill="#FFFFFF" fill-opacity="0.16" />
+  <path d="M 0 20 C 24 20 30 3 52 3 C 74 3 80 20 104 20" stroke="#FFFFFF" stroke-opacity="0.30" stroke-width="1.2" fill="none" />
 </svg>`;
 
 const CREST_URI = svgDataUri(CREST_SVG);
@@ -161,8 +162,8 @@ function AnimatedTabItem({ item, colors, flat = false }: { item: DockItem; color
     }
   }, [isFocused, scaleAnim, liftAnim]);
 
-  const scheme = useResolvedScheme();
-  const dark = scheme === 'dark';
+  // The bar is frosted glass over the page, so its items are light whatever the page theme.
+  const dark = true;
   const accentColor = colors?.accent ?? (dark ? '#6FD08C' : '#1F6F3F');
   const inactiveColor = colors?.inactive ?? (dark ? '#9CA3AF' : '#8E8B99');
   const color = isFocused ? accentColor : inactiveColor;
@@ -178,7 +179,7 @@ function AnimatedTabItem({ item, colors, flat = false }: { item: DockItem; color
         accessibilityLabel={item.accessibilityLabel ?? item.label}
         onPress={item.onPress}
         style={styles.flatBtn}>
-        <View style={[styles.flatPill, isFocused ? { backgroundColor: dark ? '#0F2A1C' : '#E1F2E8' } : null]}>
+        <View style={[styles.flatPill, isFocused ? { backgroundColor: dark ? 'rgba(111, 208, 140, 0.32)' : '#E1F2E8' } : null]}>
           {item.renderIcon(ink, isFocused)}
         </View>
         <Text style={[styles.flatLabel, { color: ink }, isFocused ? styles.flatLabelActive : null]}>{item.label}</Text>
@@ -262,8 +263,8 @@ export function AnimatedDock({
   bottomInset?: number;
   colors?: DockColors;
 }) {
-  const dockScheme = useResolvedScheme();
-  const dockDark = dockScheme === 'dark';
+  // The dock is always the dark glass bar, whatever the page theme.
+  const dockDark = true;
   const crestUri =
     colors?.surface || colors?.border
       ? makeCrestUri(colors?.surface ?? (dockDark ? '#181B20' : '#FFFFFF'), colors?.border ?? (dockDark ? '#2A2E37' : '#EDE8F5'))
@@ -430,13 +431,16 @@ export function AnimatedDock({
  * A flat row of equal items: the main tab bar. A full-width white bar with rounded top corners.
  */
 function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?: number }) {
-  const dockScheme = useResolvedScheme();
-  const dockDark = dockScheme === 'dark';
+  // The dock is always the dark glass bar, whatever the page theme.
+  const dockDark = true;
   const liveInsets = useSafeAreaInsets();
   const bottom = Math.max(bottomInset, liveInsets.bottom);
   return (
     <View pointerEvents="box-none" style={[styles.flatWrap]}>
-      <View style={[styles.flatSurface, dockDark ? styles.flatSurfaceDark : null, { paddingBottom: Math.max(bottom, 8) }]}>
+      <View style={[styles.flatSurface, styles.flatSurfaceGlass, { paddingBottom: Math.max(bottom, 8), overflow: 'hidden' }]}>
+        {/* Real background blur: whatever is behind the bar is softly blurred, with a light tint on top. */}
+        <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12, 30, 22, 0.42)' }]} />
         {items.map((item) => (
           <AnimatedTabItem key={item.key} item={item} flat />
         ))}
@@ -531,8 +535,8 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   dockSurfaceDark: {
-    backgroundColor: '#181B20',
-    borderColor: '#2A2E37',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: 'rgba(255, 255, 255, 0.30)',
     shadowColor: '#000',
     shadowOpacity: 0.4,
   },
@@ -540,7 +544,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderWidth: 1,
     borderColor: '#EDE8F5',
     flexDirection: 'row',
@@ -651,8 +655,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-around',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingTop: 10,
     paddingHorizontal: 8,
     shadowColor: '#000',
@@ -662,6 +664,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   flatSurfaceDark: { backgroundColor: '#181B20' },
+  flatSurfaceGlass: { backgroundColor: 'rgba(255, 255, 255, 0.16)', borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.30)' },
   flatBtn: { flex: 1, alignItems: 'center', gap: 4 },
   flatPill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   flatLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12 },

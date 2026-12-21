@@ -229,8 +229,7 @@ import { StackIn } from '@shared/ui/stack-in';
         ]}>
         <Svg
           pointerEvents="none"
-          width="100%"
-          height="100%"
+          viewBox="0 0 1 1"
           preserveAspectRatio="none"
           style={StyleSheet.absoluteFill}>
           <Defs>
@@ -240,7 +239,7 @@ import { StackIn } from '@shared/ui/stack-in';
               <Stop offset="1" stopColor={c3} stopOpacity="1" />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#${gradId})`} />
         </Svg>
         <View pointerEvents="none" style={[glassStyles.sheen, { backgroundColor: scheme === 'dark' ? 'rgba(167, 243, 208, 0.14)' : 'rgba(255, 255, 255, 0.22)' }]} />
         {children}
@@ -894,7 +893,7 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
                       </View>
                     )}
                   </View>
-                  <Svg width="100%" height={34} viewBox="0 0 120 34" style={{ marginVertical: 2 }}>
+                  <Svg width={120} height={34} viewBox="0 0 120 34" style={{ marginVertical: 2 }}>
                     <Path
                       d="M 4 24 L 22 24 L 30 12 L 38 30 L 46 6 L 54 26 L 62 20 L 76 20 L 84 11 L 92 27 L 100 18 L 116 18"
                       stroke="rgba(230, 247, 238, 0.55)"
