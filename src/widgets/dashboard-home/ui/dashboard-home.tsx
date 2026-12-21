@@ -870,10 +870,10 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
       <View style={styles.metricHead}>
         <Text style={designStyles.glassSectionHeading}>Metrics and tools</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Explore all metrics and tools" onPress={() => router.push('/(app)/metrics' as never)} hitSlop={10}>
-          <GlassCard scheme={scheme} style={designStyles.exploreGlassPill} intensity={20}>
-            <Text style={designStyles.exploreGlassText}>Explore all</Text>
+          <View style={designStyles.exploreLink}>
+            <Text style={designStyles.exploreLinkText}>Explore all</Text>
             <Ionicons name="arrow-forward" size={13} color="#F5FAF7" />
-          </GlassCard>
+          </View>
         </Pressable>
       </View>
       {quickItems.length === 0 ? (
@@ -1355,7 +1355,8 @@ const designStyles = StyleSheet.create({
   bentoSide: { width: 164, gap: 8 },
   glassBigTitle: { fontSize: 17, fontWeight: '700', color: '#F5FAF7' },
   exploreGlassPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
-  exploreGlassText: { fontSize: 12, fontWeight: '600', color: '#F5FAF7' },
+  exploreLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  exploreLinkText: { fontSize: 12, fontWeight: '600', color: '#F5FAF7', textDecorationLine: 'underline' },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 10 },
   glassTileIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' },
   glassTileTitle: { fontSize: 13.5, fontWeight: '600', color: '#F5FAF7' },
