@@ -7,6 +7,22 @@ import { FIREBASE_CONFIG } from '../config/environment';
 
 let cachedAuth: Auth | null = null;
 
+// Firebase refreshes the sign-in in the background. Offline, that refresh fails with a network error that nothing in the app
+// awaits, so it reaches the browser as an uncaught error. A network failure is expected offline: the saved session still stands,
+// so it is ignored here. Other errors are left alone.
+function isFirebaseNetworkFailure(reason: unknown): boolean {
+  if (!reason || typeof reason !== 'object') return false;
+  const { code, message } = reason as { code?: string; message?: string };
+  return code === 'auth/network-request-failed' || (typeof message === 'string' && message.includes('Failed to fetch'));
+}
+
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isFirebaseNetworkFailure(event.reason)) event.preventDefault();
+  });
+}
+
+
 // Returns null when the .env.local Firebase values are missing, so the app can show a clear message.
 // On Android and iOS, sessions persist in AsyncStorage so the user stays signed in after a restart.
 export function getFirebaseAuth(): Auth | null {

@@ -11,6 +11,18 @@ import { ThemeSchemeProvider, type ResolvedScheme } from '@shared/ui/theme/theme
 
 import { useAppSelector } from '../store';
 
+const APP_LIGHT_THEME = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: PALETTES.light.bg,
+    card: PALETTES.light.card,
+    border: PALETTES.light.border,
+    primary: PALETTES.light.accent,
+    text: PALETTES.light.text,
+  },
+};
+
 const APP_DARK_THEME = {
   ...DarkTheme,
   colors: {
@@ -40,7 +52,7 @@ export function ThemeBridge({ children }: PropsWithChildren) {
   return (
     <ThemeSchemeProvider value={scheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <ThemeProvider value={scheme === 'dark' ? APP_DARK_THEME : DefaultTheme}>{children}</ThemeProvider>
+      <ThemeProvider value={scheme === 'dark' ? APP_DARK_THEME : APP_LIGHT_THEME}>{children}</ThemeProvider>
     </ThemeSchemeProvider>
   );
 }

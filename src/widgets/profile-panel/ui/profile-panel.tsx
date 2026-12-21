@@ -168,6 +168,7 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Profile</Text>
+          <Text style={styles.subtitle}>Manage your account, health details and privacy.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Switch profile" hitSlop={8} onPress={() => setProfilesOpen(true)} style={styles.groupBtn}>
           <Ionicons name="people-outline" size={20} color={p.accent} />
