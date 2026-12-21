@@ -33,7 +33,7 @@ import {
   isFamilyLibraryLabel,
   isFamilyTypedLabel,
 } from '../model/family-conditions';
-import { useConditionLibrary, type ConditionLibraryItem } from '../model/use-condition-library';
+import { useConditionLibrary, useConditionLibraryGroups, type ConditionLibraryItem } from '../model/use-condition-library';
 import { useDebouncedValue } from '@shared/lib/use-debounced-value';
 import { OTHER_LABEL, OTHER_TEXT_MAX } from '../model/other-conditions';
 import { useHistoryDraft } from '../model/use-onboarding-drafts';
@@ -317,6 +317,13 @@ export function StepConditionsForm({
   // The last condition in the list before a new pick is added.
   const lastConfirmKey = (): string | null => confirmItems[confirmItems.length - 1]?.key ?? null;
   const libraryMatches: ConditionLibraryItem[] = libraryList.data ?? [];
+  const libraryGroups = useConditionLibraryGroups();
+  // With nothing typed, the list shows the body-area groups with a heading each. A search shows the matches in one list.
+  type LibraryRow = { kind: 'header'; label: string } | { kind: 'entry'; entry: ConditionLibraryItem };
+  const libraryRows: LibraryRow[] =
+    debouncedQuery.trim() === '' && libraryGroups.data
+      ? libraryGroups.data.flatMap((group) => [{ kind: 'header' as const, label: group.label }, ...group.items.map((entry) => ({ kind: 'entry' as const, entry }))])
+      : libraryMatches.map((entry) => ({ kind: 'entry' as const, entry }));
   const librarySearching = debouncedQuery.trim() !== conditionQuery.trim() || libraryList.isFetching;
 
   // A picked entry is saved as an Other name. Picking it again removes it. The Other text is kept under its length limit.
@@ -522,7 +529,15 @@ export function StepConditionsForm({
                 onContentSizeChange={(_, height) => {
                   if (height < Math.max(240, windowHeight * 0.5) && libraryList.hasNextPage && !libraryList.isFetchingNextPage) void libraryList.fetchNextPage();
                 }}>
-                {libraryMatches.map((entry) => {
+                {libraryRows.map((row) => {
+                  if (row.kind === 'header') {
+                    return (
+                      <Text key={`group:${row.label}`} style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, fontSize: 13, fontWeight: '800', color: colors.muted }}>
+                        {row.label}
+                      </Text>
+                    );
+                  }
+                  const entry = row.entry;
                   // Picked here, or already selected as a condition with the same name, so the result shows it as selected.
                   const picked = libraryPicks.some((pick) => pick.code === entry.code || pick.name === entry.condition_name) || selectedConditions.includes(entry.condition_name) || typedAsOther(entry.condition_name);
                   return (
