@@ -297,7 +297,7 @@ export function MedicalHistoryForm({
                   </Pressable>
                   {time ? (
                     <Pressable accessibilityRole="button" accessibilityLabel="Clear time" onPress={() => setTime('')} hitSlop={8}>
-                      <Ionicons name="close-circle" size={18} color={p.muted} />
+                      <Ionicons name="close-circle-outline" size={18} color={p.muted} />
                     </Pressable>
                   ) : (
                     <Ionicons name="time-outline" size={18} color={p.accent} />
@@ -384,7 +384,7 @@ export function MedicalHistoryForm({
           <FieldMessage text={invalid.medicines} styles={styles} />
           {medicines.length < MAX_MEDICINES ? (
             <Pressable accessibilityRole="button" onPress={() => setMedicines((all) => [...all, { name: '', dose: '' }])} style={styles.linkBtn}>
-              <Ionicons name="add" size={16} color={p.accent} />
+              <Ionicons name="add-outline" size={16} color={p.accent} />
               <Text style={styles.linkText}>Add another medicine</Text>
             </Pressable>
           ) : null}
@@ -415,7 +415,7 @@ export function MedicalHistoryForm({
                 accessibilityLabel={`Remove ${file.name}`}
                 onPress={() => setPending((all) => all.filter((f) => f !== file))}
                 hitSlop={8}>
-                <Ionicons name="close" size={16} color={p.muted} />
+                <Ionicons name="close-outline" size={16} color={p.muted} />
               </Pressable>
             </View>
           ))}

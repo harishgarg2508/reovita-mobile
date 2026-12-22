@@ -21,7 +21,7 @@ export type QuickAccessItem = {
 export const QUICK_ACCESS_LIMIT = 4;
 
 export const QUICK_ACCESS_ITEMS: QuickAccessItem[] = [
-  { id: 'health-log', title: 'Health log', subtitle: 'Your health entries', icon: 'journal-outline', route: '/(app)/medical-history' },
+  { id: 'health-log', title: 'Health log', subtitle: 'Your health entries', icon: 'reader-outline', route: '/(app)/medical-history' },
   { id: 'vitals', title: 'Vitals', subtitle: 'Blood pressure and weight', icon: 'pulse-outline', route: '/(app)/measurements' },
   { id: 'bmi', title: 'BMI', subtitle: 'Healthy weight range', icon: 'accessibility-outline', route: '/onboarding/step-1?edit=true' },
   { id: 'move', title: 'Move', subtitle: 'Your steps and daily habits', icon: 'walk-outline', route: '/(app)/move', hideWhenFamily: true, hideWhenOffline: true },

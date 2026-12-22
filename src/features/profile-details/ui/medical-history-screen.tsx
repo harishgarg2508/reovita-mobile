@@ -55,7 +55,7 @@ export function MedicalHistoryScreen() {
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>Health log entries</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Add health log entry" onPress={openAdd} style={({ pressed }) => [styles.addEntryBtn, pressed && { opacity: 0.86 }]}>
-          <Ionicons name="add" size={16} color={p.onAccent} />
+          <Ionicons name="add-outline" size={16} color={p.onAccent} />
           <Text style={styles.addEntryText}>Add entry</Text>
         </Pressable>
       </View>
