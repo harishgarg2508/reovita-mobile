@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   flatSurfaceDark: { backgroundColor: '#181B20' },
-  flatSurfaceGlass: { backgroundColor: 'rgba(255, 255, 255, 0.16)', borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.30)' },
+  flatSurfaceGlass: { backgroundColor: 'rgba(12, 30, 22, 0.86)', borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.10)' },
   flatBtn: { flex: 1, alignItems: 'center', gap: 4 },
   flatPill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   flatLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12 },

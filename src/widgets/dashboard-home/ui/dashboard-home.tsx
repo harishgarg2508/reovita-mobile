@@ -2,7 +2,7 @@
   import { useQueryClient } from '@tanstack/react-query';
   import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
   import { useCallback, useEffect, useId, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
   import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,11 +20,12 @@ import { useMyHandle, useSocialUnread } from '@entities/social';
   import { useNotificationStream, useUnreadCount } from '@entities/notification';
   import { USE_NATIVE_DRIVER } from '@shared/lib';
   import { useIsOffline } from '@shared/lib/network-status';
+  import { BottomSheet } from '@shared/ui/bottom-sheet';
   import { ProgressBar } from '@shared/ui/progress-bar';
   import { Skeleton } from '@shared/ui/skeleton';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { StackIn } from '@shared/ui/stack-in';
-  import { Gap, Rule, Type, useResolvedScheme } from '@shared/ui/theme';
+  import { Gap, Rule, Type, usePalette, useResolvedScheme } from '@shared/ui/theme';
   import { PremiumBadge, useSubscription } from '@entities/subscription';
 
   // Colours for the two themes, taken from the dashboard designs.
@@ -524,6 +525,7 @@ import { StackIn } from '@shared/ui/stack-in';
     useNotificationStream();
     const scheme = useResolvedScheme();
     const p = scheme === 'dark' ? DARK : LIGHT;
+    const theme = usePalette();
     const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
     // Coming back to Home always starts at the top.
     const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
@@ -544,7 +546,7 @@ import { StackIn } from '@shared/ui/stack-in';
 
     if (home.isLoading) {
       return (
-        <View style={[styles.container, { backgroundColor: p.bg, paddingTop: insets.top + 20 }]}>
+        <View style={[styles.container, { backgroundColor: p.bg, paddingTop: insets.top + 20, paddingHorizontal: 20, gap: 14 }]}>
           <Skeleton height={44} style={{ width: '60%' }} />
           <Skeleton height={96} />
           <Skeleton height={180} />
@@ -774,58 +776,100 @@ import { StackIn } from '@shared/ui/stack-in';
           <DashboardFooter p={p} scheme={scheme} />
         </View>
 
-        <Modal visible={scoreInfoOpen} animationType="slide" transparent onRequestClose={() => setScoreInfoOpen(false)}>
-          <Pressable style={styles.infoBackdrop} onPress={() => setScoreInfoOpen(false)}>
-            <Pressable style={[styles.infoSheet, { backgroundColor: p.card, maxHeight: '85%' }]} onPress={() => undefined}>
-              <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: p.border, marginBottom: 8 }} />
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setScoreInfoOpen(false)} hitSlop={10} style={{ position: 'absolute', top: 12, right: 16, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', zIndex: 1 }}>
-                <Ionicons name="close" size={22} color={p.muted} />
-              </Pressable>
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.infoBody}>
-              <Text style={[styles.cardTitle, { color: p.text }]}>How your indicator is calculated</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                Your indicator is worked out from the information you have added, using the app's settings. A part counts once you have added its information. Until a lab report is added, the indicator is labelled Partial, because it covers only lifestyle and conditions.
+        <BottomSheet visible={scoreInfoOpen} onClose={() => setScoreInfoOpen(false)} dragHandleOnly>
+          <View style={infoSheetStyles.header}>
+            <View style={[infoSheetStyles.badge, { backgroundColor: theme.accentSoft }]}>
+              <Ionicons name="analytics-outline" size={20} color={theme.accent} />
+            </View>
+            <View style={infoSheetStyles.headerCopy}>
+              <Text style={[infoSheetStyles.title, { color: theme.textStrong }]}>How it is calculated</Text>
+              <Text style={[infoSheetStyles.subtitle, { color: theme.muted }]}>Three parts, one range</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={() => setScoreInfoOpen(false)}
+              hitSlop={8}
+              style={({ pressed }) => [
+                infoSheetStyles.closeBtn,
+                { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 },
+              ]}>
+              <Ionicons name="close" size={18} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={infoSheetStyles.scroll}
+            contentContainerStyle={infoSheetStyles.scrollContent}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}>
+            <View style={[infoSheetStyles.callout, { borderLeftColor: theme.accent }]}>
+              <Text style={[infoSheetStyles.calloutText, { color: theme.text }]}>
+                Your indicator is worked out from the information you have added, using the app&apos;s settings. A part counts once you have added its information. Until a lab report is added, the indicator is labelled Partial, because it covers only lifestyle and conditions.
               </Text>
-              <Text style={[styles.infoHead, { color: p.text }]}>Lifestyle</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                Smoking lowers this part the most, then no exercise, high stress and too little sleep. Mostly sitting, a lot of sleep and having
-                stopped smoking lower it a little.
-              </Text>
-              <Text style={[styles.infoHead, { color: p.text }]}>Medical history</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                Each condition you have lowers this part. Heart and kidney disease lower it the most, then diabetes and high blood pressure,
-                then thyroid conditions. Family history and medications are saved, but they do not change the score yet.
-              </Text>
-              <Text style={[styles.infoHead, { color: p.text }]}>Lab reports</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                Each result counts by its indicator: Normal counts the most, then Watch, then High or Low, then Critical. Results are grouped
-                (blood count, cardiovascular, metabolic, inflammatory, thyroid, kidney, and other), and each group is averaged. Results older
-                than a year count half, and results older than two years are not counted.
-              </Text>
-              <Text style={[styles.infoHead, { color: p.text }]}>Note</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
-                Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
-              </Text>
-              <Text style={[styles.infoHead, { color: p.text }]}>Total</Text>
-              <Text style={[styles.cardText, { color: p.muted }]}>
+            </View>
+
+            <View style={[infoSheetStyles.groupCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              {[
+                {
+                  icon: 'leaf-outline' as const,
+                  title: 'Lifestyle',
+                  body: 'Smoking lowers this part the most, then no exercise, high stress and too little sleep. Mostly sitting, a lot of sleep and having stopped smoking lower it a little.',
+                },
+                {
+                  icon: 'medkit-outline' as const,
+                  title: 'Medical history',
+                  body: 'Each condition you have lowers this part. Heart and kidney disease lower it the most, then diabetes and high blood pressure, then thyroid conditions. Family history and medications are saved, but they do not change the score yet.',
+                },
+                {
+                  icon: 'flask-outline' as const,
+                  title: 'Lab reports',
+                  body: 'Each result counts by its indicator: Normal counts the most, then Watch, then High or Low, then Critical. Results are grouped (blood count, cardiovascular, metabolic, inflammatory, thyroid, kidney, and other), and each group is averaged. Results older than a year count half, and results older than two years are not counted.',
+                },
+              ].map((item, idx, arr) => (
+                <View
+                  key={item.title}
+                  style={[
+                    infoSheetStyles.partRow,
+                    idx < arr.length - 1 && { borderBottomWidth: Rule, borderBottomColor: theme.border },
+                  ]}>
+                  <View style={infoSheetStyles.partHead}>
+                    <View style={[infoSheetStyles.partIcon, { backgroundColor: theme.accentSoft }]}>
+                      <Ionicons name={item.icon} size={15} color={theme.accent} />
+                    </View>
+                    <Text style={[infoSheetStyles.partTitle, { color: theme.textStrong }]}>{item.title}</Text>
+                  </View>
+                  <Text style={[infoSheetStyles.partBody, { color: theme.muted }]}>{item.body}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={[infoSheetStyles.groupCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Text style={[infoSheetStyles.partTitle, { color: theme.textStrong }]}>Total indicator</Text>
+              <Text style={[infoSheetStyles.partBody, { color: theme.muted }]}>
                 The average of the parts you have, shown as one indicator:
               </Text>
-              {/* The same three bands and colours as the dial and the history graph. */}
               <View style={styles.legend}>
                 {[...SCORE_ZONES].reverse().map((zone) => (
-                  <View key={zone.word} style={styles.legendRow}>
+                  <View key={zone.word} style={infoSheetStyles.legendRow}>
                     <View style={[styles.legendDot, { backgroundColor: zone.color }]} />
-                    <Text style={[styles.cardText, { color: p.muted }]}>
-                      <Text style={{ color: zone.color, fontWeight: '800' }}>{zone.word === 'Normal' ? 'On track' : zone.word === 'Watch' ? 'Watch' : 'Attention'}</Text>
-                      {zone.word === 'Normal' ? ': steady' : zone.word === 'Watch' ? ': some below range' : ': well below range'}
+                    <Text style={[infoSheetStyles.legendText, { color: theme.text }]}>
+                      <Text style={{ color: zone.color, fontWeight: '700' }}>
+                        {zone.word === 'Normal' ? 'On track' : zone.word === 'Watch' ? 'Watch' : 'Attention'}
+                      </Text>
+                      {zone.word === 'Normal' ? ' — steady' : zone.word === 'Watch' ? ' — some below range' : ' — well below range'}
                     </Text>
                   </View>
                 ))}
               </View>
-              </ScrollView>
-            </Pressable>
-          </Pressable>
-        </Modal>
+            </View>
+
+            <Text style={[infoSheetStyles.note, { color: theme.muted }]}>
+              Note: Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
+            </Text>
+          </ScrollView>
+
+        </BottomSheet>
       </ScrollView>
     );
   }
@@ -897,7 +941,7 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
                   </View>
                   <Svg width={120} height={34} viewBox="0 0 120 34" style={{ marginVertical: 2 }}>
                     <Path
-                      d="M 4 24 L 22 24 L 30 12 L 38 30 L 46 6 L 54 26 L 62 20 L 76 20 L 84 11 L 92 27 L 100 18 L 116 18"
+                      d="M 4 20 C 20 20 28 14 40 16 S 58 26 72 18 S 92 10 104 14 S 114 18 116 16"
                       stroke="rgba(230, 247, 238, 0.55)"
                       strokeWidth={2}
                       strokeLinecap="round"
@@ -948,7 +992,7 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
               />
               <ToolCard
                 p={p}
-                icon="journal-outline"
+                icon="reader-outline"
                 iconBg={scheme === 'dark' ? '#14213D' : '#E0E7FF'}
                 iconColor={scheme === 'dark' ? '#818CF8' : '#4F46E5'}
                 title="Health log"
@@ -1056,6 +1100,7 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
     const insets = useSafeAreaInsets();
     const scheme = useResolvedScheme();
     const p = scheme === 'dark' ? DARK : LIGHT;
+    const theme = usePalette();
     const offline = useIsOffline();
     const familyView = useIsFamilyView();
     const plan = useSubscription();
@@ -1331,6 +1376,30 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
   });
 
 // Ink for the white cards in light mode; dark mode keeps the glass text colours.
+const infoSheetStyles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  badge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  headerCopy: { flex: 1, gap: 2 },
+  title: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  subtitle: { fontSize: 12.5 },
+  closeBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  scroll: { maxHeight: 400 },
+  scrollContent: { gap: 14, paddingBottom: 8 },
+  callout: { borderLeftWidth: 3, paddingLeft: 12, paddingVertical: 2 },
+  calloutText: { fontSize: 13.5, lineHeight: 20 },
+  groupCard: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  partRow: { paddingVertical: 10, gap: 6 },
+  partHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  partIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  partTitle: { fontSize: 14.5, fontWeight: '700' },
+  partBody: { fontSize: 13, lineHeight: 19 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
+  legendText: { fontSize: 13.5, lineHeight: 19 },
+  note: { fontSize: 12, lineHeight: 17 },
+  doneBtn: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  doneBtnText: { fontSize: 15, fontWeight: '700' },
+});
+
 const glassStyles = StyleSheet.create({
   card: {
     overflow: 'hidden',

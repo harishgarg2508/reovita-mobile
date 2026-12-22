@@ -135,7 +135,7 @@ function EntryCard({
           </View>
         ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="More actions for this entry" onPress={() => setActionsOpen(true)} hitSlop={8} style={styles.menuBtn}>
-          <Ionicons name="ellipsis-horizontal" size={18} color={p.accent} />
+          <Ionicons name="ellipsis-horizontal-outline" size={18} color={p.accent} />
         </Pressable>
       </View>
       {/* The actions for this entry, in a drawer that slides up from the bottom. */}

@@ -74,11 +74,11 @@ export function MedicalHistoryCalendar() {
       <View style={styles.calendarCard}>
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} hitSlop={8} style={styles.navBtn}>
-            <Ionicons name="chevron-back" size={18} color={p.accent} />
+            <Ionicons name="chevron-back-outline" size={18} color={p.accent} />
           </Pressable>
           <Text style={styles.monthLabel}>{monthLabel}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} hitSlop={8} style={styles.navBtn}>
-            <Ionicons name="chevron-forward" size={18} color={p.accent} />
+            <Ionicons name="chevron-forward-outline" size={18} color={p.accent} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={goToday} hitSlop={8} style={styles.todayBtn}>
             <Text style={styles.todayText}>Today</Text>
