@@ -145,6 +145,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Play Store needs an Android App Bundle (.aab), not an APK. Built and signed with the same release keystore.
+      - name: Build release AAB
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Verify release AAB is signed
+        run: |
+          jarsigner -verify -certs android/app/build/outputs/bundle/release/app-release.aab
+          echo "AAB signature OK"
+
+      - name: Collect release AAB
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/bundle/release/app-release.aab artifacts/reovita-android-release.aab
+
+      - name: Upload release AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: reovita-android-release-aab
+          path: artifacts/reovita-android-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
   # Compiles the app for the iOS Simulator with Xcode. No Apple Developer account, signing or provisioning: the .app is unsigned,
   # which is what the Simulator runs.
   ios-simulator:
