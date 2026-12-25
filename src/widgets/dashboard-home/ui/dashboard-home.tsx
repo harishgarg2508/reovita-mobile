@@ -137,6 +137,7 @@ import { StackIn } from '@shared/ui/stack-in';
   function BiologicalAgeCard({ scheme }: { scheme: 'light' | 'dark' }) {
     const router = useRouter();
     const { result, isLoading } = useBiologicalAge();
+    const [infoOpen, setInfoOpen] = useState(false);
     if (isLoading) return <Skeleton height={150} />;
 
     const light = scheme === 'light';
@@ -178,7 +179,7 @@ import { StackIn } from '@shared/ui/stack-in';
           </View>
         ) : null}
         <Text style={[bioStyles.note, { color: muted }]}>
-          {`Based on ${result.detailsUsed} of ${result.detailsTotal} details you entered. An estimate for your own tracking, not a medical measurement.`}
+          {`Based on ${result.detailsUsed} of ${result.detailsTotal} details you entered.` + (result.missingDetails.length ? ` Not entered yet: ${result.missingDetails.join(", ")}.` : "") + " An estimate for your own tracking, not a medical measurement."}
         </Text>
       </>
     ) : (
@@ -190,7 +191,12 @@ import { StackIn } from '@shared/ui/stack-in';
 
     return (
       <View style={designStyles.overviewSection}>
-        <Text style={[designStyles.glassSectionHeading, { color: headingColor }]}>Biological age</Text>
+        <View style={bioStyles.headingRow}>
+          <Text style={[designStyles.glassSectionHeading, { color: headingColor }]}>Biological age</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="How biological age is calculated" hitSlop={10} onPress={() => setInfoOpen(true)} style={[bioStyles.infoBtn, { borderColor: headingColor }]}>
+            <Ionicons name="information-circle-outline" size={15} color={headingColor} />
+          </Pressable>
+        </View>
         {light ? (
           <View style={[bioStyles.card, { backgroundColor: 'rgba(250, 253, 248, 0.62)', borderColor: 'rgba(40, 100, 69, 0.16)', borderWidth: 1 }]}>
             {cardInner}
@@ -200,6 +206,9 @@ import { StackIn } from '@shared/ui/stack-in';
             {cardInner}
           </GlassCard>
         )}
+        <BottomSheet visible={infoOpen} onClose={() => setInfoOpen(false)} dragHandleOnly>
+          <BioInfoContent onClose={() => setInfoOpen(false)} />
+        </BottomSheet>
       </View>
     );
   }
@@ -1624,7 +1633,184 @@ const footerStyles = StyleSheet.create({
 });
 
 // Styles for the biological age card, matching Figma 108:2.
+type BioFactorGroup = {
+  factor: string;
+  items: readonly { detail: string; years: string }[];
+};
+
+const BIO_ADD_GROUPS: readonly BioFactorGroup[] = [
+  {
+    factor: 'Weight',
+    items: [
+      { detail: 'Under 18.5 BMI', years: '+0.5' },
+      { detail: '25 to 29.9 BMI', years: '+0.75' },
+      { detail: '30 or more BMI', years: '+1.5' },
+    ],
+  },
+  {
+    factor: 'Sleep',
+    items: [
+      { detail: 'Outside 6 to 9 hours', years: '+0.75' },
+      { detail: 'Slightly outside 7 to 8 hours', years: '+0.25' },
+    ],
+  },
+  {
+    factor: 'Stress',
+    items: [
+      { detail: 'Level 4', years: '+0.5' },
+      { detail: 'Level 5', years: '+1' },
+    ],
+  },
+  {
+    factor: 'Smoking',
+    items: [
+      { detail: 'Current smoker', years: '+2' },
+      { detail: 'Former smoker', years: '+0.5' },
+    ],
+  },
+  { factor: 'Alcohol', items: [{ detail: 'Regular alcohol', years: '+0.75' }] },
+  {
+    factor: 'Exercise',
+    items: [
+      { detail: 'No exercise', years: '+1' },
+      { detail: '1 to 2 times a week', years: '+0.25' },
+    ],
+  },
+  { factor: 'Activity', items: [{ detail: 'Mostly sedentary day', years: '+0.5' }] },
+];
+
+const BIO_SUB_GROUPS: readonly BioFactorGroup[] = [
+  { factor: 'Stress', items: [{ detail: 'Level 1 or 2', years: '-0.25' }] },
+  {
+    factor: 'Exercise',
+    items: [
+      { detail: '3 to 4 times a week', years: '-0.25' },
+      { detail: '5 or more times a week', years: '-0.75' },
+    ],
+  },
+  {
+    factor: 'Activity',
+    items: [
+      { detail: 'Moderately active day', years: '-0.25' },
+      { detail: 'Very active day', years: '-0.5' },
+    ],
+  },
+  { factor: 'Baseline', items: [{ detail: 'Stress 3, normal weight, no smoking or regular alcohol', years: '0' }] },
+];
+
+function BioFactorTable({
+  title,
+  groups,
+  theme,
+  scheme,
+}: {
+  title: string;
+  groups: readonly BioFactorGroup[];
+  theme: ReturnType<typeof usePalette>;
+  scheme: 'light' | 'dark';
+}) {
+  const addColor = scheme === 'light' ? '#923C34' : '#FCA5A5';
+  const subColor = scheme === 'light' ? '#286445' : '#6FD08C';
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: theme.textStrong, fontSize: 14, fontWeight: '700' }}>{title}</Text>
+      <View style={[bioTableStyles.table, { borderColor: theme.border, backgroundColor: theme.glassCard }]}>
+        <View style={[bioTableStyles.headerRow, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+          <Text style={[bioTableStyles.headerCell, bioTableStyles.colFactor, { color: theme.muted }]}>Factor</Text>
+          <Text style={[bioTableStyles.headerCell, bioTableStyles.colDetail, { color: theme.muted }]}>Condition</Text>
+          <Text style={[bioTableStyles.headerCell, bioTableStyles.colYears, { color: theme.muted }]}>Years</Text>
+        </View>
+        {groups.map((group, gIdx) => {
+          const isLastGroup = gIdx === groups.length - 1;
+          return (
+            <View
+              key={group.factor}
+              style={[
+                bioTableStyles.groupRow,
+                !isLastGroup && { borderBottomWidth: 1, borderBottomColor: theme.border },
+              ]}>
+              <Text style={[bioTableStyles.cellFactor, bioTableStyles.colFactor, { color: theme.textStrong }]}>{group.factor}</Text>
+              <View style={bioTableStyles.groupItems}>
+                {group.items.map((item, iIdx) => {
+                  const isLastItem = iIdx === group.items.length - 1;
+                  const yearColor = item.years.startsWith('+') ? addColor : item.years.startsWith('-') ? subColor : theme.muted;
+                  return (
+                    <View
+                      key={item.detail}
+                      style={[
+                        bioTableStyles.subRow,
+                        !isLastItem && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border },
+                      ]}>
+                      <Text style={[bioTableStyles.cellDetail, bioTableStyles.colDetail, { color: theme.muted }]}>{item.detail}</Text>
+                      <Text style={[bioTableStyles.cellYears, bioTableStyles.colYears, { color: yearColor }]}>{item.years}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// How the biological age is worked out, shown in the bottom drawer from the info button.
+function BioInfoContent({ onClose }: { onClose: () => void }) {
+  const theme = usePalette();
+  const scheme = useResolvedScheme();
+  const body = { color: theme.muted, fontSize: 13.5, lineHeight: 20 } as const;
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={bioTableStyles.sheetHeader}>
+        <Text style={{ color: theme.textStrong, fontSize: 18, fontWeight: '700', flex: 1 }}>How it is calculated</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={10}
+          onPress={onClose}
+          style={[bioTableStyles.closeBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Ionicons name="close" size={18} color={theme.textStrong} />
+        </Pressable>
+      </View>
+      <ScrollView style={bioTableStyles.scroll} contentContainerStyle={bioTableStyles.scrollContent} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+        <Text style={body}>Biological age is an estimate of how old your body seems, based on your body measures and daily habits. It can be younger or older than your actual age.</Text>
+        <Text style={body}>
+          It starts from your age: this year minus your birth year. Each detail you entered then adds or takes off a few years. The total is capped between 3 years younger and 8 years older.
+        </Text>
+        <BioFactorTable title="What adds years" groups={BIO_ADD_GROUPS} theme={theme} scheme={scheme} />
+        <BioFactorTable title="What takes off years" groups={BIO_SUB_GROUPS} theme={theme} scheme={scheme} />
+        <Text style={[body, { fontSize: 12.5, lineHeight: 18 }]}>
+          The card says how many of the nine details you entered and names any not entered yet. It is an estimate for your own tracking, not a medical measurement.
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const bioTableStyles = StyleSheet.create({
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  closeBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  scroll: { maxHeight: 460 },
+  scrollContent: { gap: 14, paddingBottom: 12 },
+  table: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, gap: 8 },
+  headerCell: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  groupRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, gap: 8 },
+  groupItems: { flex: 1 },
+  subRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 8 },
+  colFactor: { width: 66, paddingTop: 8 },
+  colDetail: { flex: 1 },
+  colYears: { width: 44, textAlign: 'right' },
+  cellFactor: { fontSize: 12.5, fontWeight: '600' },
+  cellDetail: { fontSize: 12.5, lineHeight: 17 },
+  cellYears: { fontSize: 12.5, fontWeight: '700' },
+});
+
 const bioStyles = StyleSheet.create({
+  headingRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 },
+  infoBtn: { alignItems: 'center', justifyContent: 'center', transform: [{ translateY: 2 }] },
+  infoText: { fontSize: 11, fontWeight: '700', lineHeight: 13 },
   card: { borderRadius: 15, borderWidth: 1, padding: 16, gap: 11 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   value: { fontSize: 38, lineHeight: 45, fontWeight: '700', letterSpacing: -0.8 },
