@@ -9,6 +9,7 @@
   import { queryKeys } from '@shared/api';
   import { useHome } from '@entities/home';
   import { useProfileCompleteness, type OnboardingStepKey } from '@entities/profile';
+  import { useBiologicalAge } from '@entities/biological-age';
   import { stepHref, type OnboardingStepNumber } from '@features/onboarding-step';
 import { QUICK_ACCESS_LIMIT, QuickAccessPicker, quickAccessItem, useQuickAccess, type QuickAccessItem } from '@features/quick-access';
   import { bmi, FamilyHealthSummary, useProfileStepSaved } from '@features/profile-details';
@@ -31,6 +32,8 @@ import { StackIn } from '@shared/ui/stack-in';
     bg: '#0F1115',
     card: '#181B20',
     border: '#2A2E37',
+    glassCard: 'rgba(24, 34, 31, 0.68)',
+    glassBorder: 'rgba(111, 208, 140, 0.18)',
     text: '#FFFFFF',
     muted: '#9CA3AF',
     iconBg: '#21252C',
@@ -42,9 +45,11 @@ import { StackIn } from '@shared/ui/stack-in';
     track: '#2A2E37',
   };
   const LIGHT = {
-    bg: '#FFFFFF',
-    card: '#FFFFFF',
-    border: '#E8E6EF',
+    bg: '#F6F1E7',
+    card: '#FBF8F1',
+    border: '#DDD3BF',
+    glassCard: 'rgba(255, 255, 255, 0.72)',
+    glassBorder: 'rgba(40, 100, 69, 0.12)',
     text: '#14121C',
     muted: '#6E6A82',
     iconBg: '#E6F2EA',
@@ -58,7 +63,7 @@ import { StackIn } from '@shared/ui/stack-in';
   type Palette = typeof DARK;
 
   function Card({ p, children, style }: { p: Palette; children: React.ReactNode; style?: object }) {
-    return <View style={[styles.card, { backgroundColor: p.card, borderColor: p.border }, style]}>{children}</View>;
+    return <View style={[styles.card, { backgroundColor: p.glassCard, borderColor: p.glassBorder }, style]}>{children}</View>;
   }
 
 
@@ -88,7 +93,8 @@ import { StackIn } from '@shared/ui/stack-in';
         style={({ pressed }) => [
           styles.toolCard,
           {
-            borderBottomColor: p.border,
+            backgroundColor: p.glassCard,
+            borderColor: p.glassBorder,
             opacity: pressed ? 0.6 : 1,
             transform: [{ scale: pressed ? 0.99 : 1 }],
           },
@@ -125,6 +131,77 @@ import { StackIn } from '@shared/ui/stack-in';
   // The count shown on a row: nothing for none, the number up to 9, then 10+, 20+, 30+ and so on in steps of ten.
   function countLabel(count: number): string {
     return count < 10 ? String(count) : `${Math.floor(count / 10) * 10}+`;
+  }
+
+  // Biological age from the onboarding details. An estimate for the user's own tracking, not a measurement.
+  function BiologicalAgeCard({ scheme }: { scheme: 'light' | 'dark' }) {
+    const router = useRouter();
+    const { result, isLoading } = useBiologicalAge();
+    if (isLoading) return <Skeleton height={150} />;
+
+    const light = scheme === 'light';
+    const headingColor = light ? '#18392B' : '#F5FAF7';
+    const ink = light ? '#18392B' : '#F5FAF7';
+    const muted = light ? '#496555' : 'rgba(229, 244, 235, 0.78)';
+    const factorsBg = light ? '#E2ECDF' : 'rgba(255, 255, 255, 0.08)';
+    const factorsBorder = light ? 'transparent' : 'rgba(111, 208, 140, 0.16)';
+    const positiveColor = light ? '#923C34' : '#FCA5A5';
+    const negativeColor = light ? '#286445' : '#A7F3D0';
+    const actionColor = light ? '#286445' : '#6FD08C';
+
+    const topFactors = result?.factors.slice(0, 3) ?? [];
+    let line = 'Add your birth year to see your biological age.';
+    if (result) {
+      if (Math.abs(result.difference) < 1) line = `Close to your age of ${result.chronologicalAge}.`;
+      else if (result.difference < 0) line = `About ${-result.difference} years younger than your age of ${result.chronologicalAge}.`;
+      else line = `About ${result.difference} years older than your age of ${result.chronologicalAge}.`;
+    }
+
+    const cardInner = result ? (
+      <>
+        <View style={bioStyles.valueRow}>
+          <Text style={[bioStyles.value, { color: ink }]}>{result.biologicalAge}</Text>
+          <Text style={[bioStyles.unit, { color: muted }]}>years</Text>
+        </View>
+        <Text style={[bioStyles.line, { color: muted }]}>{line}</Text>
+        {topFactors.length > 0 ? (
+          <View style={[bioStyles.factors, { backgroundColor: factorsBg, borderColor: factorsBorder, borderWidth: light ? 0 : 1 }]}>
+            <Text style={[bioStyles.factorsTitle, { color: ink }]}>What moves it</Text>
+            {topFactors.map((f) => (
+              <View key={f.label} style={bioStyles.factorRow}>
+                <Text style={[bioStyles.factorLabel, { color: ink }]}>{f.label}</Text>
+                <Text style={[bioStyles.factorYears, { color: f.years > 0 ? positiveColor : negativeColor }]}>
+                  {`${f.years > 0 ? '+' : ''}${f.years} yr`}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <Text style={[bioStyles.note, { color: muted }]}>
+          {`Based on ${result.detailsUsed} of ${result.detailsTotal} details you entered. An estimate for your own tracking, not a medical measurement.`}
+        </Text>
+      </>
+    ) : (
+      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/onboarding/step-1', params: { edit: 'true' } })}>
+        <Text style={[bioStyles.line, { color: muted }]}>{line}</Text>
+        <Text style={[bioStyles.action, { color: actionColor }]}>Add details</Text>
+      </Pressable>
+    );
+
+    return (
+      <View style={designStyles.overviewSection}>
+        <Text style={[designStyles.glassSectionHeading, { color: headingColor }]}>Biological age</Text>
+        {light ? (
+          <View style={[bioStyles.card, { backgroundColor: 'rgba(250, 253, 248, 0.62)', borderColor: 'rgba(40, 100, 69, 0.16)', borderWidth: 1 }]}>
+            {cardInner}
+          </View>
+        ) : (
+          <GlassCard scheme={scheme} style={bioStyles.card}>
+            {cardInner}
+          </GlassCard>
+        )}
+      </View>
+    );
   }
 
   function BmiToolCard({ p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
@@ -203,7 +280,7 @@ import { StackIn } from '@shared/ui/stack-in';
   }
 
   const BRAND_GREEN = "#1F6F3F";
-  const GLASS_CANVAS_LIGHT = '#16382E';
+  const GLASS_CANVAS_LIGHT = '#F6F1E7';
   const GLASS_CANVAS_DARK = '#091411';
 
   function GlassCard({
@@ -217,15 +294,15 @@ import { StackIn } from '@shared/ui/stack-in';
     intensity?: number;
   }) {
     const gradId = useId();
-    const border = scheme === 'dark' ? 'rgba(111, 208, 140, 0.20)' : 'rgba(167, 243, 208, 0.26)';
-    const c1 = scheme === 'dark' ? '#1E3C32' : '#356D59';
-    const c2 = scheme === 'dark' ? '#132821' : '#234C3E';
-    const c3 = scheme === 'dark' ? '#0C1A15' : '#19392F';
+    const border = scheme === 'dark' ? 'rgba(111, 208, 140, 0.22)' : 'rgba(167, 243, 208, 0.30)';
+    const c1 = scheme === 'dark' ? 'rgba(30, 60, 50, 0.72)' : 'rgba(53, 109, 89, 0.88)';
+    const c2 = scheme === 'dark' ? 'rgba(19, 40, 33, 0.76)' : 'rgba(35, 76, 62, 0.90)';
+    const c3 = scheme === 'dark' ? 'rgba(12, 26, 21, 0.80)' : 'rgba(25, 57, 47, 0.92)';
     return (
       <View
         style={[
           glassStyles.card,
-          { backgroundColor: c2, borderColor: border },
+          { backgroundColor: 'transparent', borderColor: border },
           style,
         ]}>
         <Svg
@@ -447,6 +524,12 @@ import { StackIn } from '@shared/ui/stack-in';
     watch: 'Watch',
     critical: 'Critical',
   };
+  const LEVEL_COLOR_LIGHT: Record<string, string> = {
+    healthy: '#286445',
+    recorded: '#496555',
+    watch: '#835111',
+    critical: '#923C34',
+  };
   const LEVEL_COLOR: Record<string, string> = {
     healthy: '#2E9E5B',
     recorded: '#94A3B8',
@@ -463,7 +546,7 @@ import { StackIn } from '@shared/ui/stack-in';
     const muted = light ? '#596170' : 'rgba(245, 250, 247, 0.72)';
     const levelFor = (key: string) => awareness.indicators?.categories.find((c) => c.category === key)?.level ?? 'recorded';
     return (
-      <View style={[designStyles.metricsSection, { backgroundColor: light ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)', borderColor: light ? '#E3EAE6' : 'rgba(255, 255, 255, 0.14)', borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }]}>
+      <View style={[designStyles.metricsSection, { backgroundColor: light ? '#FBF8F1' : 'rgba(255, 255, 255, 0.08)', borderColor: light ? '#DDD3BF' : 'rgba(255, 255, 255, 0.14)', borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }]}>
         <Text style={[designStyles.glassSectionHeading, { color: ink, fontSize: 16 }]}>Conditions on your record</Text>
         <Text style={{ color: muted, fontSize: 12.5, lineHeight: 17 }}>Grouped by the body area they relate to. This is to keep you aware. It is not a diagnosis or advice.</Text>
         {keys.map((key) => (
@@ -719,19 +802,42 @@ import { StackIn } from '@shared/ui/stack-in';
 
         {/* Atmospheric lower glassmorphic section */}
         <View style={designStyles.lowerBody}>
-          <View pointerEvents="none" style={[glassStyles.orbTopRight, { backgroundColor: scheme === 'dark' ? 'rgba(111, 208, 140, 0.14)' : 'rgba(167, 243, 208, 0.18)' }]} />
-          <View pointerEvents="none" style={[glassStyles.orbBottomLeft, { backgroundColor: scheme === 'dark' ? 'rgba(45, 212, 191, 0.08)' : 'rgba(255, 255, 255, 0.10)' }]} />
+          <View pointerEvents="none" style={[glassStyles.orbTopRight, { backgroundColor: scheme === 'dark' ? 'rgba(111, 208, 140, 0.16)' : 'rgba(40, 100, 69, 0.09)' }]} />
+          <View pointerEvents="none" style={[glassStyles.orbBottomLeft, { backgroundColor: scheme === 'dark' ? 'rgba(45, 212, 191, 0.10)' : 'rgba(34, 107, 75, 0.07)' }]} />
 
           {familyView ? null : (
             <View style={designStyles.overviewSection}>
-              <Text style={designStyles.glassSectionHeading}>Health overview</Text>
+              <Text style={[designStyles.glassSectionHeading, { color: scheme === 'dark' ? '#F5FAF7' : '#18392B' }]}>Health overview</Text>
               <View style={designStyles.overviewRow}>
                 {PART_CARDS.map((part) => {
                   const score = data?.health_score_parts?.[part.key] ?? null;
                   // Every tile reads the server's level for its part, so the label matches the score the server computed.
                   const serverLevel = conditionAwareness.data?.partLevels?.[part.key] ?? null;
                   const statusLabel = serverLevel ? LEVEL_LABEL[serverLevel] : partStatus(score);
-                  const statusColor = serverLevel ? LEVEL_COLOR[serverLevel] : partStatusColor(score, p);
+                  const statusColor = serverLevel
+                    ? (scheme === 'light' ? LEVEL_COLOR_LIGHT[serverLevel] : LEVEL_COLOR[serverLevel])
+                    : scheme === 'light'
+                      ? (score === null ? '#496555' : score >= 70 ? '#286445' : score >= 40 ? '#835111' : '#923C34')
+                      : partStatusColor(score, p);
+                  const overviewInner = (
+                    <>
+                      <View style={designStyles.overviewTop}>
+                        <View style={[designStyles.overviewIconPill, scheme === 'light' ? { backgroundColor: '#E2ECDF' } : null]}>
+                          <Ionicons name={part.icon} size={15} color={scheme === 'light' ? '#286445' : '#E6F7EE'} />
+                        </View>
+                        <Ionicons name="chevron-forward" size={14} color={scheme === 'light' ? '#496555' : 'rgba(245, 250, 247, 0.72)'} />
+                      </View>
+                      <Text style={[designStyles.overviewLabel, scheme === 'light' ? { color: '#18392B' } : null]} numberOfLines={1}>
+                        {part.label}
+                      </Text>
+                      <View style={designStyles.statusRow}>
+                        <View style={[designStyles.dot, { backgroundColor: statusColor }]} />
+                        <Text style={[Type.small, { color: statusColor }]} numberOfLines={1}>
+                          {statusLabel}
+                        </Text>
+                      </View>
+                    </>
+                  );
                   return (
                     <Pressable
                       key={part.key}
@@ -741,23 +847,15 @@ import { StackIn } from '@shared/ui/stack-in';
                         router.push(part.route === '/(app)/reports/upload' ? part.route : { pathname: part.route, params: { edit: 'true' } })
                       }
                       style={designStyles.overviewCardPressable}>
-                      <GlassCard scheme={scheme} style={designStyles.overviewCard}>
-                        <View style={designStyles.overviewTop}>
-                          <View style={designStyles.overviewIconPill}>
-                            <Ionicons name={part.icon} size={15} color="#E6F7EE" />
-                          </View>
-                          <Ionicons name="chevron-forward" size={14} color="rgba(245, 250, 247, 0.72)" />
+                      {scheme === 'light' ? (
+                        <View style={[designStyles.overviewCard, { backgroundColor: 'rgba(250, 253, 248, 0.62)', borderColor: 'rgba(40, 100, 69, 0.16)', borderWidth: 1 }]}>
+                          {overviewInner}
                         </View>
-                        <Text style={designStyles.overviewLabel} numberOfLines={1}>
-                          {part.label}
-                        </Text>
-                        <View style={designStyles.statusRow}>
-                          <View style={[designStyles.dot, { backgroundColor: statusColor }]} />
-                          <Text style={[Type.small, { color: statusColor }]} numberOfLines={1}>
-                            {statusLabel}
-                          </Text>
-                        </View>
-                      </GlassCard>
+                      ) : (
+                        <GlassCard scheme={scheme} style={designStyles.overviewCard}>
+                          {overviewInner}
+                        </GlassCard>
+                      )}
                     </Pressable>
                   );
                 })}
@@ -770,6 +868,8 @@ import { StackIn } from '@shared/ui/stack-in';
               <MetricTiles p={p} scheme={scheme} offline={offline} familyView={familyView} lockedFor={lockedFor} />
             </View>
           )}
+
+          {familyView ? null : <BiologicalAgeCard scheme={scheme} />}
 
           <DashboardFooter p={p} scheme={scheme} />
         </View>
@@ -894,33 +994,47 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
     .filter((item): item is QuickAccessItem => !!item && !(familyView && !!item.hideWhenFamily) && !(offline && !!item.hideWhenOffline));
   const isLocked = (item: QuickAccessItem) => !!item.feature && lockedFor(item.feature);
   const openQuick = (item: QuickAccessItem) => (isLocked(item) ? router.push('/(app)/settings/subscription' as never) : router.push(withReturn(item.route, '/dashboard')));
-  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false, locked = false) => (
-    <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={{ flex: 1 }}>
-      <GlassCard scheme={scheme} style={[designStyles.tile, { flex: 1 }, tall ? { paddingVertical: 12, paddingHorizontal: 14 } : null]}>
-        <View style={designStyles.glassTileIcon}>
-          <Ionicons name={icon} size={18} color="#E6F7EE" />
+  const row = (title: string, subtitle: string | null, icon: React.ComponentProps<typeof Ionicons>['name'], onPress: () => void, tall = false, locked = false) => {
+    const light = scheme === 'light';
+    const tileInner = (
+      <>
+        <View style={[designStyles.glassTileIcon, light ? { backgroundColor: '#E2ECDF' } : null]}>
+          <Ionicons name={icon} size={18} color={light ? '#286445' : '#E6F7EE'} />
         </View>
         <View style={designStyles.flex}>
-          <Text style={[designStyles.glassTileTitle, tall ? { fontSize: 15 } : null]} numberOfLines={1}>{title}</Text>
-          {subtitle ? <Text style={designStyles.glassTileSub} numberOfLines={1}>{subtitle}</Text> : null}
+          <Text style={[designStyles.glassTileTitle, tall ? { fontSize: 15 } : null, light ? { color: '#18392B' } : null]} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={[designStyles.glassTileSub, light ? { color: '#496555' } : null]} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
-        {locked ? <PremiumBadge /> : <Ionicons name="chevron-forward" size={16} color="rgba(245, 250, 247, 0.72)" />}
-      </GlassCard>
-    </Pressable>
-  );
+        {locked ? <PremiumBadge /> : <Ionicons name="chevron-forward" size={16} color={light ? '#496555' : 'rgba(245, 250, 247, 0.72)'} />}
+      </>
+    );
+    return (
+      <Pressable key={title} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={{ flex: 1 }}>
+        {light ? (
+          <View style={[designStyles.tile, { flex: 1, backgroundColor: 'rgba(250, 253, 248, 0.62)', borderColor: 'rgba(40, 100, 69, 0.16)', borderWidth: 1 }, tall ? { paddingVertical: 12, paddingHorizontal: 14 } : null]}>
+            {tileInner}
+          </View>
+        ) : (
+          <GlassCard scheme={scheme} style={[designStyles.tile, { flex: 1 }, tall ? { paddingVertical: 12, paddingHorizontal: 14 } : null]}>
+            {tileInner}
+          </GlassCard>
+        )}
+      </Pressable>
+    );
+  };
   return (
     <View style={designStyles.metricsSection}>
       <View style={styles.metricHead}>
-        <Text style={designStyles.glassSectionHeading}>Metrics and tools</Text>
+        <Text style={[designStyles.glassSectionHeading, { color: scheme === 'dark' ? '#F5FAF7' : '#18392B' }]}>Metrics and tools</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Explore all metrics and tools" onPress={() => router.push('/(app)/metrics' as never)} hitSlop={10}>
           <View style={designStyles.exploreLink}>
-            <Text style={designStyles.exploreLinkText}>Explore all</Text>
-            <Ionicons name="arrow-forward" size={13} color="#F5FAF7" />
+            <Text style={[designStyles.exploreLinkText, { color: scheme === 'dark' ? '#F5FAF7' : '#286445' }]}>Explore all</Text>
+            <Ionicons name="arrow-forward" size={13} color={scheme === 'dark' ? '#F5FAF7' : '#286445'} />
           </View>
         </Pressable>
       </View>
       {quickItems.length === 0 ? (
-        <Text style={[Type.small, { color: 'rgba(245, 250, 247, 0.72)' }]}>No tiles are showing. Tap Edit on Metrics and tools to choose up to 4.</Text>
+        <Text style={[Type.small, { color: scheme === 'dark' ? 'rgba(245, 250, 247, 0.72)' : '#496555' }]}>No tiles are showing. Tap Edit on Metrics and tools to choose up to 4.</Text>
       ) : (
         <>
           <View style={designStyles.bento}>
@@ -1219,7 +1333,10 @@ function MetricTiles({ p: _p, scheme, offline, familyView, lockedFor }: { p: Pal
       gap: 14,
       minHeight: 64,
       paddingVertical: 14,
-      borderBottomWidth: Rule,
+      paddingHorizontal: 14,
+      marginBottom: 10,
+      borderRadius: 18,
+      borderWidth: 1,
     },
     toolIconTile: {
       width: 40,
@@ -1435,7 +1552,10 @@ const designStyles = StyleSheet.create({
 });
 
 function DashboardFooter({ p: _p, scheme }: { p: Palette; scheme: 'light' | 'dark' }) {
-  const markRgb = '#FFFFFF';
+  const light = scheme === 'light';
+  const markRgb = light ? '#18392B' : '#FFFFFF';
+  const borderTopColor = light ? '#C9DBC8' : 'rgba(255, 255, 255, 0.16)';
+  const legalColor = light ? '#496555' : 'rgba(245, 250, 247, 0.65)';
   const { width: windowWidth } = useWindowDimensions();
   const [wrapWidth, setWrapWidth] = useState(Math.max(240, windowWidth - 44));
   const activeWidth = wrapWidth > 0 ? wrapWidth : Math.max(240, windowWidth - 44);
@@ -1447,9 +1567,9 @@ function DashboardFooter({ p: _p, scheme }: { p: Palette; scheme: 'light' | 'dar
   });
 
   return (
-    <View style={[footerStyles.footer, { borderTopColor: 'rgba(255, 255, 255, 0.16)' }]}>
-      <Text style={[footerStyles.legal, { color: 'rgba(245, 250, 247, 0.65)' }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
-      <Text style={[footerStyles.legal, { color: 'rgba(245, 250, 247, 0.65)' }]}>
+    <View style={[footerStyles.footer, { borderTopColor }]}>
+      <Text style={[footerStyles.legal, { color: legalColor }]}>© {new Date().getFullYear()} Reovita. All rights reserved.</Text>
+      <Text style={[footerStyles.legal, { color: legalColor }]}>
         Reovita helps you understand your health information. It does not provide a medical assessment or replace advice from your doctor.
       </Text>
       <View
@@ -1501,4 +1621,20 @@ const footerStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
+});
+
+// Styles for the biological age card, matching Figma 108:2.
+const bioStyles = StyleSheet.create({
+  card: { borderRadius: 15, borderWidth: 1, padding: 16, gap: 11 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  value: { fontSize: 38, lineHeight: 45, fontWeight: '700', letterSpacing: -0.8 },
+  unit: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
+  line: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  action: { marginTop: 6, fontSize: 14, fontWeight: '700' },
+  factors: { borderRadius: 10, padding: 10, gap: 6 },
+  factorsTitle: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  factorRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  factorLabel: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  factorYears: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  note: { fontSize: 11, lineHeight: 16, fontWeight: '400' },
 });

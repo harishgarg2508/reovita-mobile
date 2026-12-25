@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -111,7 +112,7 @@ export function ProfileMenu({
             disabled={remove.isPending}
             onPress={() => setPending({ kind: 'delete', subject_id: profile.subject_id, label: profile.nickname ?? 'This family member' })}
           >
-            <Ionicons name="trash-outline" size={20} color={p.red} />
+            <TrashIcon size={20} color={p.red} />
           </Pressable>
         ) : null}
         </View>
@@ -191,4 +192,17 @@ function makeStyles(p: Palette) {
     },
     addText: { ...Type.bodyStrong, color: p.accent },
   });
+}
+
+// A trash can drawn as SVG. Ionicons' glyph did not show in the Android build, so the icon is drawn here.
+function TrashIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 7h16" />
+      <Path d="M9 7V5h6v2" />
+      <Path d="M6 7l1 12h10l1-12" />
+      <Path d="M10 11v5" />
+      <Path d="M14 11v5" />
+    </Svg>
+  );
 }

@@ -7,7 +7,7 @@
     },
     {
       "file": "src/widgets/dashboard-home/ui/dashboard-home.tsx",
-      "contains": "It is not a diagnosis.",
+      "contains": "It is not a diagnosis or advice.",
       "reason": "Same disclaimer on the dashboard score card. The word is negated. Needs clinical reviewer sign-off."
     }
   ]

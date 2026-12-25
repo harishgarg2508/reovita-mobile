@@ -26,7 +26,7 @@ export default function ConsentRoute() {
 
   // Onboarding complete: always the dashboard. Only the review link opens the screens again.
   if (review !== 'true') {
-    if (consent.isLoading || status.isLoading) return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    if (consent.isLoading || status.isLoading) return <View style={{ flex: 1, backgroundColor: '#F6F1E7' }} />;
     if (status.data?.dashboard_access) return <Redirect href="/(app)/(tabs)/dashboard" />;
     if (consent.isSuccess && consent.granted) return <Redirect href="/(app)/(tabs)/dashboard" />;
   }

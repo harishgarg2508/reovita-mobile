@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '@shared/ui';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -11,7 +11,7 @@ import { type CalorieDay, type CalorieMeal, type MacroTotals } from '@entities/c
 import { AnalyzingMealCard, useFoodScanPhoto, useFoodScans, type FoodScanView, type MealScanResult } from '@entities/food-scan';
 import { tapConfirm, tapSelection } from '@shared/lib';
 import { goBackOr } from '@shared/ui';
-import { AnimatedDock, type DockItem } from '@shared/ui/bottom-dock';
+import { FlatDock, type DockItem } from '@shared/ui/bottom-dock';
 import { Disclaimer } from '@shared/ui/disclaimer';
 import { Font } from '@shared/ui/theme';
 import { useResolvedScheme } from '@shared/ui/theme/theme-context';
@@ -175,7 +175,7 @@ export function TrackerDashboard({
   const insets = useSafeAreaInsets();
 
   // The tab is the address: ?progress=true is Progress, ?home=true (or nothing) is Home.
-  const query = useLocalSearchParams<{ progress?: string; return?: string }>();
+  const query = useLocalSearchParams<{ progress?: string; return?: string; log?: string }>();
   const tab: TabKey = query.progress === 'true' ? 'progress' : 'home';
   const setTab = (next: TabKey) =>
     router.replace(
@@ -184,8 +184,19 @@ export function TrackerDashboard({
         : { pathname: '/(app)/calorie-tracker', params: { home: 'true', ...(query.return ? { return: query.return } : {}) } }) as Href,
     );
 
-  const [selectedKey, setSelectedKey] = useState<string>(day.date);
+  // The day picked on the strip. Until a day is picked, and each time the screen opens, the selected day is today.
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const selectedKey = pickedKey ?? day.date;
+  const setSelectedKey = setPickedKey;
+  useFocusEffect(useCallback(() => setPickedKey(null), []));
+  useEffect(() => setPickedKey(null), [tab, day.date]);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Log from another tracker view opens Home with ?log=true: the scanner opens straight away, and the flag is cleared.
+  useEffect(() => {
+    if (query.log !== 'true') return;
+    setScannerOpen(true);
+    router.setParams({ log: undefined });
+  }, [query.log, router]);
   const scanner = useMealScanner();
   const [scanPhotoUri, setScanPhotoUri] = useState<string | null>(null);
 
@@ -502,25 +513,13 @@ export function TrackerDashboard({
         </View>
       )}
 
-      <AnimatedDock
-        left={dockLeft}
-        right={dockRight}
-        activeIndex={tab === 'home' ? 0 : 1}
-        centerLabel="Log a meal"
-        centerHidden={!activeDayData.isToday}
-        centerIcon={<Ionicons name="add" size={28} color={t.inkInverse} />}
-        onCenterPress={() => {
-          tapConfirm();
-          setScannerOpen(true);
-        }}
+      <FlatDock
+        items={[
+          ...dockLeft,
+          ...(activeDayData.isToday ? [{ key: 'log', label: 'Log', accessibilityLabel: 'Log a meal', focused: false, renderIcon: (color: string) => <Ionicons name="add-circle-outline" size={22} color={color} />, onPress: () => { tapConfirm(); setScannerOpen(true); } }] : []),
+          ...dockRight,
+        ]}
         bottomInset={insets.bottom}
-        colors={{
-          accent: t.accent,
-          inactive: t.inkMuted,
-          fabBg: t.accent,
-          surface: t.card,
-          border: t.border,
-        }}
       />
 
 
@@ -629,6 +628,8 @@ function makeStyles(t: TrackerTokens) {
     heroCard: {
       backgroundColor: t.mint,
       borderRadius: 20,
+      borderWidth: 1,
+      borderColor: t.border,
       padding: 16,
       flexDirection: 'row',
       alignItems: 'center',

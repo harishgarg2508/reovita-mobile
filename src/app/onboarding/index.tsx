@@ -17,7 +17,7 @@ export default function OnboardingEntry() {
   const status = useProfileCompleteness();
 
   if (consent.isLoading) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#F6F1E7' }} />;
   }
   // Onboarding complete: always the dashboard.
   if (status.data?.dashboard_access) {
@@ -41,7 +41,7 @@ export default function OnboardingEntry() {
   }
 
   if (status.isLoading || !status.data) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#F6F1E7' }} />;
   }
 
   const next = status.data.next_step;

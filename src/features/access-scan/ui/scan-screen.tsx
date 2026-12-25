@@ -851,7 +851,7 @@ function makeStyles(p: Palette) {
     heroCircle: { width: 200, height: 200, borderRadius: 100, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' },
     heroTitle: { fontSize: 30, fontFamily: 'Poppins_600SemiBold', color: p.textStrong, textAlign: 'center', marginTop: 12 },
     heroSub: { fontSize: 15, color: p.muted, textAlign: 'center', marginBottom: 8 },
-    bigPrimary: { height: 62, borderRadius: 31, backgroundColor: p.accent, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, gap: 14 },
+    bigPrimary: { height: 62, borderRadius: 999, backgroundColor: p.accent, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, gap: 14 },
     bigPrimaryText: { flex: 1, fontSize: 17, fontFamily: 'Poppins_600SemiBold', color: '#FFFFFF' },
     bigSecondary: { height: 62, borderRadius: 31, borderWidth: 1.5, borderColor: p.accent, backgroundColor: p.card, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, gap: 14 },
     bigSecondaryText: { flex: 1, fontSize: 17, fontFamily: 'Poppins_600SemiBold', color: p.accent },

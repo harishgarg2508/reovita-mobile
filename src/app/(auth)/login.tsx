@@ -25,7 +25,7 @@ export default function LoginRoute() {
 
   // Wait for the session check so a signed-in user never sees the login screen.
   if (sessionStatus === 'loading') {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#F6F1E7' }} />;
   }
   if (signedIn) {
     return <Redirect href="/(app)/(tabs)/dashboard" />;

@@ -229,7 +229,7 @@ function makeStyles(p: Palette) {
   return StyleSheet.create({
     container: { flex: 1, paddingHorizontal: 16, gap: 12 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    back: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' },
+    back: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: p.glassBorder, backgroundColor: p.glassCard, alignItems: 'center', justifyContent: 'center' },
     headerText: { flex: 1 },
     title: { fontSize: 22, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
     subtitle: { fontSize: 13, color: p.muted, marginTop: 2 },
@@ -242,7 +242,7 @@ function makeStyles(p: Palette) {
     lineToDot: { top: 0, bottom: undefined, height: DOT / 2 + 6 + 0 },
     lineFull: { top: 0, bottom: 0 },
     dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 2, marginTop: 14, alignItems: 'center', justifyContent: 'center' },
-    card: { flex: 1, marginBottom: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, gap: 3 },
+    card: { flex: 1, marginBottom: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: p.glassBorder, backgroundColor: p.glassCard, gap: 3 },
     cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     stepTitle: { flex: 1, fontSize: 14.5, fontFamily: 'Poppins_600SemiBold', color: p.textStrong },
     count: { fontFamily: 'Poppins_600SemiBold', color: p.muted },

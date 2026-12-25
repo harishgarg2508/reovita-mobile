@@ -97,7 +97,7 @@ function makeStyles(p: Palette) {
     sectionTitle: { flex: 1, fontSize: 20, lineHeight: 27, fontWeight: '700', color: p.textStrong },
     addEntryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: p.accent },
     addEntryText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: p.onAccent },
-    toggle: { flexDirection: 'row', gap: 4, backgroundColor: p.surface, borderRadius: 16, borderWidth: 1, borderColor: p.border, padding: 4 },
+    toggle: { flexDirection: 'row', gap: 4, backgroundColor: p.glassCard, borderRadius: 16, borderWidth: 1, borderColor: p.glassBorder, padding: 4 },
     toggleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 40, borderRadius: 12 },
     toggleOn: { backgroundColor: p.accent },
     toggleText: { fontSize: 14, fontWeight: '600', color: p.accent },

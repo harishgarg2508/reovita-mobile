@@ -40,12 +40,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="medications"
-        options={{
-          title: 'Insights',
-        }}
-      />
-      <Tabs.Screen
         name="records"
         options={{
           title: 'Records',

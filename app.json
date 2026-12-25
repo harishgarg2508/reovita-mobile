@@ -14,7 +14,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#F6F1E7",
         "foregroundImage": "./assets/images/app-icon/reovita-logo-foreground.png",
         "monochromeImage": "./assets/images/app-icon/reovita-logo-foreground.png"
       },
@@ -48,7 +48,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#F6F1E7",
           "image": "./assets/images/app-icon/reovita-logo.png",
           "imageWidth": 120
         }

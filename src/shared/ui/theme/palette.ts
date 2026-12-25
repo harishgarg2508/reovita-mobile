@@ -3,13 +3,15 @@ import { useResolvedScheme, type ResolvedScheme } from './theme-context';
 // One palette per theme. Screens read the colours from here, so one toggle changes the whole app.
 export const PALETTES = {
   light: {
-    bg: '#FFFFFF',
-    surface: '#F4F9F6',
-    card: '#FFFFFF',
-    border: '#DCE8E1',
-    text: '#191C24',
-    textStrong: '#141917',
-    muted: '#596170',
+    bg: '#F6F1E7',
+    surface: '#EFE8D8',
+    card: '#FBF8F1',
+    border: '#DDD3BF',
+    glassCard: 'rgba(255, 255, 255, 0.92)',
+    glassBorder: 'rgba(40, 100, 69, 0.12)',
+    text: '#1E2A24',
+    textStrong: '#141D18',
+    muted: '#5F6B63',
     accent: '#226B4B',
     // Filled buttons. Dark mode uses a deep green so white text reads on it.
     buttonFill: '#226B4B',
@@ -20,7 +22,7 @@ export const PALETTES = {
     redSoft: '#FDEEF0',
     input: '#FFFFFF',
     // Home Mint / Emerald atmospheric & gradient card tokens
-    canvasBg: '#16382E',
+    canvasBg: '#F6F1E7',
     heroBg: '#FFFFFF',
     heroBorder: '#E2EBE5',
     cardGradStart: '#356D59',
@@ -40,6 +42,8 @@ export const PALETTES = {
     surface: '#14211D',
     card: '#161B1A',
     border: '#242D2A',
+    glassCard: 'rgba(24, 34, 31, 0.68)',
+    glassBorder: 'rgba(111, 208, 140, 0.18)',
     text: '#F3F7F5',
     textStrong: '#FFFFFF',
     muted: '#93A8A0',

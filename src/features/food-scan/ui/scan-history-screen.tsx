@@ -9,7 +9,7 @@ import { useDeleteFoodScan, useFoodScanPhoto, useInfiniteFoodScans, type FoodSca
 import { tapConfirm, tapSelection, useScrollToTopOnFocus } from '@shared/lib';
 import { useIsOffline } from '@shared/lib/network-status';
 import { ConfirmDialog } from '@shared/ui';
-import { AnimatedDock, type DockItem } from '@shared/ui/bottom-dock';
+import { FlatDock, type DockItem } from '@shared/ui/bottom-dock';
 import { goBackOr } from '@shared/ui/screen-back/screen-back-button';
 import { Font, usePalette, useResolvedScheme } from '@shared/ui/theme';
 
@@ -75,7 +75,8 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
     return out;
   }, [items]);
 
-  const isTrackerHistory = kind === 'meal' && backTo === '/(app)/calorie-tracker';
+  // The meal history always shows the calorie tab bar, whichever screen opened it.
+  const isTrackerHistory = kind === 'meal';
   const title = kind === 'fridge' ? 'Fridge scans' : 'Meal history';
   const icon = kind === 'fridge' ? 'nutrition-outline' : 'restaurant-outline';
   const back = () => goBackOr(router, backTo ?? ROUTES[kind]);
@@ -260,24 +261,22 @@ export function ScanHistoryScreen({ kind, backTo }: { kind: FoodScanKind; backTo
       </ScrollView>
 
       {isTrackerHistory ? (
-        <AnimatedDock
-          left={dockLeft}
-          right={dockRight}
-          activeIndex={2}
-          centerLabel="Log a meal"
-          centerIcon={<Ionicons name="add" size={28} color={onAccent} />}
-          onCenterPress={() => {
-            tapConfirm();
-            router.replace({ pathname: '/(app)/calorie-tracker', params: { home: 'true' } } as Href);
-          }}
+        <FlatDock
+          items={[
+            ...dockLeft,
+            {
+              key: 'log',
+              label: 'Log',
+              focused: false,
+              renderIcon: (color) => <Ionicons name="add-circle-outline" size={22} color={color} />,
+              onPress: () => {
+                tapConfirm();
+                router.replace({ pathname: '/(app)/calorie-tracker', params: { home: 'true', log: 'true' } } as Href);
+              },
+            },
+            ...dockRight,
+          ]}
           bottomInset={insets.bottom}
-          colors={{
-            accent,
-            inactive: p.muted,
-            fabBg: accent,
-            surface: p.card,
-            border: p.border,
-          }}
         />
       ) : null}
 

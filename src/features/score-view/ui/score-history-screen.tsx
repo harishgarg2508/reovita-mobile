@@ -95,7 +95,7 @@ export function ScoreHistoryScreen() {
           <Text style={styles.section}>All scores</Text>
           <View style={styles.list}>
             {newestFirst.map((entry, index) => (
-              <View key={entry.created_at} style={[styles.item, index > 0 && styles.itemBorder]}>
+              <View key={entry.created_at} style={styles.item}>
                 <View style={styles.row}>
                   <View>
                     <Text style={styles.itemDate}>{longDate(entry.created_at)}</Text>
@@ -154,14 +154,14 @@ function makeStyles(p: Palette) {
     center: { paddingVertical: 60, alignItems: 'center' },
     // The latest score and its graph are the one framed object; the list of scores is rows on rules.
     card: { backgroundColor: p.card, borderRadius: 22, borderWidth: Rule, borderColor: p.border, padding: 16, gap: 12 },
-    list: { borderTopWidth: Rule, borderTopColor: p.border },
+    list: { gap: 12 },
     cardTitle: { ...Type.heading, color: p.textStrong },
     muted: { ...Type.small, color: p.muted },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     right: { alignItems: 'flex-end', gap: 6, flexShrink: 1 },
     total: { ...Type.figure, color: p.textStrong },
     section: { ...Type.title, color: p.textStrong, marginBottom: -Gap.inner },
-    item: { gap: 4, paddingVertical: 16, borderBottomWidth: Rule, borderBottomColor: p.border },
+    item: { gap: 4, padding: 16, borderRadius: 18, borderWidth: Rule, borderColor: p.border, backgroundColor: p.card },
     itemBorder: {},
     itemDate: { ...Type.bodyStrong, color: p.textStrong },
     itemRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
