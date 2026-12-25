@@ -273,6 +273,8 @@ function makeStyles(t: TrackerTokens) {
     mintCard: {
       backgroundColor: t.mint,
       borderRadius: 20,
+      borderWidth: 1,
+      borderColor: t.border,
       padding: 16,
       gap: 12,
     },

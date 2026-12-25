@@ -185,7 +185,7 @@ function formatLong(iso: string): string {
 function makeStyles(p: Palette) {
   return StyleSheet.create({
     wrap: { gap: 16 },
-    calendarCard: { borderRadius: 20, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, paddingHorizontal: 13, paddingVertical: 14, gap: 10 },
+    calendarCard: { borderRadius: 20, borderWidth: 1, borderColor: p.glassBorder, backgroundColor: p.glassCard, paddingHorizontal: 13, paddingVertical: 14, gap: 10 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 7 },
     navBtn: { width: 35, height: 35, borderRadius: 12, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' },
     monthLabel: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '700', color: p.textStrong, paddingLeft: 2 },
@@ -213,7 +213,7 @@ function makeStyles(p: Palette) {
     chip: { maxWidth: '96%', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, backgroundColor: p.redSoft },
     chipText: { fontSize: 9.5, fontWeight: '700', color: p.red },
     sub: { fontSize: 13, fontWeight: '700', color: p.muted, marginTop: 4 },
-    entry: { gap: 3, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: p.border, backgroundColor: p.card },
+    entry: { gap: 3, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: p.glassBorder, backgroundColor: p.glassCard },
     entryTitle: { fontSize: 14, fontWeight: '700', color: p.textStrong },
     entryLine: { fontSize: 13, color: p.text },
   });

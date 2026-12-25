@@ -357,8 +357,8 @@ function makeStyles(p: Palette) {
     list: { gap: 0 },
     footer: { paddingVertical: 12 },
     // A record is a row on a rule, not a box: the file and date, the details, the actions.
-    card: { borderBottomWidth: Rule, borderBottomColor: p.border, paddingVertical: Gap.group - 6, gap: Gap.inner + 4, position: 'relative' },
-    eyeBtn: { position: 'absolute', top: Gap.group - 9, right: 0, zIndex: 2, padding: 4 },
+    card: { backgroundColor: p.glassCard, borderWidth: 1, borderColor: p.glassBorder, borderRadius: 18, padding: 16, marginBottom: 12, gap: Gap.inner + 4, position: 'relative' },
+    eyeBtn: { position: 'absolute', top: Gap.group - 9, right: 12, zIndex: 2, padding: 4 },
     deleteWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 25, borderWidth: 1.5, borderColor: '#C22F43' },
     deleteText: { ...Type.label, color: '#C22F43' },
     head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 72 },

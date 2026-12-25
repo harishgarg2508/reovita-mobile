@@ -63,7 +63,7 @@ export function PlanSettings({
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={[
         styles.page,
-        { paddingTop: 8, paddingBottom: Math.max(insets.bottom, 20) + 24 },
+        { paddingTop: 8, paddingBottom: insets.bottom + 110 },
       ]}
       showsVerticalScrollIndicator={false}>
 
@@ -124,7 +124,7 @@ export function PlanSettings({
 
 function makeStyles(t: TrackerTokens) {
   return StyleSheet.create({
-    dietCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 20, padding: 16 },
+    dietCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.border, padding: 16 },
     dietTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     page: {
       paddingHorizontal: 22,
@@ -177,7 +177,7 @@ function makeStyles(t: TrackerTokens) {
     },
     mintCard: {
       backgroundColor: t.mint,
-      borderRadius: 20,
+      borderRadius: 20, borderWidth: 1, borderColor: t.border,
       padding: 16,
       gap: 4,
     },
@@ -238,7 +238,7 @@ function makeStyles(t: TrackerTokens) {
     },
     guideCard: {
       backgroundColor: t.mint,
-      borderRadius: 16,
+      borderRadius: 16, borderWidth: 1, borderColor: t.border,
       padding: 14,
       flexDirection: 'row',
       alignItems: 'flex-start',

@@ -1,9 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { queryKeys } from '@shared/api';
 import { useCalorieDay, usePlanAnswers } from '@entities/calorie-tracker';
+import { tapSelection } from '@shared/lib';
+import { FlatDock } from '@shared/ui/bottom-dock';
 import { usePalette } from '@shared/ui/theme';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -26,6 +30,7 @@ function editHref(key: keyof typeof QUIZ_STEP_BY_QUERY): Href {
 
 export function CalorieTrackerScreen() {
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const day = useCalorieDay();
   const answers = usePlanAnswers();
@@ -36,11 +41,8 @@ export function CalorieTrackerScreen() {
   const settingsHref = (query.return ? { pathname: '/(app)/calorie-tracker', params: { settings: 'true', return: query.return } } : SETTINGS) as Href;
   const settingsOpen = query.settings === 'true';
   const editKey = (Object.keys(QUIZ_STEP_BY_QUERY) as (keyof typeof QUIZ_STEP_BY_QUERY)[]).find((k) => query[k] === 'true');
-  const hasView = query.home === 'true' || query.progress === 'true' || settingsOpen;
-  // A bare /calorie-tracker opens Home: the address always names the view.
-  useEffect(() => {
-    if (!hasView) router.replace(homeHref);
-  }, [hasView, router]);
+  // A bare /calorie-tracker shows Home without rewriting the address. The old redirect replaced a Plan tap with Home
+  // whenever the params had not arrived yet, so the first tap went to Home and only the second one opened Plan.
 
   const progressOpen = query.progress === 'true';
   // The device back button steps back through the tracker's own views (edit, settings or progress) to Home. From Home it

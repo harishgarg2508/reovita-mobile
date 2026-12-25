@@ -173,7 +173,13 @@ export function CalendarScreen() {
                 accessibilityState={{ checked: on }}
                 onPress={() => toggleFilter(chip.key)}
                 style={[styles.chip, on && styles.chipOn]}>
-                <View style={[styles.dot, { backgroundColor: kindColor(chip.kind, colors) }, !on && styles.dotOff]} />
+                <View
+                  style={[
+                    styles.box,
+                    on ? { backgroundColor: kindColor(chip.kind, colors), borderColor: kindColor(chip.kind, colors) } : styles.boxOff,
+                  ]}>
+                  {on ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : null}
+                </View>
                 <Text style={[styles.chipText, on && styles.chipTextOn]}>{chip.label}</Text>
               </Pressable>
             );
@@ -346,11 +352,12 @@ const createStyles = (colors: FormColors) =>
     monthCount: { fontFamily: 'Poppins_400Regular', fontSize: 13, color: colors.muted },
     monthNav: { flexDirection: 'row', gap: 8 },
     chips: { gap: 8, paddingHorizontal: 2 },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-    chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingLeft: 10, paddingRight: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+    chipOn: { borderColor: colors.accent },
     chipText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.muted },
     chipTextOn: { color: colors.accent },
-    dotOff: { opacity: 0.35 },
+    box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+    boxOff: { borderColor: colors.muted, backgroundColor: 'transparent' },
     card: { borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 10 },
     weekRow: { flexDirection: 'row' },
     weekday: { flex: 1, textAlign: 'center', fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.muted, paddingBottom: 8 },

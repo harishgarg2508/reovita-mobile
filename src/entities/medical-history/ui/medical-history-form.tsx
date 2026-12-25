@@ -546,7 +546,7 @@ function makeStyles(p: Palette) {
     footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 24, paddingVertical: 12, borderTopWidth: Rule, borderTopColor: p.border, backgroundColor: p.bg },
     cancelBtn: { flex: 1, height: 52, borderRadius: 14, borderWidth: 1, borderColor: p.accent, backgroundColor: p.card, alignItems: 'center', justifyContent: 'center' },
     cancelText: { fontSize: 15, fontWeight: '600', color: p.accent },
-    saveBtn: { flex: 1, height: 52, borderRadius: 14, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
+    saveBtn: { flex: 1, height: 52, borderRadius: 999, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
     saveText: { fontSize: 15, fontWeight: '600', color: p.onAccent },
     saveBtnDisabled: { opacity: 0.4 },
   });

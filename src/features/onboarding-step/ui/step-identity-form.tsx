@@ -202,10 +202,10 @@ const createStyles = (colors: FormColors) =>
   segments: {
     flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, padding: 4, borderRadius: 999, backgroundColor: colors.surfaceAlt,
   },
-  segment: { flex: 1, minWidth: 0, height: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, minWidth: 0, height: 36, borderRadius: 12, borderWidth: 1.5, borderColor: '#B9AE97', backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   segmentWide: { flex: 2.4 },
-  segmentOn: { backgroundColor: colors.accentFill },
-  segmentText: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.muted },
+  segmentOn: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
+  segmentText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.text },
   segmentTextOn: { fontFamily: 'Poppins_600SemiBold', color: colors.onAccent },
 
   row: { flexDirection: 'row', gap: 12 },

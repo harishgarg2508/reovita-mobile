@@ -269,7 +269,7 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F6F1E7',
     position: 'relative',
     overflow: 'hidden',
   },

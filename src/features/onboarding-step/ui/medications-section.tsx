@@ -131,7 +131,7 @@ export function MedicationsSection({ medications, none, onChange, onNoneChange }
                   onPress={() => patch(med.id, { schedule_times: med.schedule_times.filter((t) => t !== time) })}
                   style={styles.timeTag}>
                   <Text style={styles.timeTagText}>{time}</Text>
-                  <Ionicons name="close" size={12} color={colors.accent} />
+                  <Ionicons name="close" size={12} color={colors.onAccent} />
                 </Pressable>
               ))}
               {med.schedule_times.length < 6 ? <TimeAdder onAdd={(time) => addTime(med, time)} /> : null}
@@ -261,19 +261,19 @@ const createStyles = (colors: FormColors) =>
   sharedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.warnBg },
   sharedNoteText: { flex: 1, fontFamily: 'Poppins_400Regular', fontSize: 12, lineHeight: 18, color: colors.warnText },
   segment: { flexDirection: 'row', gap: 6 },
-  segmentItem: { flex: 1, height: 32, borderRadius: 999, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  segmentItemSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  segmentText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.muted },
-  segmentTextSelected: { color: colors.accent },
+  segmentItem: { flex: 1, height: 36, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  segmentItemSelected: { borderColor: colors.accentFill, backgroundColor: colors.accentFill },
+  segmentText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.text },
+  segmentTextSelected: { fontFamily: 'Poppins_500Medium', color: colors.onAccent },
   dose: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 13, color: colors.text },
   timesLabel: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: colors.placeholder },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
-  timeTagText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.onSoft },
+  timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 32, borderRadius: 12, backgroundColor: colors.accentFill, borderWidth: 1.5, borderColor: colors.accentFill },
+  timeTagText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12, color: colors.onAccent },
   timeAdder: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   timeAddPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.accent },
   timeAddPillText: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: colors.accent },
-  timeAddBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
+  timeAddBtn: { width: 30, height: 30, borderRadius: 12, backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center' },
   addButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent },
   addButtonText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: colors.accent },
   noneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },

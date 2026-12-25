@@ -122,7 +122,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F6F1E7',
     position: 'relative',
     overflow: 'hidden',
   },

@@ -116,7 +116,7 @@ export function NotificationCenter() {
           <Pressable
             accessibilityRole="button"
             onPress={() => open(item)}
-            style={[styles.card, { borderBottomColor: p.border }]}>
+            style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
             <View style={styles.cardTop}>
               {item.read_at === null ? <View style={[styles.dot, { backgroundColor: p.accent }]} /> : null}
               <Text style={[styles.title, { color: p.text }]}>{item.title}</Text>
@@ -131,7 +131,7 @@ export function NotificationCenter() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  screen: { flex: 1, backgroundColor: '#F6F1E7' },
   gutter: { paddingHorizontal: 16, gap: 12 },
   headerBar: {
     flexDirection: 'row',
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 4 },
   separator: { height: 0 },
   // A notification is a row on a thin rule. Unread ones carry a green dot.
-  card: { paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
+  card: { padding: 16, marginBottom: 12, borderRadius: 18, borderWidth: 1, gap: 4 },
   cardUnread: { backgroundColor: '#F8F5FF', borderColor: '#DCD3F5' },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1F6F3F' },

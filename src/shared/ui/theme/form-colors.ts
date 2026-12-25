@@ -5,14 +5,14 @@ import { useResolvedScheme, type ResolvedScheme } from './theme-context';
 // Colours for forms and onboarding screens, one set per theme. Screens read them through useFormColors, so the
 // onboarding steps follow the app's light/dark choice. Names say what the colour is for, not what it looks like.
 const LIGHT = {
-  bg: '#FFFFFF',
-  card: '#FFFFFF',
-  surfaceAlt: '#F1EDF7',
-  border: '#E5E0EC',
+  bg: '#F6F1E7',
+  card: '#FBF8F1',
+  surfaceAlt: '#EFE8D8',
+  border: '#DDD3BF',
   border2: '#D9D4EA',
-  text: '#242032',
-  textStrong: '#1B152B',
-  muted: '#655F74',
+  text: '#1E2A24',
+  textStrong: '#141D18',
+  muted: '#5F6B63',
   placeholder: '#9185AA',
   accent: '#1F6F3F',
   accentFill: '#1F6F3F',

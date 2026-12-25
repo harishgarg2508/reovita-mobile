@@ -124,9 +124,9 @@ function FadeChip({
   onPress: () => void;
 }) {
   const fade = useFadeValue(selected);
-  const backgroundColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accentSoft] });
-  const borderColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.accent] });
-  const textColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.muted, colors.onSoft] });
+  const backgroundColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accentFill] });
+  const borderColor = fade.interpolate({ inputRange: [0, 1], outputRange: ['#B9AE97', colors.accentFill] });
+  const textColor = fade.interpolate({ inputRange: [0, 1], outputRange: [colors.text, colors.onAccent] });
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress}>
       <Animated.View style={[chipStyle, { backgroundColor, borderColor }]}>
@@ -918,15 +918,15 @@ const createStyles = (colors: FormColors) =>
   // A picked entry fills its whole row, not just a tick at the end.
   popoverRowPicked: { backgroundColor: colors.accentSoft },
   popoverTextPicked: { fontFamily: 'Poppins_500Medium', color: colors.onSoft },
-  searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
+  searchInput: { height: 40, borderWidth: 1, borderColor: colors.border, backgroundColor: '#FFFFFF', borderRadius: 10, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     height: 40,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#B9AE97',
     backgroundColor: colors.card,
   },
   chipCheck: {
@@ -938,8 +938,8 @@ const createStyles = (colors: FormColors) =>
     alignSelf: 'center',
   },
   chipText: {
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 14,
+    fontFamily: 'Poppins_500Medium',
+    fontSize: 13,
     color: colors.muted,
   },
 
@@ -1031,7 +1031,7 @@ const createStyles = (colors: FormColors) =>
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 999,
+    borderRadius: 12,
     backgroundColor: colors.accentSoft,
     borderWidth: 1.5,
     borderColor: colors.accent,
@@ -1184,7 +1184,7 @@ const createStyles = (colors: FormColors) =>
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  ageInput: { height: 42, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
+  ageInput: { height: 42, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: '#FFFFFF', paddingHorizontal: 12, fontFamily: 'Poppins_400Regular', fontSize: 14, color: colors.text },
   confirmHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   confirmTitle: { flex: 1, fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.text },
   confirmRemove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
@@ -1214,9 +1214,9 @@ const createStyles = (colors: FormColors) =>
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#B9AE97',
     backgroundColor: colors.card,
   },
   modalChipSelected: {
@@ -1226,7 +1226,7 @@ const createStyles = (colors: FormColors) =>
   },
   modalDoneBtn: {
     height: 48,
-    borderRadius: 999,
+    borderRadius: 16,
     backgroundColor: colors.accentFill,
     alignItems: 'center',
     justifyContent: 'center',

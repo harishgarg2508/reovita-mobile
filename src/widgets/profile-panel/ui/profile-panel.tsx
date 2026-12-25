@@ -20,7 +20,7 @@ import {
   type QrSvgRef,
 } from '@shared/lib';
 import { ConfirmDialog } from '@shared/ui';
-import { Gap, Rule, Type, usePalette, type Palette } from '@shared/ui/theme';
+import { Gap, Rule, Type, usePalette, useResolvedScheme, type Palette } from '@shared/ui/theme';
 import { Skeleton } from '@shared/ui/skeleton';
 import { BottomSheet } from '@shared/ui/bottom-sheet';
 import { useSubscription } from '@entities/subscription';
@@ -47,7 +47,7 @@ const PERMISSIONS: { type: ConsentType; title: string; body: string; icon: keyof
   {
     type: 'health_data',
     title: 'Health Data Access',
-    body: 'Allow this app to view your health records (e.g. steps, heart rate, reports).',
+    body: 'Allow this app to view your health records (e.g. steps, reports).',
     icon: 'heart-outline',
   },
   {
@@ -63,7 +63,8 @@ type ActiveSheet = null | 'code' | 'details' | 'permissions' | 'danger';
 // Profile tab: big section buttons that open each detail group in a focused sheet.
 export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () => void; signingOut?: boolean }) {
   const p = usePalette();
-  const styles = useMemo(() => makeStyles(p), [p]);
+  const scheme = useResolvedScheme();
+  const styles = useMemo(() => makeStyles(p, scheme), [p, scheme]);
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   useScrollToTopOnFocus(scrollRef);
@@ -440,7 +441,7 @@ function ProfileMenuButton({
   );
 }
 
-function makeStyles(p: Palette) {
+function makeStyles(p: Palette, scheme: 'light' | 'dark') {
   return StyleSheet.create({
     scroll: { flex: 1, backgroundColor: p.bg },
     container: { paddingHorizontal: Gap.edge, gap: Gap.group },
@@ -453,9 +454,9 @@ function makeStyles(p: Palette) {
       height: 44,
       paddingHorizontal: 14,
       borderRadius: 22,
-      backgroundColor: p.card,
+      backgroundColor: p.glassCard,
       borderWidth: 1,
-      borderColor: p.border,
+      borderColor: p.glassBorder,
     },
     title: { ...Type.display, color: p.textStrong },
     subtitle: { ...Type.body, color: p.muted },
@@ -468,9 +469,9 @@ function makeStyles(p: Palette) {
       paddingHorizontal: 16,
       paddingVertical: 16,
       borderRadius: 22,
-      backgroundColor: p.card,
+      backgroundColor: scheme === 'light' ? 'rgba(255, 255, 255, 0.92)' : p.glassCard,
       borderWidth: 1,
-      borderColor: p.border,
+      borderColor: p.glassBorder,
     },
     menuBtnDanger: {
       borderColor: 'rgba(220, 38, 38, 0.28)',

@@ -51,7 +51,7 @@ export function ReportList({
         loadingMore ? <ActivityIndicator color={colors.accent} style={styles.footer} /> : footer ? <>{footer}</> : undefined
       }
       renderItem={({ item }) => (
-        <View style={[styles.row, { backgroundColor: p.card, borderColor: p.border }]}>
+        <View style={[styles.row, { backgroundColor: p.glassCard, borderColor: p.glassBorder }]}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {

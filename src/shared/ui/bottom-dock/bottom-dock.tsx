@@ -430,7 +430,7 @@ export function AnimatedDock({
 /**
  * A flat row of equal items: the main tab bar. A full-width white bar with rounded top corners.
  */
-function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?: number }) {
+export function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?: number }) {
   // The dock is always the dark glass bar, whatever the page theme.
   const dockDark = true;
   const liveInsets = useSafeAreaInsets();
@@ -439,8 +439,8 @@ function FlatDock({ items, bottomInset = 0 }: { items: DockItem[]; bottomInset?:
     <View pointerEvents="box-none" style={[styles.flatWrap]}>
       <View style={[styles.flatSurface, styles.flatSurfaceGlass, { paddingBottom: Math.max(bottom, 8), overflow: 'hidden' }]}>
         {/* Real background blur: whatever is behind the bar is softly blurred, with a light tint on top. */}
-        <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12, 30, 22, 0.42)' }]} />
+        <BlurView intensity={50} tint="default" style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12, 30, 22, 0.10)' }]} />
         {items.map((item) => (
           <AnimatedTabItem key={item.key} item={item} flat />
         ))}

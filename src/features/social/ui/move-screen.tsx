@@ -102,7 +102,7 @@ export function MoveScreen() {
 
           {/* Today: soft-tinted streak summary card + check-in button */}
           <View style={styles.todayWrap}>
-            <View style={[styles.streakCard, { backgroundColor: p.accentSoft }]}>
+            <View style={[styles.streakCard, { backgroundColor: p.accentSoft, borderWidth: 1, borderColor: p.border }]}>
               <View style={styles.figureRow}>
                 <Ionicons name="flame" size={24} color={streak > 0 ? '#E8762B' : p.accent} />
                 <Text style={[SOCIAL_TYPE.figure, { color: p.text }]}>{streak}</Text>
@@ -132,9 +132,9 @@ export function MoveScreen() {
 
 
           {/* The three things you do over time: plain rows on thin rules */}
-          <View style={[styles.list, { borderTopColor: p.border }]}>
+          <View style={styles.list}>
             {rows.map((row) => (
-              <Pressable key={row.title} accessibilityRole="button" onPress={() => router.push(row.href as never)} style={[styles.row, { borderBottomColor: p.border }]}>
+              <Pressable key={row.title} accessibilityRole="button" onPress={() => router.push(row.href as never)} style={[styles.row, { backgroundColor: p.card, borderColor: p.border }]}>
                 <View style={styles.rowText}>
                   <Text style={[SOCIAL_TYPE.title, { color: p.text }]}>{row.title}</Text>
                   <Text numberOfLines={2} style={[SOCIAL_TYPE.small, { color: p.muted }]}>{row.line}</Text>
@@ -255,8 +255,8 @@ const styles = StyleSheet.create({
   marks: { flexDirection: 'row', gap: 4, marginTop: 2 },
   mark: { flex: 1, height: 4, borderRadius: 2 },
   primary: { height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  list: { borderTopWidth: SOCIAL_RULE },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: SOCIAL_RULE },
+  list: {},
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 12, borderRadius: 18, borderWidth: 1 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   drawerHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   drawerClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
