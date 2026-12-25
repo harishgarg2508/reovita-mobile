@@ -18,7 +18,11 @@ function useSavedStep(step: 1 | 3) {
   });
 }
 
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+// The server sends decimals (sleep) as strings such as "7.50", so numeric strings are read too.
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? n : null;
+};
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 export function useBiologicalAge(): { result: BiologicalAgeResult | null; isLoading: boolean } {

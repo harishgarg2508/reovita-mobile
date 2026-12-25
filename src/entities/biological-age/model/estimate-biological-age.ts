@@ -31,6 +31,8 @@ export interface BiologicalAgeResult {
   // How many of the nine details were entered.
   detailsUsed: number;
   detailsTotal: 9;
+  // The names of the details not entered yet, in the order they are asked.
+  missingDetails: string[];
 }
 
 const MAX_ADJUSTMENT = 8;
@@ -119,17 +121,19 @@ export function estimateBiologicalAge(input: BiologicalAgeInput, now: Date = new
   const adjustment = Math.min(MAX_ADJUSTMENT, Math.max(MIN_ADJUSTMENT, total));
   const biologicalAge = Math.round(chronologicalAge + adjustment);
 
-  const detailsUsed = [
-    input.birthYear,
-    input.heightCm,
-    input.weightKg,
-    input.sleepHours,
-    input.stress,
-    input.smoking,
-    input.alcohol,
-    input.exercise,
-    input.activityLevel,
-  ].filter((v) => v != null && v !== '').length;
+  const detailEntries: [string, unknown][] = [
+    ["birth year", input.birthYear],
+    ["height", input.heightCm],
+    ["weight", input.weightKg],
+    ["sleep", input.sleepHours],
+    ["stress", input.stress],
+    ["smoking", input.smoking],
+    ["alcohol", input.alcohol],
+    ["exercise", input.exercise],
+    ["activity level", input.activityLevel],
+  ];
+  const missingDetails = detailEntries.filter(([, v]) => v == null || v === "").map(([name]) => name);
+  const detailsUsed = DETAILS_TOTAL - missingDetails.length;
 
   return {
     chronologicalAge,
@@ -138,5 +142,6 @@ export function estimateBiologicalAge(input: BiologicalAgeInput, now: Date = new
     factors: [...factors].sort((a, b) => Math.abs(b.years) - Math.abs(a.years)),
     detailsUsed,
     detailsTotal: DETAILS_TOTAL,
+    missingDetails,
   };
 }
