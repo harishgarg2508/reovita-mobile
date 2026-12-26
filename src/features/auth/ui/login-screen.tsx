@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   googlePillButton: {
     width: '100%',
     height: 56,
-    borderRadius: 28,
+    borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: ROYAL_PURPLE,

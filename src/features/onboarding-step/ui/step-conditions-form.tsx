@@ -511,12 +511,13 @@ export function StepConditionsForm({
             placeholder="Search a condition"
             placeholderTextColor={colors.placeholder}
             accessibilityLabel="Search a condition"
-            style={styles.searchInput}
+            style={[styles.searchInput, { backgroundColor: colors.card, borderColor: colors.border }]}
           />
           {searchOpen ? (
             // In the page flow, sized to the screen, with its own scroll so the list loads more as it is scrolled.
-            <View style={[styles.inlineList, { height: Math.max(240, windowHeight * 0.5) }]} accessibilityRole="menu">
+            <View style={styles.inlineList} accessibilityRole="menu">
               <ScrollView
+                style={{ flexGrow: 0, maxHeight: Math.max(240, windowHeight * 0.5) }}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 scrollEventThrottle={100}
@@ -761,7 +762,7 @@ export function StepConditionsForm({
               placeholder="Who is it? For example Uncle"
               placeholderTextColor={colors.placeholder}
               accessibilityLabel="Name of the relative"
-              style={styles.searchInput}
+              style={[styles.searchInput, { backgroundColor: colors.card, borderColor: colors.border }]}
               autoFocus
               returnKeyType="done"
               onSubmitEditing={addCustomRelation}
@@ -805,11 +806,11 @@ export function StepConditionsForm({
             placeholder="Search a condition"
             placeholderTextColor={colors.placeholder}
             accessibilityLabel="Search family conditions"
-            style={styles.searchInput}
+            style={[styles.searchInput, { backgroundColor: colors.card, borderColor: colors.border }]}
           />
 
           <ScrollView
-            style={{ maxHeight: windowHeight * 0.52 }}
+            style={{ flexGrow: 0, maxHeight: windowHeight * 0.52 }}
             contentContainerStyle={styles.sheetBody}
             nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
@@ -817,7 +818,7 @@ export function StepConditionsForm({
             {familyListVisible ? (
               <View style={styles.resultsBox}>
                 <ScrollView
-                  style={{ maxHeight: 220, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle}
+                  style={{ flexGrow: 0, maxHeight: 220, overscrollBehavior: 'contain', touchAction: 'pan-y' } as ViewStyle}
                   nestedScrollEnabled
                   keyboardShouldPersistTaps="handled"
                   scrollEventThrottle={100}

@@ -59,7 +59,7 @@ const createStyles = (colors: FormColors) =>
     headText: { flex: 1, gap: 2 },
     title: { fontFamily: 'Poppins_600SemiBold', fontSize: 17, color: colors.textStrong },
     sub: { fontFamily: 'Poppins_400Regular', fontSize: 13.5, lineHeight: 20, color: colors.muted },
-    button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48, borderRadius: 999, borderWidth: 1.5, borderColor: colors.accent, paddingHorizontal: 18 },
+    button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: colors.accent, paddingHorizontal: 18 },
     buttonText: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: colors.accent },
     note: { fontFamily: 'Poppins_400Regular', fontSize: 12.5, color: colors.muted },
   });

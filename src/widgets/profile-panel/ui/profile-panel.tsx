@@ -3,10 +3,12 @@ import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useConsentGrants, useGrantConsentType, useRevokeConsent, type ConsentType } from '@entities/consent';
+import { selectThemeMode, themeModeSet, type ThemeMode } from '@entities/preferences';
 import { useCurrentSubject } from '@entities/subject';
 import { useDeactivateAccount } from '@features/account-deactivate';
 import { ProfileDetailsCard } from '@features/profile-details';
@@ -58,13 +60,22 @@ const PERMISSIONS: { type: ConsentType; title: string; body: string; icon: keyof
   },
 ];
 
-type ActiveSheet = null | 'code' | 'details' | 'permissions' | 'danger';
+type ActiveSheet = null | 'code' | 'details' | 'preferences' | 'permissions' | 'danger';
+
+// The three theme choices in the Preferences sheet.
+const THEME_OPTIONS: { key: ThemeMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'light', label: 'Light', icon: 'sunny-outline' },
+  { key: 'dark', label: 'Dark', icon: 'moon-outline' },
+  { key: 'system', label: 'System', icon: 'phone-portrait-outline' },
+];
 
 // Profile tab: big section buttons that open each detail group in a focused sheet.
 export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () => void; signingOut?: boolean }) {
   const p = usePalette();
   const scheme = useResolvedScheme();
   const styles = useMemo(() => makeStyles(p, scheme), [p, scheme]);
+  const dispatch = useDispatch();
+  const themeMode = useSelector(selectThemeMode);
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   useScrollToTopOnFocus(scrollRef);
@@ -198,6 +209,14 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
         <ProfileMenuButton
           p={p}
           styles={styles}
+          icon="color-palette-outline"
+          title="Preferences"
+          subtitle={`Theme: ${THEME_OPTIONS.find((o) => o.key === themeMode)?.label ?? 'System'}`}
+          onPress={() => setActiveSheet('preferences')}
+        />
+        <ProfileMenuButton
+          p={p}
+          styles={styles}
           icon="diamond-outline"
           title="Subscription & Plan"
           subtitle={plan.locked ? 'Free plan · See the plans and your usage' : (plan.data?.plan_label ?? 'Paid') + ' plan · See the plans and your usage'}
@@ -316,6 +335,31 @@ export function ProfilePanel({ onSignOut, signingOut = false }: { onSignOut: () 
         </ScrollView>
       </BottomSheet>
 
+
+      {/* Preferences sheet: light, dark or follow the system */}
+      <BottomSheet visible={activeSheet === 'preferences'} onClose={() => setActiveSheet(null)}>
+        <Text style={styles.sheetTitle}>Preferences</Text>
+        <Text style={styles.sectionLine}>Choose how Reovita looks on this device.</Text>
+        <View style={styles.permList}>
+          {THEME_OPTIONS.map((option) => {
+            const selected = themeMode === option.key;
+            return (
+              <Pressable
+                key={option.key}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => dispatch(themeModeSet(option.key))}
+                style={styles.permRow}>
+                <View style={styles.permIcon}>
+                  <Ionicons name={option.icon} size={22} color={p.accent} />
+                </View>
+                <Text style={[styles.permRowTitle, { flex: 1 }]}>{option.label}</Text>
+                {selected ? <Ionicons name="checkmark-circle" size={22} color={p.accent} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
 
       {/* Permissions & Privacy sheet */}
       <BottomSheet visible={activeSheet === 'permissions'} onClose={() => setActiveSheet(null)}>

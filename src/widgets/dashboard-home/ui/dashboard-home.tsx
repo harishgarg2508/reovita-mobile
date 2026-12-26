@@ -11,6 +11,7 @@
   import { useProfileCompleteness, type OnboardingStepKey } from '@entities/profile';
   import { useBiologicalAge } from '@entities/biological-age';
   import { stepHref, type OnboardingStepNumber } from '@features/onboarding-step';
+import { useSyncBriefingLocation } from '@features/briefing-location';
 import { QUICK_ACCESS_LIMIT, QuickAccessPicker, quickAccessItem, useQuickAccess, type QuickAccessItem } from '@features/quick-access';
   import { bmi, FamilyHealthSummary, useProfileStepSaved } from '@features/profile-details';
   import { useAccountProfiles, useActiveProfile, useIsFamilyView } from '@features/profile-switch';
@@ -584,6 +585,7 @@ import { StackIn } from '@shared/ui/stack-in';
     const conditionAwareness = useConditionGroups();
     const overallLevel = conditionAwareness.data?.indicators?.overall ?? null;
     const home = useHome();
+    useSyncBriefingLocation();
     const queryClient = useQueryClient();
     const profiles = useAccountProfiles();
     // Reloads the dashboard's data and the account's profiles, so the bottom dock and the family view match the account in use.
