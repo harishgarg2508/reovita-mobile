@@ -1,11 +1,7 @@
-import { useAppDispatch } from '@app-root/store';
-import { themeModeSet } from '@entities/preferences';
-import { useResolvedScheme } from '@shared/ui/theme';
+import { DashboardGreeting } from '@widgets/app-shell';
 import { DashboardHome } from '@widgets/dashboard-home';
 
-// Home tab. The theme toggle is wired here, because the store lives in the app layer.
+// Home tab. The theme follows the phone's setting, so there is no toggle here.
 export default function DashboardRoute() {
-  const dispatch = useAppDispatch();
-  const scheme = useResolvedScheme();
-  return <DashboardHome onToggleTheme={() => dispatch(themeModeSet(scheme === 'dark' ? 'light' : 'dark'))} />;
+  return <DashboardHome greeting={<DashboardGreeting />} />;
 }

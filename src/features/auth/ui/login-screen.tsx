@@ -1,4 +1,5 @@
 import { USE_NATIVE_DRIVER } from '@shared/lib';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -48,6 +49,8 @@ const TEXT_MUTED = '#60646C';
  * - Staggered cascade entrance and tactile spring press animations
  */
 export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRecover }: LoginScreenProps) {
+  // A deactivated account: the same button becomes Recover my account.
+  const recovering = !!showRecover && !!onRecover;
   const insets = useSafeAreaInsets();
 
   // Entrance animations
@@ -218,16 +221,24 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
           ]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Sign in with Google"
+            accessibilityLabel={recovering ? 'Recover my account' : 'Sign in with Google'}
             disabled={pending}
             onPressIn={onPressIn}
             onPressOut={onPressOut}
-            onPress={onSignIn}
+            onPress={recovering ? onRecover : onSignIn}
             style={styles.googlePillButton}>
             {pending ? (
               <View style={styles.loadingRow}>
                 <ActivityIndicator size="small" color={ROYAL_PURPLE} />
                 <Text style={styles.loadingText}>Signing in...</Text>
+              </View>
+            ) : recovering ? (
+              <View style={styles.buttonInnerRow}>
+                <View style={styles.googleIconBox}>
+                  <Ionicons name="refresh-circle-outline" size={28} color={ROYAL_PURPLE} />
+                </View>
+                <View style={styles.verticalBar} />
+                <Text style={styles.buttonLabel}>Recover my account</Text>
               </View>
             ) : (
               <View style={styles.buttonInnerRow}>
@@ -246,13 +257,8 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
           </Pressable>
 
           {/* Error Message Feedback */}
-          {errorMessage ? (
+          {errorMessage && !recovering ? (
             <Text style={styles.errorText}>{errorMessage}</Text>
-          ) : null}
-          {showRecover && onRecover ? (
-            <Pressable accessibilityRole="button" onPress={onRecover} disabled={pending} style={{ marginTop: 12, alignSelf: 'center', padding: 8 }}>
-              <Text style={{ color: '#1F6F3F', fontWeight: '700', fontSize: 15 }}>Recover my account</Text>
-            </Pressable>
           ) : null}
         </Animated.View>
       </View>
@@ -263,7 +269,7 @@ export function LoginScreen({ onSignIn, pending, errorMessage, showRecover, onRe
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F6F1E7',
     position: 'relative',
     overflow: 'hidden',
   },
@@ -286,22 +292,22 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   mainHeading: {
-    fontFamily: Font.bold,
-    fontSize: 38,
-    lineHeight: 46,
-    fontWeight: '700',
+    fontFamily: Font.semibold,
+    fontSize: 34,
+    lineHeight: 42,
+    fontWeight: '600',
     color: INK_DARK,
-    letterSpacing: -0.8,
+    letterSpacing: -0.7,
     textAlign: 'center',
   },
   purpleText: {
     color: "#1F6F3F",
-    fontFamily: Font.bold,
-    fontWeight: '700',
+    fontFamily: Font.semibold,
+    fontWeight: '600',
   },
   subtitle: {
     fontFamily: Font.regular,
-    fontSize: 16.5,
+    fontSize: 15.5,
     fontWeight: '400',
     color: TEXT_MUTED,
     textAlign: 'center',
@@ -333,20 +339,20 @@ const styles = StyleSheet.create({
   },
   googlePillButton: {
     width: '100%',
-    height: 62,
-    borderRadius: 31,
+    height: 56,
+    borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#DDD6FE',
+    borderColor: ROYAL_PURPLE,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
     // Soft Ambient Purple Shadow / Glow
     shadowColor: ROYAL_PURPLE,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 22,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 1,
   },
   buttonInnerRow: {
     flexDirection: 'row',
@@ -367,9 +373,9 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
   },
   buttonLabel: {
-    fontFamily: Font.bold,
-    fontSize: 17,
-    fontWeight: '700',
+    fontFamily: Font.semibold,
+    fontSize: 16,
+    fontWeight: '600',
     color: INK_DARK,
     letterSpacing: -0.2,
   },

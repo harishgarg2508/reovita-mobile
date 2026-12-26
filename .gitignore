@@ -45,5 +45,7 @@ example
 .agents
 # Firebase Android config: keep the JSON out of git
 google-services.json
+GoogleService-Info.plist
 .generated/
 .env.cloud
+*.keystore

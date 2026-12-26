@@ -1,7 +1,7 @@
 import { Image, StyleSheet, Text, TextStyle, View } from 'react-native';
 
 import { Font } from '../theme/tokens';
-import { useTheme } from '../theme/use-theme';
+import { usePalette } from '../theme/palette';
 
 // On native, weight is chosen by font family (Poppins ships one file per weight),
 // so a fontWeight override must also switch the family.
@@ -52,7 +52,7 @@ export function ReovitaLeafLogo({
   layout = 'vertical',
   fontWeight
 }: ReovitaLeafLogoProps) {
-  const theme = useTheme();
+  const palette = usePalette();
 
   // Scale dimensions proportionally
   const scale = size / 56;
@@ -62,7 +62,7 @@ export function ReovitaLeafLogo({
   return (
     <View
       accessibilityRole="image"
-      accessibilityLabel="Reovita - Your Health, Our DNA"
+      accessibilityLabel="Reovita - Your health, in one place."
       style={[styles.container, isRow ? styles.rowContainer : styles.colContainer]}>
       {/* Brand emblem: the official Reovita logo from shared/assets */}
       <Image
@@ -82,7 +82,7 @@ export function ReovitaLeafLogo({
                 {
                   fontSize: wordmarkSize ?? (isRow ? 22 : 32 * scale),
                   lineHeight: (wordmarkSize ?? (isRow ? 22 : 32 * scale)) * 1.18,
-                  color: wordmarkColor ?? theme.text,
+                  color: wordmarkColor ?? palette.text,
                   ...(fontWeight !== undefined
                     ? { fontWeight, fontFamily: WORDMARK_FONT_BY_WEIGHT[String(fontWeight)] ?? Font.bold }
                     : {}),
@@ -97,10 +97,10 @@ export function ReovitaLeafLogo({
                 styles.tagline,
                 {
                   fontSize: taglineSize ?? (isRow ? 12 : 14 * scale),
-                  color: taglineColor ?? theme.textSecondary,
+                  color: taglineColor ?? palette.muted,
                 },
               ]}>
-              Your Health, Our DNA
+              Your health, in one place.
             </Text>
           )}
         </View>
@@ -112,15 +112,15 @@ export function ReovitaLeafLogo({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    justifyContent: 'center',
   },
   colContainer: {
     flexDirection: 'column',
     gap: 8,
   },
   rowContainer: {
+    alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: 4,
   },
   emblemWrapper: {
     position: 'relative',
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontWeight: '600',
+    fontStyle: 'italic',
     letterSpacing: 0.2,
     marginTop: 2,
   },

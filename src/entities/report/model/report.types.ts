@@ -14,12 +14,17 @@ export interface Observation {
   confidence: number;
   source: 'ocr' | 'user_edit' | 'manual';
   collected_on?: string;
+  // The laboratory and the method as printed on the report. Optional; the user can add them.
+  lab_name?: string | null;
+  test_method?: string | null;
 }
 
 export interface InterpretationOutput {
   summary?: string;
   explanations?: unknown[];
   action_points?: string[];
+  /** Set for a prescription, a scan report or another document: what was read, and the parts that were hard to read. */
+  document?: { items: { title: string; detail: string }[]; unclear: string[] };
 }
 
 export interface Interpretation {

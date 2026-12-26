@@ -1,0 +1,32 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "axes": {
+   "paper": "light",
+   "display": "grotesk-sans",
+   "accent": "chromatic-coral"
+  },
+  "hero": "app screen",
+  "nav": "back-title-actions",
+  "footer": "credits-and-disclaimer",
+  "imagery": "photographs, library 8",
+  "photos": [
+   "Naam Yoga LA Class.jpg",
+   "Yogi unrolling yoga mat on the floor. (50214718967).jpg",
+   "Paddleboard yoga.jpg",
+   "Colorful pile of dumbbells at the gym.jpg",
+   "Exercise Treadmill Convey Motion.jpg",
+   "Human running gait - terminal swing to heel strike (runner with Asics Metaspeed Edge Paris - 2024 Ljubljana Marathon).jpg",
+   "Trail running moscow.jpg",
+   "Jogging 20210116 161032.jpg"
+  ],
+  "signature": "full-bleed exercise photo cards with coral quick-add and blush detail sheet",
+  "waived": [],
+  "prompt": "redesign fit me weekly schedule UI",
+  "date": "2026-12-04"
+ }
+]

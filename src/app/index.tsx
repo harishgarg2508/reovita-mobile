@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { selectIsSignedIn, selectSessionStatus } from '@entities/session';
 import { useAppSelector } from '@app-root/store';
 import { SplashScreen } from '@features/splash';
-import { View } from 'react-native';
+import { AppLoading } from '@app-root/providers/app-loading';
 
 // Landing route: shows the splash, then goes to the dashboard (signed in) or login.
 export default function LandingRoute() {
@@ -15,6 +15,6 @@ export default function LandingRoute() {
 
   if (!splashDone) return <SplashScreen onDone={onDone} />;
   // Wait for the session check before choosing where to go.
-  if (sessionStatus === 'loading') return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+  if (sessionStatus === 'loading') return <AppLoading />;
   return <Redirect href={signedIn ? '/(app)/(tabs)/dashboard' : '/(auth)/login'} />;
 }

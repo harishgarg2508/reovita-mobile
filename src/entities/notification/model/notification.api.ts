@@ -8,6 +8,8 @@ export interface NotificationItem {
   title: string;
   body: string | null;
   report_id: string | null;
+  // The food scan this is about (FOOD_SCAN_READY), if any.
+  food_scan_id: string | null;
   read_at: string | null;
   created_at: string;
 }
@@ -35,4 +37,12 @@ export async function markNotificationRead(id: string): Promise<void> {
 
 export async function markAllNotificationsRead(): Promise<void> {
   await api.post('/v1/notifications/read-all');
+}
+
+export async function registerPushDevice(token: string, platform: 'ios' | 'android'): Promise<void> {
+  await api.put('/v1/notifications/devices', { token, platform });
+}
+
+export async function removePushDevice(token: string): Promise<void> {
+  await api.delete(`/v1/notifications/devices/${encodeURIComponent(token)}`);
 }
