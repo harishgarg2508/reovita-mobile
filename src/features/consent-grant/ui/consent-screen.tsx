@@ -17,7 +17,7 @@ const INK = '#242032';
 const INK_SECONDARY = '#655f74';
 const INK_TERTIARY = '#6b7280';
 const BORDER = '#e5e0ec';
-const SURFACE = '#fbfaff';
+const SURFACE = '#F6F1E7';
 // Consent carousel. The screen comes from the URL on open (/consent, /consent?health_consent_screen=true,
 // /consent?ai_consent_screen=true), then Redux drives every change. Slides for consents that are already
 // granted (GET /v1/consents, granted_at set) are left out.
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   caption: { fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 20, color: INK_TERTIARY },
 
   actions: { gap: 8, paddingTop: 12, paddingBottom: 8 },
-  primary: { height: 52, borderRadius: 999, backgroundColor: VIOLET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  primary: { height: 52, borderRadius: 16, backgroundColor: VIOLET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   primaryText: { fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#FFFFFF' },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   disabled: { opacity: 0.5 },
